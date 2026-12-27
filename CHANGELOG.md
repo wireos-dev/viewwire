@@ -43,6 +43,13 @@ a one-line summary.
   `pointer-buttons` and `wheel-events`. `Props::suppress_context_menu`
   and `Props::wheel_events` in the Rust SDK and `suppressContextMenu`
   and `wheelEvents` in the TypeScript library set the properties.
+- The web display reports every mouse button, the buttons held, and the
+  modifiers with each pointer event; cancels the default action of a
+  button that goes down, so that the middle button does not start
+  autoscrolling; sends wheel events, added up to one a frame and held
+  back while the connection is backed up, to layers that ask, Control
+  with the wheel, a trackpad's pinch, included; and keeps the browser's
+  context menu away over layers that suppress it.
 
 ## [0.5.1] - 2026-12-28
 

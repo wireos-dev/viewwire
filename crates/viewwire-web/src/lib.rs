@@ -7,8 +7,10 @@
 //! per logical pixel (see [`scale`]), and keeps the browser from zooming the
 //! page (see [`zoom`]). Reports the canvas size, what the display has and
 //! the size of text that asks for it (see [`fonts`]), and
-//! pointer presses and movement back to the app, movement at most once per
-//! pointer for each frame, and keys while a layer has the keyboard focus
+//! pointer presses of every button and movement back to the app, with the
+//! modifiers, movement at most once per pointer for each frame, wheels
+//! over layers that ask for them, added up for each frame (see
+//! [`wheels`]), and keys while a layer has the keyboard focus
 //! (see [`keys`]). The page's query string is passed on to
 //! the WebSocket URL, so that the server can use it, for example to choose
 //! an app.
@@ -21,6 +23,7 @@ mod moves;
 mod presses;
 mod renderer;
 mod scale;
+mod wheels;
 mod zoom;
 
 use std::cell::RefCell;
@@ -31,19 +34,20 @@ use viewwire_display::{DrawCommand, GesturePhase, PointerPhase, Scene};
 use viewwire_protocol::v1::{
     AppToDisplay, Capabilities, DisplayToApp, GestureEvent as GestureMessage,
     KeyEvent as KeyMessage, PointerEvent as PointerMessage, Viewport, app_to_display,
-    display_to_app, gesture_event, key_event, pointer_event::Phase,
+    display_to_app, gesture_event, key_event, pointer_event::Phase, wheel_event::DeltaMode,
 };
 use wasm_bindgen::prelude::*;
 use web_sys::{
     AddEventListenerOptions, BinaryType, CloseEvent, HtmlCanvasElement, KeyboardEvent,
-    MessageEvent, PointerEvent, WebSocket, WheelEvent, Window,
+    MessageEvent, MouseEvent, PointerEvent, WebSocket, WheelEvent, Window,
 };
 
 use debug::{DebugInfo, FrameCounter, Traffic};
 use fonts::Fonts;
-use moves::PendingMoves;
-use presses::{Press, Presses, primary_down};
+use moves::{Modifiers, Move, PendingMoves};
+use presses::{Presses, buttons_from_web};
 use renderer::Renderer;
+use wheels::{PendingWheel, Wheel};
 
 /// CSS pixels that a wheel which counts in lines scrolls per line.
 const WHEEL_LINE: f64 = 40.0;
@@ -102,6 +106,7 @@ async fn run() -> Result<(), JsValue> {
         traffic: Traffic::default(),
         moves: PendingMoves::default(),
         presses: Presses::default(),
+        pending_wheel: PendingWheel::default(),
         fonts: Fonts::new()?,
         capabilities: None,
     }));
@@ -128,8 +133,10 @@ struct WebDisplay {
     traffic: Traffic,
     /// Pointer movement not reported yet.
     moves: PendingMoves,
-    /// Pointers whose primary button is down.
+    /// The buttons each pointer holds.
     presses: Presses,
+    /// Turns of a wheel not reported yet.
+    pending_wheel: PendingWheel,
     fonts: Fonts,
     /// The capabilities last sent on this connection.
     capabilities: Option<Capabilities>,
@@ -252,63 +259,103 @@ impl WebDisplay {
         }
     }
 
-    /// Reports a press or a pointer leaving, after any movement of the same
-    /// pointer that has not been reported yet.
-    fn pointer(&mut self, phase: Phase, event: &PointerEvent) {
+    /// Reports a press, a cancel, or a pointer leaving, after any movement
+    /// of the same pointer and any turn of a wheel that have not been
+    /// reported yet. `button` is the button that went down or up.
+    fn pointer(&mut self, phase: Phase, event: &PointerEvent, button: u32) {
         let pointer_id = event.pointer_id() as u32;
-        let (x, y) = self.position(event);
+        let movement = self.movement(event);
         let pending = self.moves.take(pointer_id);
+        self.send_wheel();
         if phase == Phase::Leave {
             // The leave carries the last position, and nothing is under it.
-            self.send_pointer(phase, pointer_id, x, y, 0);
+            self.send_pointer(phase, movement, 0, 0);
             return;
         }
-        if let Some((x, y)) = pending {
-            self.send_pointer_at(Phase::Move, pointer_id, x, y);
+        if let Some(pending) = pending {
+            self.send_pointer_at(Phase::Move, pending, 0);
         }
-        self.send_pointer_at(phase, pointer_id, x, y);
+        self.send_pointer_at(phase, movement, button);
     }
 
-    /// Reports a press or release of the primary button if `event` shows
-    /// one, and otherwise holds a movement for the next frame. Returns
-    /// whether the button went down.
+    /// Reports the buttons that went down or up if `event` shows any, and
+    /// otherwise holds a movement for the next frame. The primary button
+    /// goes down and up with the phases looks and gesture values follow,
+    /// and the others with phases of their own. Returns whether a button
+    /// went down.
     fn pointer_buttons(&mut self, event: &PointerEvent) -> bool {
         let pointer_id = event.pointer_id() as u32;
-        match self
+        let presses = self
             .presses
-            .update(pointer_id, primary_down(event.buttons()))
-        {
-            Some(Press::Down) => {
-                self.pointer(Phase::Down, event);
-                true
+            .update(pointer_id, buttons_from_web(event.buttons()));
+        if presses.is_empty() {
+            if event.type_() == "pointermove" {
+                self.pointer_moved(event);
             }
-            Some(Press::Up) => {
-                self.pointer(Phase::Up, event);
-                false
-            }
-            None => {
-                if event.type_() == "pointermove" {
-                    self.pointer_moved(event);
-                }
-                false
-            }
+            return false;
         }
+        for press in &presses {
+            let phase = match (press.is_primary(), press.down) {
+                (true, true) => Phase::Down,
+                (true, false) => Phase::Up,
+                (false, true) => Phase::ButtonDown,
+                (false, false) => Phase::ButtonUp,
+            };
+            self.pointer(phase, event, press.button);
+        }
+        presses.iter().any(|press| press.down)
     }
 
-    /// Moves the gesture values that take the wheel under the pointer by
-    /// `event`'s scrolling. Returns whether one moved.
+    /// Reports a wheel over a layer that asks for wheel events, or else
+    /// moves the gesture values that take the wheel under the pointer by
+    /// `event`'s scrolling. Returns whether either happened, so that the
+    /// page does not scroll.
     fn wheel(&mut self, event: &WheelEvent) -> bool {
+        let (x, y) = self.renderer.to_logical(event.offset_x(), event.offset_y());
+        let now = now();
+        let layer = self.scene.hit_test(x, y, now);
+        let modifiers = modifiers(event);
+        if let Some(target) = self.scene.wheel_events_layer(layer, modifiers.control) {
+            let (mode, (delta_x, delta_y)) = match event.delta_mode() {
+                WheelEvent::DOM_DELTA_LINE => (
+                    DeltaMode::Line,
+                    (event.delta_x() as f32, event.delta_y() as f32),
+                ),
+                WheelEvent::DOM_DELTA_PAGE => (
+                    DeltaMode::Page,
+                    (event.delta_x() as f32, event.delta_y() as f32),
+                ),
+                _ => (
+                    DeltaMode::Pixel,
+                    self.renderer.to_logical(event.delta_x(), event.delta_y()),
+                ),
+            };
+            let turn = Wheel {
+                layer: target,
+                x,
+                y,
+                delta_x,
+                delta_y,
+                mode,
+                modifiers,
+            };
+            if let Some(before) = self.pending_wheel.turned(turn) {
+                self.send_wheel_now(before);
+            }
+            return true;
+        }
+        // A wheel that zooms is the zoom blocker's.
+        if modifiers.control {
+            return false;
+        }
         let unit = match event.delta_mode() {
             WheelEvent::DOM_DELTA_LINE => WHEEL_LINE,
             WheelEvent::DOM_DELTA_PAGE => WHEEL_PAGE,
             _ => 1.0,
         };
-        let (x, y) = self.renderer.to_logical(event.offset_x(), event.offset_y());
         let delta = self
             .renderer
             .to_logical(event.delta_x() * unit, event.delta_y() * unit);
-        let now = now();
-        let layer = self.scene.hit_test(x, y, now);
         if !self.scene.wheel(layer, delta, now) {
             return false;
         }
@@ -317,19 +364,65 @@ impl WebDisplay {
         true
     }
 
+    /// Reports the turns of a wheel not reported yet, unless the
+    /// connection is backed up.
+    fn send_wheels(&mut self) {
+        if !self.backed_up() {
+            self.send_wheel();
+        }
+    }
+
+    /// Reports the turns of a wheel not reported yet.
+    fn send_wheel(&mut self) {
+        if let Some(wheel) = self.pending_wheel.take() {
+            self.send_wheel_now(wheel);
+        }
+    }
+
+    fn send_wheel_now(&mut self, wheel: Wheel) {
+        let message = wheel.message();
+        if viewwire_protocol::pointer::invalid_wheel(&message).is_none() {
+            self.send(display_to_app::Body::Wheel(message));
+        }
+    }
+
+    /// Whether the browser would show its context menu over the layer
+    /// under `event`, which the app may suppress.
+    fn context_menu_suppressed(&self, event: &MouseEvent) -> bool {
+        let (x, y) = self.renderer.to_logical(event.offset_x(), event.offset_y());
+        let layer = self.scene.hit_test(x, y, now());
+        self.scene.context_menu_suppressed(layer)
+    }
+
     fn pointer_cancelled(&mut self, event: &PointerEvent) {
         self.presses.cancel(event.pointer_id() as u32);
-        self.pointer(Phase::Cancel, event);
+        self.pointer(Phase::Cancel, event, 0);
     }
 
     fn pointer_moved(&mut self, event: &PointerEvent) {
-        let (x, y) = self.position(event);
-        self.moves.moved(event.pointer_id() as u32, x, y);
+        let movement = self.movement(event);
+        self.moves.moved(movement);
     }
 
-    /// Where `event` happened, in logical pixels relative to the canvas.
-    fn position(&self, event: &PointerEvent) -> (f32, f32) {
-        self.renderer.to_logical(event.offset_x(), event.offset_y())
+    /// Where `event` happened, in logical pixels relative to the canvas,
+    /// with the buttons held after it and the modifiers.
+    fn movement(&self, event: &PointerEvent) -> Move {
+        let pointer_id = event.pointer_id() as u32;
+        let (x, y) = self.renderer.to_logical(event.offset_x(), event.offset_y());
+        Move {
+            pointer_id,
+            x,
+            y,
+            buttons: self.presses.held(pointer_id),
+            modifiers: modifiers(event),
+        }
+    }
+
+    /// Whether more is waiting to be sent than movement may queue behind.
+    fn backed_up(&self) -> bool {
+        self.connection
+            .as_ref()
+            .is_some_and(|connection| connection.socket.buffered_amount() > MOVE_BACKLOG_BYTES)
     }
 
     /// Reports the latest movement of each pointer, unless the connection is
@@ -338,14 +431,13 @@ impl WebDisplay {
         if self.moves.is_empty() {
             return;
         }
-        let backed_up = self
-            .connection
-            .as_ref()
-            .is_some_and(|connection| connection.socket.buffered_amount() > MOVE_BACKLOG_BYTES);
-        if backed_up {
+        if self.backed_up() {
             // Looks follow the pointer even while the app cannot hear it.
             let moves = self.moves.pending().to_vec();
-            for (pointer_id, x, y) in moves {
+            for Move {
+                pointer_id, x, y, ..
+            } in moves
+            {
                 let layer = self.scene.hit_test(x, y, now());
                 if self
                     .scene
@@ -357,20 +449,30 @@ impl WebDisplay {
             return;
         }
         let moves: Vec<_> = self.moves.drain().collect();
-        for (pointer_id, x, y) in moves {
-            self.send_pointer_at(Phase::Move, pointer_id, x, y);
+        for movement in moves {
+            self.send_pointer_at(Phase::Move, movement, 0);
         }
     }
 
     /// Reports a pointer event with the layer under the pointer.
-    fn send_pointer_at(&mut self, phase: Phase, pointer_id: u32, x: f32, y: f32) {
-        let layer_id = self.scene.hit_test(x, y, now()).unwrap_or(0);
-        self.send_pointer(phase, pointer_id, x, y, layer_id);
+    fn send_pointer_at(&mut self, phase: Phase, movement: Move, button: u32) {
+        let layer_id = self
+            .scene
+            .hit_test(movement.x, movement.y, now())
+            .unwrap_or(0);
+        self.send_pointer(phase, movement, layer_id, button);
     }
 
     /// Reports a pointer event to the app, and to the scene, which shows
     /// the hover and pressed looks it calls for at once.
-    fn send_pointer(&mut self, phase: Phase, pointer_id: u32, x: f32, y: f32, layer_id: u32) {
+    fn send_pointer(&mut self, phase: Phase, movement: Move, layer_id: u32, button: u32) {
+        let Move {
+            pointer_id,
+            x,
+            y,
+            buttons,
+            modifiers,
+        } = movement;
         let looks_phase = match phase {
             Phase::Down => Some(PointerPhase::Down),
             Phase::Move => Some(PointerPhase::Move),
@@ -387,13 +489,24 @@ impl WebDisplay {
         {
             self.dirty = true;
         }
+        let Modifiers {
+            shift,
+            control,
+            alt,
+            meta,
+        } = modifiers;
         self.send(display_to_app::Body::Pointer(PointerMessage {
             phase: phase.into(),
             pointer_id,
             x,
             y,
             layer_id,
-            ..Default::default()
+            button,
+            buttons,
+            shift,
+            control,
+            alt,
+            meta,
         }));
         self.send_gestures();
     }
@@ -428,6 +541,7 @@ impl WebDisplay {
             }
         }
         self.send_moves();
+        self.send_wheels();
         self.send_text_sizes();
         let now = now();
         // A picture that has loaded is drawn as soon as it is uploaded, and
@@ -572,11 +686,12 @@ fn listen_for_pointers(
     canvas: &HtmlCanvasElement,
     display: &Rc<RefCell<WebDisplay>>,
 ) -> Result<(), JsValue> {
-    // Only the primary button presses: the left mouse button, or a touch or
-    // pen contact. Any of these events can press or release it, since a
-    // button changed while another is held comes as a move. Other movement
-    // is held until the next frame. A captured pointer, one that is down,
-    // keeps reporting movement outside the canvas and does not leave.
+    // Any of these events can press or release a button, since a button
+    // changed while another is held comes as a move. Other movement is held
+    // until the next frame. A captured pointer, one that is down, keeps
+    // reporting movement outside the canvas and does not leave. A button
+    // that goes down has its default action cancelled, so that the middle
+    // button does not start the browser's autoscroll.
     for event_name in ["pointerdown", "pointerup", "pointermove"] {
         let display = display.clone();
         let canvas_for_capture = canvas.clone();
@@ -603,17 +718,17 @@ fn listen_for_pointers(
     let on_leave = {
         let display = display.clone();
         Closure::<dyn FnMut(PointerEvent)>::new(move |event: PointerEvent| {
-            display.borrow_mut().pointer(Phase::Leave, &event);
+            display.borrow_mut().pointer(Phase::Leave, &event, 0);
         })
     };
     canvas.add_event_listener_with_callback("pointerleave", on_leave.as_ref().unchecked_ref())?;
     on_leave.forget();
-    // A wheel that moves a gesture value does not scroll the page; one that
-    // zooms is the zoom blocker's.
+    // A wheel that is reported or moves a gesture value does not scroll
+    // the page; one that zooms and is not reported is the zoom blocker's.
     let on_wheel = {
         let display = display.clone();
         Closure::<dyn FnMut(WheelEvent)>::new(move |event: WheelEvent| {
-            if !event.ctrl_key() && display.borrow_mut().wheel(&event) {
+            if display.borrow_mut().wheel(&event) {
                 event.prevent_default();
             }
         })
@@ -626,7 +741,31 @@ fn listen_for_pointers(
         &options,
     )?;
     on_wheel.forget();
+    // The browser's context menu, over layers that do not suppress it.
+    let on_context_menu = {
+        let display = display.clone();
+        Closure::<dyn FnMut(MouseEvent)>::new(move |event: MouseEvent| {
+            if display.borrow().context_menu_suppressed(&event) {
+                event.prevent_default();
+            }
+        })
+    };
+    canvas.add_event_listener_with_callback(
+        "contextmenu",
+        on_context_menu.as_ref().unchecked_ref(),
+    )?;
+    on_context_menu.forget();
     Ok(())
+}
+
+/// The modifier keys held during `event`.
+fn modifiers(event: &MouseEvent) -> Modifiers {
+    Modifiers {
+        shift: event.shift_key(),
+        control: event.ctrl_key(),
+        alt: event.alt_key(),
+        meta: event.meta_key(),
+    }
 }
 
 /// Reports the keys pressed on the page to the app while a layer has the

@@ -1,38 +1,59 @@
 //! Coalesces pointer movement, so that the display reports at most one
-//! movement per pointer for each frame, with the latest position.
+//! movement per pointer for each frame, with the latest position, buttons,
+//! and modifiers.
+
+/// The modifier keys held during a pointer event or a wheel's turn.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Modifiers {
+    pub shift: bool,
+    pub control: bool,
+    pub alt: bool,
+    pub meta: bool,
+}
+
+/// A pointer's movement.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Move {
+    pub pointer_id: u32,
+    pub x: f32,
+    pub y: f32,
+    /// The buttons held, as the protocol's mask.
+    pub buttons: u32,
+    pub modifiers: Modifiers,
+}
 
 /// Movements seen since they were last sent, at most one per pointer.
 #[derive(Debug, Default)]
 pub struct PendingMoves {
-    /// Pointer ID and position, in the order the pointers first moved.
-    moves: Vec<(u32, f32, f32)>,
+    /// In the order the pointers first moved.
+    moves: Vec<Move>,
 }
 
 impl PendingMoves {
-    /// Records that a pointer moved, replacing any earlier position of it
+    /// Records that a pointer moved, replacing any earlier movement of it
     /// that was not sent yet.
-    pub fn moved(&mut self, pointer_id: u32, x: f32, y: f32) {
-        match self.moves.iter_mut().find(|(id, ..)| *id == pointer_id) {
-            Some(pending) => *pending = (pointer_id, x, y),
-            None => self.moves.push((pointer_id, x, y)),
+    pub fn moved(&mut self, movement: Move) {
+        let pointer_id = movement.pointer_id;
+        match self.moves.iter_mut().find(|m| m.pointer_id == pointer_id) {
+            Some(pending) => *pending = movement,
+            None => self.moves.push(movement),
         }
     }
 
     /// Takes a pointer's pending movement, so that it can be sent before a
     /// press of the same pointer and is not reported after it.
-    pub fn take(&mut self, pointer_id: u32) -> Option<(f32, f32)> {
-        let index = self.moves.iter().position(|(id, ..)| *id == pointer_id)?;
-        let (_, x, y) = self.moves.remove(index);
-        Some((x, y))
+    pub fn take(&mut self, pointer_id: u32) -> Option<Move> {
+        let index = self.moves.iter().position(|m| m.pointer_id == pointer_id)?;
+        Some(self.moves.remove(index))
     }
 
     /// Takes every pending movement.
-    pub fn drain(&mut self) -> std::vec::Drain<'_, (u32, f32, f32)> {
+    pub fn drain(&mut self) -> std::vec::Drain<'_, Move> {
         self.moves.drain(..)
     }
 
     /// The pending movements, without taking them.
-    pub fn pending(&self) -> &[(u32, f32, f32)] {
+    pub fn pending(&self) -> &[Move] {
         &self.moves
     }
 
@@ -45,15 +66,33 @@ impl PendingMoves {
 mod tests {
     use super::*;
 
+    fn at(pointer_id: u32, x: f32, y: f32) -> Move {
+        Move {
+            pointer_id,
+            x,
+            y,
+            buttons: 0,
+            modifiers: Modifiers::default(),
+        }
+    }
+
     #[test]
-    fn keeps_only_the_latest_position_of_each_pointer() {
+    fn keeps_only_the_latest_movement_of_each_pointer() {
         let mut moves = PendingMoves::default();
-        moves.moved(1, 0.0, 0.0);
-        moves.moved(2, 5.0, 5.0);
-        moves.moved(1, 3.0, 4.0);
+        moves.moved(at(1, 0.0, 0.0));
+        moves.moved(at(2, 5.0, 5.0));
+        let shifted = Move {
+            buttons: 4,
+            modifiers: Modifiers {
+                shift: true,
+                ..Modifiers::default()
+            },
+            ..at(1, 3.0, 4.0)
+        };
+        moves.moved(shifted);
         assert_eq!(
             moves.drain().collect::<Vec<_>>(),
-            vec![(1, 3.0, 4.0), (2, 5.0, 5.0)]
+            vec![shifted, at(2, 5.0, 5.0)]
         );
         assert!(moves.is_empty());
     }
@@ -61,10 +100,10 @@ mod tests {
     #[test]
     fn a_press_takes_its_own_pointers_movement() {
         let mut moves = PendingMoves::default();
-        moves.moved(1, 1.0, 2.0);
-        moves.moved(2, 5.0, 5.0);
-        assert_eq!(moves.take(1), Some((1.0, 2.0)));
+        moves.moved(at(1, 1.0, 2.0));
+        moves.moved(at(2, 5.0, 5.0));
+        assert_eq!(moves.take(1), Some(at(1, 1.0, 2.0)));
         assert_eq!(moves.take(1), None);
-        assert_eq!(moves.drain().collect::<Vec<_>>(), vec![(2, 5.0, 5.0)]);
+        assert_eq!(moves.drain().collect::<Vec<_>>(), vec![at(2, 5.0, 5.0)]);
     }
 }

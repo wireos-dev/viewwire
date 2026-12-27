@@ -7,7 +7,9 @@
 //! how the text is drawn.
 
 use viewwire_display::{Font, Text, TextExtent};
-use viewwire_protocol::capabilities::{BOX_DRAWING, FIXED_PITCH_TEXT, KEYS, TEXT_SIZE_REPORTS};
+use viewwire_protocol::capabilities::{
+    BOX_DRAWING, FIXED_PITCH_TEXT, KEYS, POINTER_BUTTONS, TEXT_SIZE_REPORTS, WHEEL_EVENTS,
+};
 use viewwire_protocol::v1::{Capabilities, FontMetrics};
 use wasm_bindgen::JsValue;
 use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement};
@@ -44,9 +46,16 @@ impl Fonts {
     /// pixels whatever the screen.
     pub fn capabilities(&self) -> Capabilities {
         Capabilities {
-            features: [KEYS, FIXED_PITCH_TEXT, TEXT_SIZE_REPORTS, BOX_DRAWING]
-                .map(str::to_owned)
-                .to_vec(),
+            features: [
+                KEYS,
+                FIXED_PITCH_TEXT,
+                TEXT_SIZE_REPORTS,
+                BOX_DRAWING,
+                POINTER_BUTTONS,
+                WHEEL_EVENTS,
+            ]
+            .map(str::to_owned)
+            .to_vec(),
             screen_pixels_per_logical_pixel: SCALE as f32,
             screen_pixels_per_inch: None,
             fonts: FAMILIES
