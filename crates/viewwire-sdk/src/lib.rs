@@ -15,6 +15,7 @@
 //! An app can run other apps inside its own layers with [`Embedded`], and
 //! with [`RemoteApp`] such an app can run in another process.
 
+mod capabilities;
 mod checks;
 pub mod easing;
 mod effects;
@@ -30,6 +31,7 @@ mod ui;
 
 use std::time::Duration;
 
+pub use capabilities::{Capabilities, FontMetrics, feature};
 pub use effects::{Gradient, GradientShape, Light, Shadow, SubtreeEffect};
 pub use embed::Embedded;
 pub use remote::{Link, RemoteApp, RemoteError};
@@ -52,6 +54,12 @@ pub trait SceneGraphApp: Send {
     /// Called when the display's drawing area changed size.
     fn viewport_changed(&mut self, _ui: &mut SceneProxy) {}
 
+    /// Called when the display told the app what it is and has, in
+    /// [`SceneProxy::capabilities`], after the app started: right after
+    /// it, as a display sends them after the viewport, and whenever they
+    /// change.
+    fn capabilities_changed(&mut self, _ui: &mut SceneProxy) {}
+
     /// Called for each validated pointer event.
     fn pointer(&mut self, _ui: &mut SceneProxy, _event: &PointerEvent) {}
 
@@ -63,6 +71,11 @@ pub trait SceneGraphApp: Send {
     /// while a layer has the keyboard focus; see
     /// [`SceneProxy::set_keyboard_focus`].
     fn key(&mut self, _ui: &mut SceneProxy, _event: &KeyEvent) {}
+
+    /// Called with the size the display laid out a layer's text at, for
+    /// text that asks with [`Text::report_size`]: once it is laid out, and
+    /// whenever the size changes.
+    fn text_size(&mut self, _ui: &mut SceneProxy, _event: &TextSizeEvent) {}
 
     /// How often [`SceneGraphApp::tick`] should be called, if at all.
     fn tick_interval(&self) -> Option<Duration> {
@@ -185,6 +198,24 @@ impl std::fmt::Debug for KeyEvent {
             .field("layer", &self.layer)
             .finish_non_exhaustive()
     }
+}
+
+/// The size the display laid out the text of a layer at, validated.
+///
+/// A report comes after the transaction that set the text, so it may
+/// describe text the app has replaced since; a report for the new text
+/// follows if its size differs, so the last one is right.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TextSizeEvent {
+    /// The layer. It may name a layer that no longer exists.
+    pub layer: LayerId,
+    /// The text's advance in logical pixels, which the horizontal
+    /// alignment places; for fixed-pitch text, the width of its cells.
+    pub width: f32,
+    /// Its line box, which the vertical alignment places.
+    pub height: f32,
+    /// From the top of the line box down to the baseline.
+    pub baseline: f32,
 }
 
 /// Builds an opaque color from a `0xRRGGBB` value.

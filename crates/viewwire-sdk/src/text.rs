@@ -62,8 +62,8 @@ pub struct Text {
     /// each glyph comes from. 0, the default, lays the text out with the
     /// font's own advances. At most 1024.
     pub cell_width: f32,
-    /// Whether the display reports the size the text takes, in a
-    /// `TextSizeEvent`.
+    /// Whether the display reports the size the text takes, to
+    /// [`SceneGraphApp::text_size`](crate::SceneGraphApp::text_size).
     pub report_size: bool,
 }
 
@@ -118,5 +118,32 @@ impl Text {
             cell_width: self.cell_width,
             report_size: self.report_size,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use viewwire_display::Scene;
+
+    use crate::{Props, SceneProxy, rect};
+
+    use super::*;
+
+    #[test]
+    fn fixed_pitch_text_that_asks_for_its_size_is_measured() {
+        let mut ui = SceneProxy::new();
+        let text = Text::new("ls 中")
+            .font(Font::new("monospace", 15.0))
+            .cell_width(9.0)
+            .report_size();
+        let layer = ui.create_layer(Props::new().frame(rect(0.0, 0.0, 90.0, 18.0)).text(text));
+        ui.set_root(layer);
+        let mut scene = Scene::new();
+        scene.apply(&ui.take_transaction().unwrap(), 0.0).unwrap();
+        let measure = scene.texts_to_measure();
+        assert_eq!(measure.len(), 1);
+        let (id, text) = &measure[0];
+        assert_eq!((*id, text.cell_width), (layer.get(), Some(9.0)));
+        assert_eq!(text.fixed_pitch_width(), Some(45.0));
     }
 }

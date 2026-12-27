@@ -2,7 +2,9 @@
 
 use std::time::Duration;
 
-use crate::{GestureEvent, KeyEvent, LayerId, PointerEvent, Rect, SceneGraphApp, SceneProxy};
+use crate::{
+    GestureEvent, KeyEvent, LayerId, PointerEvent, Rect, SceneGraphApp, SceneProxy, TextSizeEvent,
+};
 
 /// An app running inside a layer of its host, the slot.
 ///
@@ -16,6 +18,12 @@ use crate::{GestureEvent, KeyEvent, LayerId, PointerEvent, Rect, SceneGraphApp, 
 /// `ui.set_keyboard_focus(embedded.keyboard_focus(ui))`, and passes that
 /// app the key events with [`Embedded::key`]. An app whose host does
 /// neither receives no key.
+///
+/// The app sees the host's display in [`SceneProxy::capabilities`]. The
+/// host tells it when they change with [`Embedded::capabilities_changed`],
+/// and passes it the sizes of its text with [`Embedded::text_size`], which
+/// takes only the app's own layers; an app whose host does not is never
+/// told the size of its text.
 ///
 /// The host must call [`Embedded::stop`] before it removes the slot or one
 /// of its ancestors: once the slot is gone, every other call panics.
@@ -92,6 +100,21 @@ impl Embedded {
             return false;
         }
         self.run(ui, |app, ui| app.key(ui, event));
+        true
+    }
+
+    /// Tells the app that the display's capabilities changed.
+    pub fn capabilities_changed(&mut self, ui: &mut SceneProxy) {
+        self.run(ui, |app, ui| app.capabilities_changed(ui));
+    }
+
+    /// Passes the size of a layer's text to the app, if the layer is one
+    /// of the app's. Returns whether it was.
+    pub fn text_size(&mut self, ui: &mut SceneProxy, event: &TextSizeEvent) -> bool {
+        if !self.layers.contains(&event.layer) {
+            return false;
+        }
+        self.run(ui, |app, ui| app.text_size(ui, event));
         true
     }
 

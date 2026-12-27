@@ -2,15 +2,15 @@ use std::fmt;
 use std::time::Duration;
 
 use prost::Message;
-use viewwire_protocol::keys;
 use viewwire_protocol::v1::{
     AppToDisplay, DisplayToApp, app_to_display, display_to_app, gesture_event, key_event,
     pointer_event::Phase,
 };
+use viewwire_protocol::{capabilities, keys, text_size};
 
 use crate::{
-    GestureEvent, GesturePhase, KeyEvent, KeyPhase, LayerId, PointerEvent, PointerPhase,
-    SceneGraphApp, SceneProxy,
+    Capabilities, GestureEvent, GesturePhase, KeyEvent, KeyPhase, LayerId, PointerEvent,
+    PointerPhase, SceneGraphApp, SceneProxy, TextSizeEvent,
 };
 
 /// Why a message from the display was dropped. The session stays usable.
@@ -18,8 +18,8 @@ use crate::{
 pub enum InputError {
     Decode(prost::DecodeError),
     /// A position or size is NaN, infinite, or negative where it must not
-    /// be, or a key event breaks a limit of the protocol. What is named is
-    /// the field, never its value.
+    /// be, or a key event, the capabilities, or a text size break a limit
+    /// of the protocol. What is named is the field, never its value.
     InvalidValue(&'static str),
 }
 
@@ -161,8 +161,35 @@ impl Session {
                     self.app.key(&mut self.ui, &event);
                 }
             }
-            // Not dispatched yet.
-            Some(display_to_app::Body::Capabilities(_) | display_to_app::Body::TextSize(_)) => {}
+            Some(display_to_app::Body::Capabilities(message)) => {
+                if let Some(what) = capabilities::invalid(&message) {
+                    return Err(InputError::InvalidValue(what));
+                }
+                let capabilities = Capabilities::from_message(message);
+                let changed = self.ui.capabilities() != Some(&capabilities);
+                self.ui.set_capabilities(capabilities);
+                // A display may send the same again, as after a resize.
+                if self.started && changed {
+                    self.app.capabilities_changed(&mut self.ui);
+                }
+            }
+            Some(display_to_app::Body::TextSize(size)) => {
+                if let Some(what) = text_size::invalid(&size) {
+                    return Err(InputError::InvalidValue(what));
+                }
+                let Some(layer) = LayerId::from_wire(size.layer_id) else {
+                    return Err(InputError::InvalidValue("text size layer"));
+                };
+                if self.started {
+                    let event = TextSizeEvent {
+                        layer,
+                        width: size.width,
+                        height: size.height,
+                        baseline: size.baseline,
+                    };
+                    self.app.text_size(&mut self.ui, &event);
+                }
+            }
             // A message from a newer display.
             None => {}
         }
@@ -246,6 +273,154 @@ mod tests {
             let line = format!("{phase:?} {layer:?} {code} {key} {flags} [{text}]");
             self.0.lock().unwrap().push(line);
         }
+    }
+
+    impl Recorder {
+        fn line(&self, line: String) {
+            self.0.lock().unwrap().push(line);
+        }
+    }
+
+    /// What a recorder hears of capabilities and text sizes.
+    struct Measured(Recorder);
+
+    impl SceneGraphApp for Measured {
+        fn start(&mut self, ui: &mut SceneProxy) {
+            let features = ui.capabilities().map(|c| c.features.join(","));
+            self.0.line(format!("start {features:?}"));
+        }
+        fn capabilities_changed(&mut self, ui: &mut SceneProxy) {
+            let capabilities = ui.capabilities().expect("told");
+            let monospace = capabilities.font("monospace").map(|f| f.zero_advance);
+            let line = format!(
+                "capabilities {} x{} {:?} {monospace:?}",
+                capabilities.features.join(","),
+                capabilities.device_pixel_ratio,
+                capabilities.screen_pixels_per_inch,
+            );
+            self.0.line(line);
+        }
+        fn text_size(&mut self, _ui: &mut SceneProxy, event: &TextSizeEvent) {
+            let TextSizeEvent {
+                layer,
+                width,
+                height,
+                baseline,
+            } = event;
+            self.0
+                .line(format!("text {layer:?} {width}x{height} {baseline}"));
+        }
+    }
+
+    fn measured() -> (Session, Arc<Mutex<Vec<String>>>) {
+        let log = Arc::new(Mutex::new(Vec::new()));
+        let app: Box<dyn SceneGraphApp> = Box::new(Measured(Recorder(log.clone())));
+        (Session::new(app), log)
+    }
+
+    fn capabilities(features: &[&str], ppi: Option<f32>) -> Vec<u8> {
+        let monospace = v1::FontMetrics {
+            family: "monospace".into(),
+            zero_advance: 0.6,
+            ascent: 0.9,
+            descent: 0.25,
+            line_height: 1.15,
+        };
+        let capabilities = v1::Capabilities {
+            features: features.iter().map(|&name| name.to_owned()).collect(),
+            device_pixel_ratio: 2.0,
+            screen_pixels_per_inch: ppi,
+            fonts: vec![monospace],
+        };
+        DisplayToApp {
+            body: Some(display_to_app::Body::Capabilities(capabilities)),
+        }
+        .encode_to_vec()
+    }
+
+    fn text_size(layer_id: u32, width: f32, height: f32, baseline: f32) -> Vec<u8> {
+        let size = v1::TextSizeEvent {
+            layer_id,
+            width,
+            height,
+            baseline,
+        };
+        DisplayToApp {
+            body: Some(display_to_app::Body::TextSize(size)),
+        }
+        .encode_to_vec()
+    }
+
+    #[test]
+    fn capabilities_are_kept_and_changes_dispatched() {
+        let (mut session, log) = measured();
+        // Before the start, they are there for it.
+        session
+            .handle_message(&capabilities(&["keys"], None))
+            .unwrap();
+        session.start();
+        // The same again is no change; another density is.
+        session
+            .handle_message(&capabilities(&["keys"], None))
+            .unwrap();
+        session
+            .handle_message(&capabilities(&["keys", "fixed-pitch-text"], Some(220.0)))
+            .unwrap();
+        assert_eq!(
+            *log.lock().unwrap(),
+            [
+                "start Some(\"keys\")",
+                "capabilities keys,fixed-pitch-text x2 Some(220.0) Some(0.6)",
+            ]
+        );
+    }
+
+    #[test]
+    fn capabilities_that_break_a_limit_are_dropped() {
+        let (mut session, log) = measured();
+        session.start();
+        for (invalid, what) in [
+            (capabilities(&["Keys"], None), "invalid capability features"),
+            (
+                capabilities(&["keys", "keys"], None),
+                "invalid capability features",
+            ),
+            (
+                capabilities(&[], Some(0.0)),
+                "invalid screen pixels per inch",
+            ),
+        ] {
+            let error = session.handle_message(&invalid).unwrap_err();
+            assert_eq!(error.to_string(), what);
+        }
+        assert_eq!(*log.lock().unwrap(), ["start None"]);
+    }
+
+    #[test]
+    fn text_sizes_are_dispatched_after_start_and_checked() {
+        let (mut session, log) = measured();
+        session
+            .handle_message(&text_size(3, 1.0, 1.0, 1.0))
+            .unwrap();
+        session.start();
+        session
+            .handle_message(&text_size(3, 120.5, 18.0, 14.5))
+            .unwrap();
+        for (invalid, what) in [
+            (
+                text_size(0, 1.0, 1.0, 1.0),
+                "invalid text size without a layer",
+            ),
+            (text_size(3, f32::NAN, 1.0, 1.0), "invalid text size"),
+            (text_size(3, 1.0, 10.0, 11.0), "invalid text baseline"),
+        ] {
+            let error = session.handle_message(&invalid).unwrap_err();
+            assert_eq!(error.to_string(), what);
+        }
+        assert_eq!(
+            *log.lock().unwrap(),
+            ["start None", "text LayerId(3) 120.5x18 14.5"]
+        );
     }
 
     fn session() -> (Session, Arc<Mutex<Vec<String>>>) {

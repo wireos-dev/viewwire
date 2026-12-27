@@ -53,6 +53,15 @@ a one-line summary.
   text that asks and changed with a 2D canvas, as it rasterizes it, and
   reports the sizes that differ; after a change of capabilities it
   measures all of it again.
+- The capabilities and text sizes in the Rust SDK:
+  `SceneProxy::capabilities`, with `Capabilities::has` for a feature
+  named in `feature`, `font`, and `logical_pixels_per_inch`;
+  `SceneGraphApp::capabilities_changed`; `Text::report_size` and
+  `SceneGraphApp::text_size`, with a `TextSizeEvent`. `Embedded` tells
+  its app of a change of capabilities with `capabilities_changed` and
+  passes it the sizes of its own text with `text_size`; `RemoteApp`
+  sends the capabilities right after the viewport, again when they
+  change, and the sizes of the remote app's layers only.
 
 ## [0.5.0] - 2026-12-27
 

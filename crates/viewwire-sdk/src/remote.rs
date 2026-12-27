@@ -12,7 +12,7 @@ use viewwire_protocol::v1::{
 
 use crate::{
     GestureEvent, GesturePhase, KeyEvent, KeyPhase, LayerId, PointerEvent, PointerPhase,
-    SceneGraphApp, SceneProxy,
+    SceneGraphApp, SceneProxy, TextSizeEvent,
 };
 
 /// How often a [`RemoteApp`] looks for messages from its app.
@@ -113,6 +113,14 @@ impl RemoteApp {
         self.send(display_to_app::Body::Viewport(Viewport { width, height }));
     }
 
+    /// Tells the app what the display is and has, if the display said.
+    fn send_capabilities(&mut self, ui: &SceneProxy) {
+        if let Some(capabilities) = ui.capabilities() {
+            let message = capabilities.to_message();
+            self.send(display_to_app::Body::Capabilities(message));
+        }
+    }
+
     /// Shows what the app sent since the last call.
     fn receive(&mut self, ui: &mut SceneProxy) {
         while !self.failed {
@@ -210,7 +218,30 @@ impl RemoteApp {
 
 impl SceneGraphApp for RemoteApp {
     fn start(&mut self, ui: &mut SceneProxy) {
+        // As a display does: the viewport first, then what it has.
         self.send_viewport(ui);
+        self.send_capabilities(ui);
+        self.receive(ui);
+    }
+
+    fn capabilities_changed(&mut self, ui: &mut SceneProxy) {
+        self.send_capabilities(ui);
+        self.receive(ui);
+    }
+
+    fn text_size(&mut self, ui: &mut SceneProxy, event: &TextSizeEvent) {
+        // The size of a layer of the host's is none of the app's business.
+        let Some(&layer_id) = self.there.get(&event.layer) else {
+            return;
+        };
+        self.send(display_to_app::Body::TextSize(
+            viewwire_protocol::v1::TextSizeEvent {
+                layer_id,
+                width: event.width,
+                height: event.height,
+                baseline: event.baseline,
+            },
+        ));
         self.receive(ui);
     }
 

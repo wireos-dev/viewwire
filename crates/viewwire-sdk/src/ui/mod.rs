@@ -6,7 +6,8 @@ use viewwire_protocol::v1::{
 };
 
 use crate::{
-    BlendMode, Color, CubicBezier, Gradient, Light, Rect, Shadow, SubtreeEffect, Text, Transform,
+    BlendMode, Capabilities, Color, CubicBezier, Gradient, Light, Rect, Shadow, SubtreeEffect,
+    Text, Transform,
 };
 
 /// Identifies a layer. Assigned by [`SceneProxy::create_layer`]; never 0.
@@ -624,6 +625,8 @@ pub struct SceneProxy {
     embedding: Option<Embedding>,
     /// The layer the display was last told has the keyboard focus.
     keyboard_focus: Option<LayerId>,
+    /// What the display said it is and has, if it said.
+    capabilities: Option<Capabilities>,
 }
 
 /// What an embedded app sees in place of the whole display.
@@ -658,7 +661,22 @@ impl SceneProxy {
             viewport: Self::DEFAULT_VIEWPORT,
             embedding: None,
             keyboard_focus: None,
+            capabilities: None,
         }
+    }
+
+    /// What the display is and has: its features, its density, and the
+    /// metrics of its fonts. `None` until it says, and from a display
+    /// older than the message. An embedded app sees its host's display.
+    pub fn capabilities(&self) -> Option<&Capabilities> {
+        self.capabilities.as_ref()
+    }
+
+    /// Sets what the display is and has. A [`Session`](crate::Session)
+    /// sets it from what the display reports; a test sets it to try a
+    /// display, and then tells the app with its `capabilities_changed`.
+    pub fn set_capabilities(&mut self, capabilities: Capabilities) {
+        self.capabilities = Some(capabilities);
     }
 
     /// Size of the display's drawing area in logical pixels; for an embedded

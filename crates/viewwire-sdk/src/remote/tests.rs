@@ -5,7 +5,7 @@ use viewwire_display::Scene;
 use viewwire_protocol::v1::{self, Operation, Transaction};
 
 use super::*;
-use crate::{Embedded, GestureValue, Props, Rect, Session, hex, rect};
+use crate::{Capabilities, Embedded, GestureValue, Props, Rect, Session, feature, hex, rect};
 
 type Log = Arc<Mutex<Vec<String>>>;
 
@@ -20,6 +20,10 @@ impl SceneGraphApp for Panel {
     fn start(&mut self, ui: &mut SceneProxy) {
         let (width, height) = ui.viewport();
         self.log.lock().unwrap().push(format!("{width}x{height}"));
+        if let Some(capabilities) = ui.capabilities() {
+            let line = format!("capabilities {}", capabilities.features.join(" "));
+            self.log.lock().unwrap().push(line);
+        }
         let root = ui.create_layer(
             Props::new()
                 .frame(rect(0.0, 0.0, width, height))
@@ -52,6 +56,24 @@ impl SceneGraphApp for Panel {
 
     fn gesture(&mut self, _ui: &mut SceneProxy, event: &GestureEvent) {
         let line = format!("gesture {} on {}", event.value, event.layer.get());
+        self.log.lock().unwrap().push(line);
+    }
+
+    fn capabilities_changed(&mut self, ui: &mut SceneProxy) {
+        let features = ui.capabilities().map(|c| c.features.join(" "));
+        let line = format!("capabilities {}", features.unwrap_or_default());
+        self.log.lock().unwrap().push(line);
+    }
+
+    fn text_size(&mut self, _ui: &mut SceneProxy, event: &TextSizeEvent) {
+        let TextSizeEvent {
+            width,
+            height,
+            baseline,
+            ..
+        } = event;
+        let layer = event.layer.get();
+        let line = format!("text size {width}x{height} at {baseline} on {layer}");
         self.log.lock().unwrap().push(line);
     }
 
@@ -126,7 +148,17 @@ struct Host {
 
 impl Host {
     fn new(written: Vec<Vec<Operation>>) -> Host {
+        Host::on(SceneProxy::new(), written)
+    }
+
+    /// A host whose display has said what it has.
+    fn with_capabilities(capabilities: Capabilities) -> Host {
         let mut ui = SceneProxy::new();
+        ui.set_capabilities(capabilities);
+        Host::on(ui, Vec::new())
+    }
+
+    fn on(mut ui: SceneProxy, written: Vec<Vec<Operation>>) -> Host {
         let root = ui.create_layer(Props::new().frame(rect(0.0, 0.0, 800.0, 600.0)));
         let slot = ui.create_layer(Props::new().frame(SLOT));
         ui.set_children(root, &[slot]);
@@ -412,4 +444,47 @@ fn a_remote_app_that_is_not_embedded_has_the_focus_it_asks_for() {
     };
     remote.pointer(&mut ui, &event);
     assert_eq!(ui.keyboard_focus().map(LayerId::get), Some(1));
+}
+
+fn capabilities(features: &[&str]) -> Capabilities {
+    Capabilities {
+        features: features.iter().map(|&name| name.to_owned()).collect(),
+        device_pixel_ratio: 2.0,
+        screen_pixels_per_inch: None,
+        fonts: Vec::new(),
+    }
+}
+
+#[test]
+fn a_remote_app_hears_the_capabilities_after_the_viewport_and_when_they_change() {
+    let mut host = Host::with_capabilities(capabilities(&[feature::KEYS]));
+    // The viewport starts the app; the capabilities follow at once.
+    assert_eq!(host.log(), ["800x560", "capabilities keys"]);
+    let more = capabilities(&[feature::KEYS, feature::TEXT_SIZE_REPORTS]);
+    host.ui.set_capabilities(more);
+    host.app.capabilities_changed(&mut host.ui);
+    assert_eq!(host.log(), ["capabilities keys text-size-reports"]);
+    // A host whose display said nothing passes nothing on.
+    let mut quiet = Host::new(Vec::new());
+    assert_eq!(quiet.log(), ["800x560"]);
+    quiet.app.capabilities_changed(&mut quiet.ui);
+    assert_eq!(quiet.log(), Vec::<String>::new());
+}
+
+#[test]
+fn a_remote_app_hears_the_size_of_its_own_text_only() {
+    let mut host = Host::new(Vec::new());
+    host.log();
+    let root = host.hit(400.0, 300.0).unwrap();
+    let size = |layer| TextSizeEvent {
+        layer,
+        width: 120.5,
+        height: 18.0,
+        baseline: 14.5,
+    };
+    // With the app's own ID for its layer.
+    assert!(host.app.text_size(&mut host.ui, &size(root)));
+    // The host's slot is not the app's.
+    assert!(!host.app.text_size(&mut host.ui, &size(host.slot)));
+    assert_eq!(host.log(), ["text size 120.5x18 at 14.5 on 1"]);
 }
