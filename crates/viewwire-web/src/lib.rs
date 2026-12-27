@@ -7,12 +7,14 @@
 //! per logical pixel (see [`scale`]), and keeps the browser from zooming the
 //! page (see [`zoom`]). Reports the canvas size and
 //! pointer presses and movement back to the app, movement at most once per
-//! pointer for each frame. The page's query string is passed on to
+//! pointer for each frame, and keys while a layer has the keyboard focus
+//! (see [`keys`]). The page's query string is passed on to
 //! the WebSocket URL, so that the server can use it, for example to choose
 //! an app.
 
 mod build;
 mod debug;
+mod keys;
 mod moves;
 mod presses;
 mod renderer;
@@ -25,13 +27,14 @@ use std::rc::Rc;
 use prost::Message;
 use viewwire_display::{DrawCommand, GesturePhase, PointerPhase, Scene};
 use viewwire_protocol::v1::{
-    AppToDisplay, DisplayToApp, GestureEvent as GestureMessage, PointerEvent as PointerMessage,
-    Viewport, app_to_display, display_to_app, gesture_event, pointer_event::Phase,
+    AppToDisplay, DisplayToApp, GestureEvent as GestureMessage, KeyEvent as KeyMessage,
+    PointerEvent as PointerMessage, Viewport, app_to_display, display_to_app, gesture_event,
+    key_event, pointer_event::Phase,
 };
 use wasm_bindgen::prelude::*;
 use web_sys::{
-    AddEventListenerOptions, BinaryType, CloseEvent, HtmlCanvasElement, MessageEvent, PointerEvent,
-    WebSocket, WheelEvent, Window,
+    AddEventListenerOptions, BinaryType, CloseEvent, HtmlCanvasElement, KeyboardEvent,
+    MessageEvent, PointerEvent, WebSocket, WheelEvent, Window,
 };
 
 use debug::{DebugInfo, FrameCounter, Traffic};
@@ -99,6 +102,7 @@ async fn run() -> Result<(), JsValue> {
     }));
 
     listen_for_pointers(&canvas, &display)?;
+    listen_for_keys(&window, &display)?;
     zoom::block(&window)?;
     let url = websocket_url(&window)?;
     connect(&display, url)?;
@@ -146,19 +150,65 @@ impl WebDisplay {
     }
 
     /// Sends a message to the app if the connection is open; otherwise the
-    /// message is dropped.
-    fn send(&self, body: display_to_app::Body) {
+    /// message is dropped. Returns whether it was sent.
+    fn send(&self, body: display_to_app::Body) -> bool {
         let Some(connection) = &self.connection else {
-            return;
+            return false;
         };
         if connection.socket.ready_state() != WebSocket::OPEN {
-            return;
+            return false;
         }
         let bytes = DisplayToApp { body: Some(body) }.encode_to_vec();
         match connection.socket.send_with_u8_array(&bytes) {
-            Ok(()) => self.traffic.sent(bytes.len()),
-            Err(error) => warn(&format!("cannot send message: {error:?}")),
+            Ok(()) => {
+                self.traffic.sent(bytes.len());
+                true
+            }
+            Err(error) => {
+                warn(&format!("cannot send message: {error:?}"));
+                false
+            }
         }
+    }
+
+    /// Reports a key to the app if a layer has the keyboard focus and the
+    /// key is not one the browser keeps. Returns whether it was sent: only
+    /// then is the key the app's, and its default action cancelled.
+    ///
+    /// What was typed is never logged, here or where the message is sent.
+    fn key(&mut self, phase: key_event::Phase, event: &KeyboardEvent) -> bool {
+        // Before the event is read at all.
+        if self.scene.keyboard_focus().is_none() {
+            return false;
+        }
+        let key = event.key();
+        let (control, meta) = (event.ctrl_key(), event.meta_key());
+        if keys::left_to_browser(&key, meta, event.is_composing()) {
+            return false;
+        }
+        let down = phase == key_event::Phase::Down;
+        let text = if down {
+            keys::text(&key, control, meta, event.get_modifier_state("AltGraph")).to_owned()
+        } else {
+            String::new()
+        };
+        let message = KeyMessage {
+            phase: phase.into(),
+            // The scene fills in the focused layer.
+            layer_id: 0,
+            code: event.code(),
+            key,
+            shift: event.shift_key(),
+            control,
+            alt: event.alt_key(),
+            meta,
+            repeat: down && event.repeat(),
+            text,
+        };
+        // An event beyond the protocol's limits is not sent.
+        self.scene
+            .key_event(message)
+            .is_some_and(|message| self.send(display_to_app::Body::Key(message)))
     }
 
     fn send_viewport(&self) {
@@ -530,6 +580,28 @@ fn listen_for_pointers(
         &options,
     )?;
     on_wheel.forget();
+    Ok(())
+}
+
+/// Reports the keys pressed on the page to the app while a layer has the
+/// keyboard focus, and cancels the browser's default action for each key
+/// that was sent. While no layer has the focus the listeners do nothing,
+/// and every key is the browser's.
+fn listen_for_keys(window: &Window, display: &Rc<RefCell<WebDisplay>>) -> Result<(), JsValue> {
+    for (event_name, phase) in [
+        ("keydown", key_event::Phase::Down),
+        ("keyup", key_event::Phase::Up),
+    ] {
+        let display = display.clone();
+        let handler = Closure::<dyn FnMut(KeyboardEvent)>::new(move |event: KeyboardEvent| {
+            if display.borrow_mut().key(phase, &event) {
+                event.prevent_default();
+            }
+        });
+        window.add_event_listener_with_callback(event_name, handler.as_ref().unchecked_ref())?;
+        // The listeners live as long as the page.
+        handler.forget();
+    }
     Ok(())
 }
 

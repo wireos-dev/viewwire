@@ -969,6 +969,41 @@ keyboard, while a key is held, and a display may keep some keys for itself
 or its platform and report nothing of them. An app that tracks which keys
 are held must forget them when it gives the focus away.
 
+#### The web display's keys
+
+The web display listens for `keydown` and `keyup` on the page. While no
+layer has the focus it does nothing with them. While one has it, each key
+is sent to the app and its default action in the browser is cancelled
+with `preventDefault`, so that Tab stays on the page, Space does not
+scroll it, and Ctrl+C, Ctrl+D, Ctrl+L, and Ctrl+R reach a terminal
+emulator instead of copying, bookmarking, focusing the address bar, and
+reloading. A key that is not sent, because the connection is closed or
+the event breaks a bound, keeps its default action.
+
+A few keys stay the browser's even then. The app hears neither their
+down nor their up, and their default action is not cancelled:
+
+| Keys | Why |
+|---|---|
+| Any key while Meta is held (Command on a Mac, the Windows key elsewhere), except Meta itself | The shortcuts of the system and, on a Mac, of the browser: Cmd+T, Cmd+W, Cmd+R, Cmd+L, Cmd+Q, Cmd+C, Cmd+V |
+| F5, F11, and F12, with any modifiers | The page can always be reloaded, taken out of full screen, and inspected |
+| Keys an input method takes for a composition (`isComposing`, or the key `Process`) | Composition is not reported yet |
+
+Ctrl+T, Ctrl+N, Ctrl+W, and Ctrl+Tab are not in the table, and need not
+be: a browser that keeps them for its tabs and windows handles them
+without showing them to the page, so the tab closes on Ctrl+W and the
+app hears nothing. Where the browser does show them to the page, as in
+the window of an installed web app or in full screen with the keyboard
+locked, they go to the app, and a shell deletes a word on Ctrl+W.
+
+`text` is the event's `key` when that is characters and not the name of
+a key, and neither Control nor Meta is held; AltGr, which Windows reports
+as Control with Alt, does not count as Control.
+
+A canvas has no text field, so a touch device's soft keyboard does not
+appear, and an input method cannot compose
+([open question 11](open-questions.md#11-how-does-text-from-an-input-method-editor-reach-the-app)).
+
 #### Design notes
 
 - **Keys are named as the web names them.** The W3C names are a

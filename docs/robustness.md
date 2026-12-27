@@ -125,6 +125,18 @@ starts at 5 s and doubles with each failure, up to 5 minutes. See
   rather than sending it.
 - **A message that cannot be decoded** is dropped, with a warning.
 
+## A faulty display
+
+The app trusts the display no more than the display trusts the app. A
+`Session` drops a message that cannot be decoded, and one whose values
+no display may send: a size or position that is not finite, a gesture
+value outside 0 to 1, or a key event that breaks the protocol's bounds
+(a `code` over 32 bytes or with anything but ASCII letters and digits, a
+`key` that is empty or over 64 bytes, a `text` over 64 bytes, a control
+character in either, text or `repeat` on an up, or no layer). The
+session continues, and reports what it dropped by the name of the field,
+never by its value.
+
 ## Open points
 
 - Whether the display should notify the app that it lost the GPU, for

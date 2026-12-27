@@ -21,6 +21,11 @@ a one-line summary.
   both additions are new fields of a `oneof`, which an older display or
   app ignores, so an app that asks for the focus gets no keys from an
   older display, and an older app never asks.
+- Keys in the web display: while a layer has the keyboard focus, keys
+  pressed on the page are sent to the app and their default action in the
+  browser is cancelled. Keys pressed with Meta, F5, F11, F12, and keys an
+  input method composes with stay the browser's; without the focus, all
+  do ([protocol](docs/protocol.md#the-web-displays-keys)).
 - Keys at the layer level, in `viewwire-sdk`:
   `SceneProxy::set_keyboard_focus`, `SceneGraphApp::key`, and `KeyEvent`,
   which a `Session` validates and whose `Debug` output leaves out what

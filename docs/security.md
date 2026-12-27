@@ -89,13 +89,47 @@ curve overshoots, the display clamps the value to what it can draw.
 ### What the display sends back
 
 The display sends only its viewport (its size), pointer events on the
-canvas, and the values of gestures the user moved. It sends no keystrokes, cookies, page URL, or
-anything else from the device.
+canvas, the values of gestures the user moved, and, while a layer has the
+keyboard focus, the keys pressed on the page. It sends no cookies, page
+URL, or anything else from the device.
+
+### Keystrokes
+
+What the user types is the most sensitive input, so the rules for it are
+narrow ([protocol](protocol.md#keys)):
+
+- **Only on request.** The display sends a key only while a layer has
+  the keyboard focus, which only the app's `SetKeyboardFocus` gives. An
+  app that never asks is never sent a key, and the web display then
+  leaves every key to the browser.
+- **Only to the app with the focus.** One layer has the focus, and each
+  key event names it. Where one app hosts others in its scene graph, as
+  WireOS's launcher service does, an embedded app's `SetKeyboardFocus`
+  is a request to its host and never reaches the display: the host
+  gives the focus to the app it lets the user type into and forwards
+  key events to that app alone, and `RemoteApp` forwards an event to
+  its process only if the focused layer is one that process created.
+  So an app in the background can neither read keystrokes nor take the
+  focus from the app in front. A host that does nothing forwards no key.
+- **Not the browser's reserved keys.** The web display never sends the
+  keys it leaves to the browser, such as those pressed with Command.
+- **Never logged.** The display and the SDK write no key, text, or key
+  event to the console or a log. An event that is dropped as invalid is
+  reported by the name of the field that was wrong, and the `Debug`
+  output of the Rust `KeyEvent` shows the phase and the layer only. What
+  an app does with the keys it receives is the app's responsibility.
+- **Bounded and validated.** The strings of a key event are bounded, the
+  display sends none beyond the bounds, and the SDK drops one that
+  breaks them before the app sees it.
+
+The display cannot tell the user which app receives the keys: as with
+pixels (below), an app that asks for a password owns the form it draws.
 
 ## What the app must do
 
-- **Validate input.** Treat every viewport and pointer event as untrusted:
-  a position may be outside the screen, and events may arrive in any
+- **Validate input.** Treat every viewport, pointer event, and key event
+  as untrusted: a position may be outside the screen, a key event may
+  name a layer that never had the focus, and events may arrive in any
   number and order a modified display chooses.
 - **Authenticate users.** The protocol has no authentication yet; an app
   that serves more than a demo must authenticate users, for example with a
