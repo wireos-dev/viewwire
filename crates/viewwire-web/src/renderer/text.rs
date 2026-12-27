@@ -38,23 +38,14 @@ impl Rasterizer {
     /// returns `None` if it has no visible size.
     pub fn rasterize(&self, content: &str, css_font: &str) -> Option<TextSize> {
         let context = &self.context;
-        context.set_font(css_font);
-        let metrics = context.measure_text(content).ok()?;
-        let advance = metrics.width() as f32;
-        let mut ascent = metrics.font_bounding_box_ascent() as f32;
-        let mut descent = metrics.font_bounding_box_descent() as f32;
-        // Older browsers lack font bounding boxes; NaN or 0 falls back to the
-        // bounds of the glyphs themselves.
-        if (ascent + descent).is_nan() || ascent + descent <= 0.0 {
-            ascent = metrics.actual_bounding_box_ascent() as f32;
-            descent = metrics.actual_bounding_box_descent() as f32;
-        }
+        let line = measure(context, content, css_font)?;
+        let Line {
+            advance, ascent, ..
+        } = line;
         // Room for glyphs that reach past their advance, such as italics.
-        let overhang_left = (metrics.actual_bounding_box_left() as f32).max(0.0);
-        let overhang_right = (metrics.actual_bounding_box_right() as f32 - advance).max(0.0);
-        let padding = overhang_left.ceil() + 1.0;
-        let width = ((padding + advance + overhang_right).ceil() + 1.0) as u32;
-        let height = (ascent + descent).ceil() as u32;
+        let padding = line.overhang_left.ceil() + 1.0;
+        let width = ((padding + advance + line.overhang_right).ceil() + 1.0) as u32;
+        let height = line.height();
         if advance <= 0.0 || height == 0 {
             return None;
         }
@@ -81,7 +72,51 @@ impl Rasterizer {
     }
 }
 
-/// A new offscreen canvas and its 2D context.
+/// A line of text as a 2D canvas lays it out, in the canvas's pixels.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Line {
+    /// Its advance width.
+    pub advance: f32,
+    /// How far the font reaches above and below the baseline.
+    pub ascent: f32,
+    pub descent: f32,
+    /// How far glyphs reach past the start and the end of the advance,
+    /// such as italics; never negative.
+    pub overhang_left: f32,
+    pub overhang_right: f32,
+}
+
+impl Line {
+    /// The height of the texture the line is drawn into, and of the line
+    /// box that alignment places: the ascent and descent, rounded up.
+    pub fn height(&self) -> u32 {
+        (self.ascent + self.descent).ceil() as u32
+    }
+}
+
+/// How `context` lays `content` out in `css_font`, as the rasterizer
+/// draws it, or `None` if the browser cannot measure it.
+pub fn measure(context: &CanvasRenderingContext2d, content: &str, css_font: &str) -> Option<Line> {
+    context.set_font(css_font);
+    let metrics = context.measure_text(content).ok()?;
+    let advance = metrics.width() as f32;
+    let mut ascent = metrics.font_bounding_box_ascent() as f32;
+    let mut descent = metrics.font_bounding_box_descent() as f32;
+    // Older browsers lack font bounding boxes; NaN or 0 falls back to the
+    // bounds of the glyphs themselves.
+    if (ascent + descent).is_nan() || ascent + descent <= 0.0 {
+        ascent = metrics.actual_bounding_box_ascent() as f32;
+        descent = metrics.actual_bounding_box_descent() as f32;
+    }
+    Some(Line {
+        advance,
+        ascent,
+        descent,
+        overhang_left: (metrics.actual_bounding_box_left() as f32).max(0.0),
+        overhang_right: (metrics.actual_bounding_box_right() as f32 - advance).max(0.0),
+    })
+}
+
 /// Whether a 2D context was lost. Browsers without `isContextLost` never
 /// lose one.
 pub fn is_context_lost(context: &CanvasRenderingContext2d) -> bool {
@@ -92,6 +127,7 @@ pub fn is_context_lost(context: &CanvasRenderingContext2d) -> bool {
         .is_some_and(|lost| lost.is_truthy())
 }
 
+/// A new offscreen canvas and its 2D context.
 pub fn canvas_2d() -> Result<(HtmlCanvasElement, CanvasRenderingContext2d), JsValue> {
     let document = web_sys::window()
         .and_then(|window| window.document())

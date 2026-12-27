@@ -39,6 +39,12 @@ a one-line summary.
   changes. Other text costs no traffic back. Both additions are new
   fields, which an older display or app ignores; the feature
   `text-size-reports` says that a display has them.
+- Capabilities from the web display: the feature names it supports, a
+  device pixel ratio of 2, which it always draws at, no physical density,
+  since a browser does not expose one and a CSS inch is 96 CSS pixels
+  whatever the screen, and the metrics of `sans-serif`, `serif`, and
+  `monospace`, measured with a 2D canvas. It sends them again when its
+  window is resized, if they changed.
 
 ## [0.5.0] - 2026-12-27
 

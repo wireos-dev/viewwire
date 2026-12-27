@@ -5,7 +5,8 @@
 //! into the canvas with ID `viewwire`, with WebGPU or WebGL 2, on every
 //! animation frame in which something changed, always at two device pixels
 //! per logical pixel (see [`scale`]), and keeps the browser from zooming the
-//! page (see [`zoom`]). Reports the canvas size and
+//! page (see [`zoom`]). Reports the canvas size, what the display has (see
+//! [`fonts`]), and
 //! pointer presses and movement back to the app, movement at most once per
 //! pointer for each frame, and keys while a layer has the keyboard focus
 //! (see [`keys`]). The page's query string is passed on to
@@ -14,6 +15,7 @@
 
 mod build;
 mod debug;
+mod fonts;
 mod keys;
 mod moves;
 mod presses;
@@ -27,9 +29,9 @@ use std::rc::Rc;
 use prost::Message;
 use viewwire_display::{DrawCommand, GesturePhase, PointerPhase, Scene};
 use viewwire_protocol::v1::{
-    AppToDisplay, DisplayToApp, GestureEvent as GestureMessage, KeyEvent as KeyMessage,
-    PointerEvent as PointerMessage, Viewport, app_to_display, display_to_app, gesture_event,
-    key_event, pointer_event::Phase,
+    AppToDisplay, Capabilities, DisplayToApp, GestureEvent as GestureMessage,
+    KeyEvent as KeyMessage, PointerEvent as PointerMessage, Viewport, app_to_display,
+    display_to_app, gesture_event, key_event, pointer_event::Phase,
 };
 use wasm_bindgen::prelude::*;
 use web_sys::{
@@ -38,6 +40,7 @@ use web_sys::{
 };
 
 use debug::{DebugInfo, FrameCounter, Traffic};
+use fonts::Fonts;
 use moves::PendingMoves;
 use presses::{Press, Presses, primary_down};
 use renderer::Renderer;
@@ -99,6 +102,8 @@ async fn run() -> Result<(), JsValue> {
         traffic: Traffic::default(),
         moves: PendingMoves::default(),
         presses: Presses::default(),
+        fonts: Fonts::new()?,
+        capabilities: None,
     }));
 
     listen_for_pointers(&canvas, &display)?;
@@ -125,6 +130,9 @@ struct WebDisplay {
     moves: PendingMoves,
     /// Pointers whose primary button is down.
     presses: Presses,
+    fonts: Fonts,
+    /// The capabilities last sent on this connection.
+    capabilities: Option<Capabilities>,
 }
 
 impl WebDisplay {
@@ -214,6 +222,21 @@ impl WebDisplay {
     fn send_viewport(&self) {
         let (width, height) = self.renderer.logical_size();
         self.send(display_to_app::Body::Viewport(Viewport { width, height }));
+    }
+
+    /// Sends the display's capabilities if they differ from those last
+    /// sent on this connection, as they do when it opens. Returns whether
+    /// they did.
+    fn send_capabilities(&mut self) -> bool {
+        let capabilities = self.fonts.capabilities();
+        if self.capabilities.as_ref() == Some(&capabilities) {
+            return false;
+        }
+        let body = display_to_app::Body::Capabilities(capabilities.clone());
+        if self.send(body) {
+            self.capabilities = Some(capabilities);
+        }
+        true
     }
 
     /// Reports a press or a pointer leaving, after any movement of the same
@@ -384,6 +407,8 @@ impl WebDisplay {
         let resized = self.renderer.resize(window.device_pixel_ratio());
         if resized {
             self.send_viewport();
+            // The window may have moved to another screen.
+            self.send_capabilities();
         }
         self.send_moves();
         let now = now();
@@ -458,6 +483,9 @@ fn connect(display: &Rc<RefCell<WebDisplay>>, url: String) -> Result<(), JsValue
             let window = web_sys::window().expect("no window");
             display.renderer.resize(window.device_pixel_ratio());
             display.send_viewport();
+            // Then what it has, before anything else.
+            display.capabilities = None;
+            display.send_capabilities();
             set_status("");
             set_text(OFFLINE_ID, "");
             // A server that restarted may offer a newer display.
