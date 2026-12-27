@@ -1,9 +1,11 @@
 //! Rust types for the ViewWire protocol, generated from
-//! `proto/viewwire/v1/viewwire.proto` at build time, and the limits of a
-//! key event, which both ends check.
+//! `proto/viewwire/v1/viewwire.proto` at build time, and the limits of
+//! what the display sends, which both ends check: a key event and the
+//! display's capabilities.
 
 pub use prost::Message;
 
+pub mod capabilities;
 pub mod keys;
 
 /// Version 1 of the protocol.

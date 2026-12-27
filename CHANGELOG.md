@@ -9,6 +9,19 @@ a one-line summary.
 
 ## [Unreleased]
 
+### Added
+
+- The display's capabilities in the protocol
+  ([design decision 26](docs/design-decisions.md#26-the-display-sends-what-it-has-unasked-and-names-its-features)):
+  right after the first `Viewport`, and again when any of it changes, the
+  display sends `Capabilities`: the features it supports, by name, its
+  device pixel ratio, the physical density of its screen if it knows it,
+  and the metrics of its fonts for the generic families. Named features
+  are how the protocol is versioned, with no version number
+  ([open question 10](docs/open-questions.md#10-how-is-the-protocol-versioned)).
+  The message is a new field of a `oneof`, which an older app ignores;
+  an app that hears none from an older display assumes no feature.
+
 ## [0.5.0] - 2026-12-27
 
 Apps get keyboard input: key events with W3C names and the text they

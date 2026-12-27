@@ -79,6 +79,12 @@ export declare type DisplayToApp = Message<"viewwire.v1.DisplayToApp"> & {
      */
     value: KeyEvent;
     case: "key";
+  } | {
+    /**
+     * @generated from field: viewwire.v1.Capabilities capabilities = 5;
+     */
+    value: Capabilities;
+    case: "capabilities";
   } | { case: undefined; value?: undefined };
 };
 
@@ -1654,6 +1660,120 @@ export declare type Viewport = Message<"viewwire.v1.Viewport"> & {
  * Use `create(ViewportSchema)` to create a new message.
  */
 export declare const ViewportSchema: GenMessage<Viewport>;
+
+/**
+ * What the display is and has, for the app to adapt to. The display sends
+ * it right after the first Viewport on every connection, before any other
+ * message, without being asked, and again whenever any of it changes, as
+ * when its window moves to another screen. Each Capabilities replaces the
+ * last one whole. A display that never sends one is older than this
+ * message, and the app assumes none of the features named here.
+ *
+ * The display must not send, and the app must drop, a Capabilities that
+ * breaks a limit given below.
+ *
+ * @generated from message viewwire.v1.Capabilities
+ */
+export declare type Capabilities = Message<"viewwire.v1.Capabilities"> & {
+  /**
+   * The features of the protocol that the display supports, by name, in
+   * any order. A feature is a part of the protocol added after the
+   * baseline, which every display that sends Capabilities supports;
+   * docs/protocol.md lists the names. A name the app does not know is
+   * one from a newer display, and the app ignores it. At most 64 names,
+   * none twice, each 1 to 64 bytes of lowercase ASCII letters, digits,
+   * and hyphens.
+   *
+   * @generated from field: repeated string features = 1;
+   */
+  features: string[];
+
+  /**
+   * How many pixels of the screen a logical pixel covers along each axis.
+   * Greater than 0 and at most 16.
+   *
+   * @generated from field: float device_pixel_ratio = 2;
+   */
+  devicePixelRatio: number;
+
+  /**
+   * The physical density of the screen, in pixels of the screen per inch.
+   * Absent if the display does not know it, as a web display does not:
+   * the display must leave it out rather than guess. Greater than 0 and
+   * at most 10,000 if present. Logical pixels per inch are this divided
+   * by device_pixel_ratio.
+   *
+   * @generated from field: optional float screen_pixels_per_inch = 3;
+   */
+  screenPixelsPerInch?: number | undefined;
+
+  /**
+   * The metrics of the fonts the display uses for the generic families,
+   * at most one entry for each family. At most 16 entries.
+   *
+   * @generated from field: repeated viewwire.v1.FontMetrics fonts = 4;
+   */
+  fonts: FontMetrics[];
+};
+
+/**
+ * Describes the message viewwire.v1.Capabilities.
+ * Use `create(CapabilitiesSchema)` to create a new message.
+ */
+export declare const CapabilitiesSchema: GenMessage<Capabilities>;
+
+/**
+ * The metrics of the font that the display uses for a family, per em: a
+ * value times a Font's size is in logical pixels. Each is from 0 to 16.
+ *
+ * @generated from message viewwire.v1.FontMetrics
+ */
+export declare type FontMetrics = Message<"viewwire.v1.FontMetrics"> & {
+  /**
+   * A family as Font names it, such as "monospace" or "sans-serif", under
+   * the same rules.
+   *
+   * @generated from field: string family = 1;
+   */
+  family: string;
+
+  /**
+   * The advance of the digit zero, which CSS calls 1ch. For a monospace
+   * font it is the advance of every cell of the grid, of the characters
+   * the font has; characters it lacks come from fallback fonts, with
+   * advances of their own.
+   *
+   * @generated from field: float zero_advance = 2;
+   */
+  zeroAdvance: number;
+
+  /**
+   * How far the font reaches above and below the baseline, both positive.
+   *
+   * @generated from field: float ascent = 3;
+   */
+  ascent: number;
+
+  /**
+   * @generated from field: float descent = 4;
+   */
+  descent: number;
+
+  /**
+   * The height of the line box that the display gives a line of text in
+   * this font, which VerticalAlignment places. At least ascent plus
+   * descent.
+   *
+   * @generated from field: float line_height = 5;
+   */
+  lineHeight: number;
+};
+
+/**
+ * Describes the message viewwire.v1.FontMetrics.
+ * Use `create(FontMetricsSchema)` to create a new message.
+ */
+export declare const FontMetricsSchema: GenMessage<FontMetrics>;
 
 /**
  * A gesture value that the display changed, reported at most once a frame

@@ -12,7 +12,8 @@ rectangles with single lines of text, place them in 3D with perspective,
 light and shadow them, blend them additively, distort a subtree through a
 lens, clip a layer's descendants, animate them, once, repeatedly, or
 through keyframes, report presses, pointer movement, and keys back to the
-app, and respond to the pointer by itself with looks and gesture values.
+app, tell the app what the display has, and respond to the pointer by
+itself with looks and gesture values.
 
 ## Messages and transport
 
@@ -849,12 +850,17 @@ display, at the cost of features the display does not have.
 
 ## Input
 
-The display reports four things to the app.
+The display reports five things to the app.
 
 **`Viewport`** is the size of the drawing area in logical pixels. The display
 sends it as the first message on every connection, so the app can lay out
 its first transaction for the right size, and again whenever the size
 changes.
+
+**`Capabilities`** say what the display is and has: the features it
+supports, its pixel density, and the metrics of its fonts. The display
+sends them right after the first `Viewport`, and again when they change;
+see [Capabilities](#capabilities).
 
 **`PointerEvent`** reports a pointer going down, going up, being cancelled,
 moving, or leaving the drawing area, with its position and the layer under
@@ -1025,6 +1031,78 @@ appear, and an input method cannot compose
   editor, pasted text, and soft keyboards need more than key events; see
   [open question 11](open-questions.md#11-how-does-text-from-an-input-method-editor-reach-the-app).
 
+### Capabilities
+
+Some facts only the display knows, and an app that knows them lays out
+better. The display sends them in one `Capabilities` message, unasked,
+right after the first `Viewport` on every connection and before anything
+else, so they cost no round trip. It sends the message again whenever
+any of it changes, as when its window moves to a screen of another
+density; each one replaces the last whole. An app may have started on
+the viewport by the time they arrive, and then hears them as a change.
+
+| Field | Meaning |
+|---|---|
+| `features` | The features of the protocol the display supports, by name; see below |
+| `device_pixel_ratio` | How many pixels of the screen a logical pixel covers along each axis |
+| `screen_pixels_per_inch` | The physical density of the screen, in pixels of the screen per inch, or absent if the display does not know it |
+| `fonts` | For each generic family, the metrics of the font the display uses for it, per em: `zero_advance`, the advance of the digit zero (CSS's `1ch`), which for a monospace font is the advance of a cell; `ascent` and `descent`; and `line_height`, the line box the display gives a line of text |
+
+**Features.** The protocol as it was when `Capabilities` was added is
+the baseline, which every display that sends them supports. What was
+added since is a feature, named in `features` by a display that
+supports it:
+
+| Name | The display |
+|---|---|
+| `keys` | Sends key events while a layer has the keyboard focus ([Keys](#keys)) |
+
+A name the app does not know comes from a newer display, and is
+ignored. A display that sends no `Capabilities` is older than them, and
+the app assumes none of the features. The app does not announce its own
+features: the display ignores operations and fields it does not know
+([Validation](#validation)), so there is nothing for it to adapt.
+
+**Density.** A logical pixel is the unit of every frame. How many pixels
+of the screen it covers is `device_pixel_ratio`, which a display always
+knows; how large it is physically is `screen_pixels_per_inch` divided by
+that ratio, which a display may not know, and then leaves out. A web
+display cannot know it: the browser exposes no physical size of the
+screen, and a CSS inch is by definition 96 CSS pixels, whatever the
+screen. The web display therefore never sends the field, rather than a
+guess that would be wrong on most screens. A native display, which can
+ask its platform for the screen's physical size, sends the real value.
+
+The web display draws two pixels of the screen for each logical pixel,
+whatever the screen and the browser's zoom, so its `device_pixel_ratio`
+is always 2. It measures its fonts with a 2D canvas for `sans-serif`,
+`serif`, and `monospace`, the families it is sure to have; it does not
+say which named families it has, since a list of installed fonts helps
+fingerprint a device and a browser gives no reliable answer.
+
+Every value is bounded, and the display sends no `Capabilities` that
+break a bound: at most 64 feature names of 1 to 64 bytes of lowercase
+ASCII letters, digits, and hyphens, none twice; a ratio above 0 and at
+most 16; a density above 0 and at most 10,000; at most 16 fonts, one for
+each family, each named as `Font.family` must be, with metrics from 0 to
+16 ems and a line height of at least the ascent plus the descent. The
+app drops a message that breaks one.
+
+#### Design notes
+
+- **Pushed, not asked for.** Facts that nearly every app needs come when
+  the connection opens, as the viewport does, so that the first layout
+  can use them without waiting a round trip
+  ([open question 5](open-questions.md#5-how-does-the-app-ask-the-display-what-it-has)).
+- **Features by name, not a version number.** A display that lacks one
+  feature need not claim an older version and lose every feature added
+  since. A name costs a few bytes once per connection. This is how the
+  protocol is versioned
+  ([open question 10](open-questions.md#10-how-is-the-protocol-versioned)).
+- **No physical size that is a guess.** An app that sizes a touch target
+  in millimeters must know when it cannot; an explicit "unknown" says so,
+  where a default of 96 would silently be wrong.
+
 ### The app validates input
 
 The trust boundary runs both ways (philosophy, principle 6). The app must
@@ -1048,4 +1126,3 @@ The following are deliberately left out of this first version:
 - Notification to the app when an animation finishes
 - Text from an input method editor, pasted text, and raising a soft
   keyboard (see [open-questions.md](open-questions.md))
-- Pixel density

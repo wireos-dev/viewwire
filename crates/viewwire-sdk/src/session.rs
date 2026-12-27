@@ -161,6 +161,8 @@ impl Session {
                     self.app.key(&mut self.ui, &event);
                 }
             }
+            // Not dispatched yet.
+            Some(display_to_app::Body::Capabilities(_)) => {}
             // A message from a newer display.
             None => {}
         }
