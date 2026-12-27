@@ -275,3 +275,139 @@ test("drops keys that break a limit, without quoting them", () => {
   session.handleMessage(key("a", "a", { code: "A".repeat(32) }));
   expect(log.length).toBe(3);
 });
+
+/** A session whose app records the capabilities and text sizes it
+ * hears. */
+function measuring(): [Session, string[]] {
+  const log: string[] = [];
+  const app: SceneGraphApp = {
+    start(ui) {
+      log.push(`start ${ui.capabilities?.features.join(",")}`);
+    },
+    capabilitiesChanged(ui) {
+      const told = ui.capabilities;
+      const monospace = told?.font("monospace")?.zeroAdvance;
+      const density = told?.logicalPixelsPerInch;
+      log.push(
+        `capabilities ${told?.features.join(",")} x${told?.devicePixelRatio} ${density} ${monospace}`,
+      );
+    },
+    textSize(_ui, { layer, width, height, baseline }) {
+      log.push(`text ${layer} ${width}x${height} ${baseline}`);
+    },
+  };
+  return [new Session(app), log];
+}
+
+function capabilities(
+  features: string[],
+  screenPixelsPerInch?: number,
+): Uint8Array {
+  const monospace = {
+    family: "monospace",
+    zeroAdvance: 0.5,
+    ascent: 1,
+    descent: 0.25,
+    lineHeight: 1.25,
+  };
+  const value = {
+    features,
+    devicePixelRatio: 2,
+    screenPixelsPerInch,
+    fonts: [monospace],
+  };
+  return encode({ case: "capabilities", value });
+}
+
+function textSize(
+  layerId: number,
+  width: number,
+  height: number,
+  baseline: number,
+): Uint8Array {
+  const value = { layerId, width, height, baseline };
+  return encode({ case: "textSize", value });
+}
+
+test("keeps the capabilities and dispatches their changes", () => {
+  const [session, log] = measuring();
+  session.handleMessage(capabilities(["keys"]));
+  session.start();
+  // The same again is no change; another density is.
+  session.handleMessage(capabilities(["keys"]));
+  session.handleMessage(capabilities(["keys", "fixed-pitch-text"], 220));
+  expect(log).toEqual([
+    "start keys",
+    "capabilities keys,fixed-pitch-text x2 110 0.5",
+  ]);
+});
+
+test("drops capabilities that break a limit", () => {
+  const [session, log] = measuring();
+  session.start();
+  const font = (more: object) => ({
+    family: "monospace",
+    zeroAdvance: 0.5,
+    ascent: 1,
+    descent: 0.25,
+    lineHeight: 1.25,
+    ...more,
+  });
+  const cases: [Uint8Array, string][] = [
+    [capabilities(["Keys"]), "invalid capability features"],
+    [capabilities(["keys", "keys"]), "invalid capability features"],
+    [capabilities([], 0), "invalid screen pixels per inch"],
+    [
+      encode({ case: "capabilities", value: { devicePixelRatio: 0 } }),
+      "invalid device pixel ratio",
+    ],
+    [
+      encode({
+        case: "capabilities",
+        value: { devicePixelRatio: 1, fonts: [font({}), font({})] },
+      }),
+      "invalid capability fonts",
+    ],
+    [
+      encode({
+        case: "capabilities",
+        value: { devicePixelRatio: 1, fonts: [font({ family: "a;b" })] },
+      }),
+      "invalid font metrics family",
+    ],
+    [
+      encode({
+        case: "capabilities",
+        value: { devicePixelRatio: 1, fonts: [font({ ascent: 17 })] },
+      }),
+      "invalid font metrics",
+    ],
+    [
+      encode({
+        case: "capabilities",
+        value: { devicePixelRatio: 1, fonts: [font({ lineHeight: 1 })] },
+      }),
+      "invalid font metrics line height",
+    ],
+  ];
+  for (const [bytes, message] of cases) {
+    expect(refused(session, bytes).message).toBe(message);
+  }
+  expect(log).toEqual(["start undefined"]);
+});
+
+test("dispatches text sizes after start and drops invalid ones", () => {
+  const [session, log] = measuring();
+  session.handleMessage(textSize(3, 1, 1, 1));
+  session.start();
+  session.handleMessage(textSize(3, 120.5, 18, 14.5));
+  const cases: [Uint8Array, string][] = [
+    [textSize(0, 1, 1, 1), "invalid text size without a layer"],
+    [textSize(3, Number.NaN, 1, 1), "invalid text size"],
+    [textSize(3, 1, 10, 11), "invalid text baseline"],
+  ];
+  for (const [bytes, message] of cases) {
+    expect(refused(session, bytes).message).toBe(message);
+  }
+  expect(log).toEqual(["start undefined", "text 3 120.5x18 14.5"]);
+});

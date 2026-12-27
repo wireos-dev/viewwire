@@ -15,6 +15,11 @@ import type {
   PointerPhase,
   SceneGraphApp,
 } from "./app.ts";
+import {
+  Capabilities,
+  capabilitiesError,
+  textSizeError,
+} from "./capabilities.ts";
 import { shortestInterval } from "./interval.ts";
 import { keyError } from "./key.ts";
 import { type IntoSceneGraphApp, intoSceneGraphApp } from "./into.ts";
@@ -194,6 +199,33 @@ export class Session {
           const modifiers = { shift, control, alt, meta };
           const event = { phase, layer, code, key: key.key, ...modifiers };
           this.app.key?.(this.ui, { ...event, repeat, text });
+        }
+        break;
+      }
+      case "capabilities": {
+        const invalid = capabilitiesError(body.value);
+        if (invalid !== undefined) {
+          throw new InputError("invalidValue", invalid);
+        }
+        const capabilities = Capabilities.fromMessage(body.value);
+        const changed = !capabilities.equals(this.ui.capabilities);
+        this.ui.setCapabilities(capabilities);
+        // A display may send the same again, as after a resize.
+        if (this.started && changed) {
+          this.app.capabilitiesChanged?.(this.ui);
+        }
+        break;
+      }
+      case "textSize": {
+        const size = body.value;
+        const invalid = textSizeError(size);
+        if (invalid !== undefined) {
+          throw new InputError("invalidValue", invalid);
+        }
+        const layer = LayerId.fromWire(size.layerId);
+        if (this.started && layer !== undefined) {
+          const { width, height, baseline } = size;
+          this.app.textSize?.(this.ui, { layer, width, height, baseline });
         }
         break;
       }

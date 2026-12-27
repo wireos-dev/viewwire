@@ -19,6 +19,11 @@ export interface SceneGraphApp {
   /** Called when the display's drawing area changed size. */
   viewportChanged?(ui: SceneProxy): void;
 
+  /** Called when the display told the app what it is and has, in
+   * `SceneProxy.capabilities`, after the app started: right after it, as
+   * a display sends them after the viewport, and whenever they change. */
+  capabilitiesChanged?(ui: SceneProxy): void;
+
   /** Called for each validated pointer event. */
   pointer?(ui: SceneProxy, event: PointerEvent): void;
 
@@ -30,6 +35,11 @@ export interface SceneGraphApp {
    * while a layer has the keyboard focus; see
    * `SceneProxy.setKeyboardFocus`. */
   key?(ui: SceneProxy, event: KeyEvent): void;
+
+  /** Called with the size the display laid out a layer's text at, for
+   * text that asks with `reportSize`: once it is laid out, and whenever
+   * the size changes. */
+  textSize?(ui: SceneProxy, event: TextSizeEvent): void;
 
   /** How often `tick` should be called, in milliseconds, if at all: a
    * finite number, zero or more. Anything else is an error, which ends
@@ -145,4 +155,23 @@ export interface KeyEvent {
    * no character, on an up, and while Control or Meta is held. At most
    * 64 bytes, without control characters. */
   readonly text: string;
+}
+
+/**
+ * The size the display laid out the text of a layer at, validated.
+ *
+ * A report comes after the transaction that set the text, so it may
+ * describe text the app has replaced since; a report for the new text
+ * follows if its size differs, so the last one is right.
+ */
+export interface TextSizeEvent {
+  /** The layer. It may name a layer that no longer exists. */
+  readonly layer: LayerId;
+  /** The text's advance in logical pixels, which the horizontal
+   * alignment places; for fixed-pitch text, the width of its cells. */
+  readonly width: number;
+  /** Its line box, which the vertical alignment places. */
+  readonly height: number;
+  /** From the top of the line box down to the baseline. */
+  readonly baseline: number;
 }

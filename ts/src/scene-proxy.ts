@@ -11,6 +11,7 @@ import {
   TransactionSchema,
 } from "../gen/viewwire/v1/viewwire_pb.js";
 import { Keyframes, type Transition, checkTransition } from "./animation.ts";
+import type { Capabilities } from "./capabilities.ts";
 import type { GestureValue } from "./gesture.ts";
 import type { LayerId } from "./layer-id.ts";
 import { type Look, lookMessage } from "./look.ts";
@@ -86,6 +87,21 @@ export class SceneProxy {
   private embedding: Embedding | undefined;
   /** The layer the display was last told has the keyboard focus. */
   private focus: LayerId | undefined;
+  private told: Capabilities | undefined;
+
+  /** What the display is and has: its features, its density, and the
+   * metrics of its fonts. `undefined` until it says, and from a display
+   * older than the message. */
+  get capabilities(): Capabilities | undefined {
+    return this.told;
+  }
+
+  /** Sets what the display is and has. A `Session` sets it from what the
+   * display reports; a test sets it to try a display, and then tells the
+   * app with its `capabilitiesChanged`. */
+  setCapabilities(capabilities: Capabilities): void {
+    this.told = capabilities;
+  }
 
   /** Size of the display's drawing area in logical pixels; for an
    * embedded app, the size of the layer it runs in. */

@@ -8,7 +8,15 @@ export type {
   PointerEvent,
   PointerPhase,
   SceneGraphApp,
+  TextSizeEvent,
 } from "./app.ts";
+export {
+  Capabilities,
+  Feature,
+  type FontMetrics,
+  capabilitiesError,
+  textSizeError,
+} from "./capabilities.ts";
 export { Keyframes, type Transition } from "./animation.ts";
 export * as easing from "./easing.ts";
 export {

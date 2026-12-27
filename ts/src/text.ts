@@ -46,8 +46,9 @@ export interface Text {
    * glyph comes from. Left out or 0, the text is laid out with the
    * font's own advances. At most 1024. */
   readonly cellWidth?: number;
-  /** Whether the display reports the size the text takes, in a
-   * `TextSizeEvent`. Without it, the display reports nothing. */
+  /** Whether the display reports the size the text takes, to
+   * `SceneGraphApp.textSize` and the widget that owns the layer. Without
+   * it, the display reports nothing. */
   readonly reportSize?: boolean;
 }
 
