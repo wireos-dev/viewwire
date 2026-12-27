@@ -908,6 +908,23 @@ export declare type Text = Message<"viewwire.v1.Text"> & {
    * @generated from field: viewwire.v1.VerticalAlignment vertical_alignment = 4;
    */
   verticalAlignment: VerticalAlignment;
+
+  /**
+   * Fixed pitch, for monospaced text such as a terminal's: the width of a
+   * cell in logical pixels. The display places each grapheme cluster at
+   * the next multiple of it, whatever font each glyph comes from, so that
+   * fallback glyphs, such as box drawing and CJK, stay on the grid. A
+   * cluster whose first character has the East_Asian_Width W or F takes
+   * two cells, and any other one cell. A glyph narrower than its cells is
+   * centered in them; a wider one is condensed horizontally to fit them,
+   * never clipped and never spilling into the next cell. The text is
+   * then as wide as its cells, and aligned as such. 0, the default, lays
+   * the text out with the font's own advances. Negative or above 1024 is
+   * invalid.
+   *
+   * @generated from field: float cell_width = 5;
+   */
+  cellWidth: number;
 };
 
 /**

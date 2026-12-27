@@ -21,6 +21,16 @@ a one-line summary.
   ([open question 10](docs/open-questions.md#10-how-is-the-protocol-versioned)).
   The message is a new field of a `oneof`, which an older app ignores;
   an app that hears none from an older display assumes no feature.
+- Fixed-pitch text
+  ([design decision 27](docs/design-decisions.md#27-monospaced-text-is-placed-on-a-grid-of-cells-by-the-display)):
+  a `Text` may give `cell_width`, and the display then places each
+  grapheme cluster at a multiple of it, two cells for a wide character,
+  whatever font each glyph comes from, centering a narrower glyph and
+  condensing a wider one, so that box drawing and CJK from fallback fonts
+  stay on a terminal's grid. The field is new, and an older display
+  ignores it and lays the text out with the font's own advances; the
+  feature `fixed-pitch-text` says that a display has it. `Text::cell_width`
+  in the Rust SDK and `cellWidth` in the TypeScript library set it.
 
 ## [0.5.0] - 2026-12-27
 

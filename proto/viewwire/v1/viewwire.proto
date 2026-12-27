@@ -458,6 +458,19 @@ message Text {
 
   HorizontalAlignment horizontal_alignment = 3;
   VerticalAlignment vertical_alignment = 4;
+
+  // Fixed pitch, for monospaced text such as a terminal's: the width of a
+  // cell in logical pixels. The display places each grapheme cluster at
+  // the next multiple of it, whatever font each glyph comes from, so that
+  // fallback glyphs, such as box drawing and CJK, stay on the grid. A
+  // cluster whose first character has the East_Asian_Width W or F takes
+  // two cells, and any other one cell. A glyph narrower than its cells is
+  // centered in them; a wider one is condensed horizontally to fit them,
+  // never clipped and never spilling into the next cell. The text is
+  // then as wide as its cells, and aligned as such. 0, the default, lays
+  // the text out with the font's own advances. Negative or above 1024 is
+  // invalid.
+  float cell_width = 5;
 }
 
 // A font request. The display uses the closest font it has: if it does not

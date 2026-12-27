@@ -115,5 +115,12 @@ test("text is left-aligned, centered, and in the default font", () => {
     font: { family: "serif", size: 20, weight: 700, italic: false },
     horizontalAlignment: HorizontalAlignment.RIGHT,
     verticalAlignment: VerticalAlignment.TOP,
+    cellWidth: 0,
   });
+});
+
+test("text with a cell width is fixed-pitch", () => {
+  const grid = textMessage({ content: "ls", cellWidth: 9 });
+  expect(grid.cellWidth).toBe(9);
+  expect(textMessage({ content: "ls" }).cellWidth).toBe(0);
 });

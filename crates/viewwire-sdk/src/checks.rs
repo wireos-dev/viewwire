@@ -20,6 +20,7 @@ const MAX_TEXT_BYTES: usize = 4096;
 const MAX_FAMILY_BYTES: usize = 64;
 const MAX_FONT_SIZE: f32 = 1024.0;
 const MAX_FONT_WEIGHT: u32 = 1000;
+const MAX_CELL_WIDTH: f32 = 1024.0;
 const MAX_IMAGE_URL_BYTES: usize = 2048;
 
 /// Panics, in debug builds, if `props` holds a value the display would
@@ -139,6 +140,7 @@ fn text(text: &v1::Text) {
         "text of {} bytes is longer than {MAX_TEXT_BYTES}",
         text.content.len()
     );
+    within("cell width", text.cell_width, 0.0, MAX_CELL_WIDTH);
     let Some(font) = &text.font else {
         return;
     };

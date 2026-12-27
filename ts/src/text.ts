@@ -1,6 +1,7 @@
 // Text content of a layer. The display lays the text out in the layer's
 // frame with its own fonts, so the app chooses a frame and an alignment
-// rather than measuring the text.
+// rather than measuring the text, or gives a cell width, which puts the
+// text on a grid whatever the fonts.
 
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import {
@@ -39,6 +40,12 @@ export interface Text {
   readonly font?: Font;
   readonly horizontalAlignment?: HorizontalAlignment;
   readonly verticalAlignment?: VerticalAlignment;
+  /** For monospaced text, such as a terminal's: the width of a cell in
+   * logical pixels, at a multiple of which the display places each
+   * grapheme cluster, two cells for a wide character, whatever font each
+   * glyph comes from. Left out or 0, the text is laid out with the
+   * font's own advances. At most 1024. */
+  readonly cellWidth?: number;
 }
 
 /** The text as the protocol carries it. */
@@ -48,6 +55,7 @@ export function textMessage(text: Text): MessageInitShape<typeof TextSchema> {
     font: { ...DEFAULT_FONT, ...definedOnly(text.font ?? {}) },
     horizontalAlignment: text.horizontalAlignment ?? HorizontalAlignment.LEFT,
     verticalAlignment: text.verticalAlignment ?? VerticalAlignment.MIDDLE,
+    cellWidth: text.cellWidth ?? 0,
   };
 }
 

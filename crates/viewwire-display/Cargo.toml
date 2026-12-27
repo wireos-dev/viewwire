@@ -11,3 +11,7 @@ workspace = true
 
 [dependencies]
 viewwire-protocol.workspace = true
+# Grapheme clusters and East Asian Width, which place fixed-pitch text on
+# its grid of cells.
+unicode-segmentation = "1.12"
+unicode-width = { version = "0.2", default-features = false }

@@ -1,6 +1,7 @@
 //! Text content of a layer. The display lays the text out in the layer's
 //! frame with its own fonts, so the app chooses a frame and an alignment
-//! rather than measuring the text.
+//! rather than measuring the text, or gives a cell width, which puts the
+//! text on a grid whatever the fonts.
 
 use viewwire_protocol::v1;
 
@@ -55,6 +56,12 @@ pub struct Text {
     pub font: Font,
     pub horizontal_alignment: HorizontalAlignment,
     pub vertical_alignment: VerticalAlignment,
+    /// For monospaced text, such as a terminal's: the width of a cell in
+    /// logical pixels, at a multiple of which the display places each
+    /// grapheme cluster, two cells for a wide character, whatever font
+    /// each glyph comes from. 0, the default, lays the text out with the
+    /// font's own advances. At most 1024.
+    pub cell_width: f32,
 }
 
 impl Text {
@@ -80,6 +87,13 @@ impl Text {
         self
     }
 
+    /// Puts the text on a grid of cells `width` logical pixels wide; see
+    /// [`Text::cell_width`].
+    pub fn cell_width(mut self, width: f32) -> Text {
+        self.cell_width = width;
+        self
+    }
+
     pub(crate) fn into_message(self) -> v1::Text {
         v1::Text {
             content: self.content,
@@ -91,6 +105,7 @@ impl Text {
             }),
             horizontal_alignment: self.horizontal_alignment.into(),
             vertical_alignment: self.vertical_alignment.into(),
+            cell_width: self.cell_width,
         }
     }
 }

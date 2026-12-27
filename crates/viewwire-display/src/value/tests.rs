@@ -53,8 +53,7 @@ fn text(content: &str, font: Option<v1::Font>) -> v1::Text {
     v1::Text {
         content: content.to_owned(),
         font,
-        horizontal_alignment: 0,
-        vertical_alignment: 0,
+        ..Default::default()
     }
 }
 
@@ -222,6 +221,72 @@ fn rejects_bad_sizes_weights_and_lengths() {
         text_from_message(&text(&long, None)),
         Err(Error::OutOfRange("text length"))
     );
+}
+
+#[test]
+fn a_cell_width_makes_text_fixed_pitch() {
+    let with = |cell_width: f32| {
+        text_from_message(&v1::Text {
+            cell_width,
+            ..text("ab", None)
+        })
+    };
+    let fixed = with(9.0).unwrap().unwrap();
+    assert_eq!(fixed.cell_width, Some(9.0));
+    assert_eq!(fixed.fixed_pitch_width(), Some(18.0));
+    // 0 is the font's own advances, whose width only the fonts tell.
+    let proportional = with(0.0).unwrap().unwrap();
+    assert_eq!(proportional.cell_width, None);
+    assert_eq!(proportional.fixed_pitch_width(), None);
+    assert_eq!(
+        with(MAX_CELL_WIDTH).unwrap().unwrap().cell_width,
+        Some(1024.0)
+    );
+    assert_eq!(with(-1.0), Err(Error::OutOfRange("cell width")));
+    assert_eq!(with(1024.5), Err(Error::OutOfRange("cell width")));
+    assert_eq!(with(f32::NAN), Err(Error::NonFinite("cell width")));
+}
+
+#[test]
+fn wide_characters_take_two_cells() {
+    let grid = |content: &str| -> Vec<(String, u32, u32)> {
+        cells(content)
+            .map(|cell| (cell.cluster.to_owned(), cell.column, cell.cells))
+            .collect()
+    };
+    let cell = |cluster: &str, column, cells| (cluster.to_owned(), column, cells);
+    // Box drawing, block elements, and arrows are narrow; ideographs, kana,
+    // full-width forms, and emoji are wide.
+    assert_eq!(
+        grid("a─┼█→中あＡ😀b"),
+        [
+            cell("a", 0, 1),
+            cell("─", 1, 1),
+            cell("┼", 2, 1),
+            cell("█", 3, 1),
+            cell("→", 4, 1),
+            cell("中", 5, 2),
+            cell("あ", 7, 2),
+            cell("Ａ", 9, 2),
+            cell("😀", 11, 2),
+            cell("b", 13, 1),
+        ]
+    );
+    // A cluster is one cell or two however many characters it has: a
+    // combining accent, a family of emoji joined by ZWJ.
+    assert_eq!(
+        grid("e\u{301}👩\u{200d}👧x"),
+        [
+            cell("e\u{301}", 0, 1),
+            cell("👩\u{200d}👧", 1, 2),
+            cell("x", 3, 1)
+        ]
+    );
+    let text = text_from_message(&v1::Text {
+        cell_width: 8.5,
+        ..text("中a", None)
+    });
+    assert_eq!(text.unwrap().unwrap().fixed_pitch_width(), Some(25.5));
 }
 
 #[test]

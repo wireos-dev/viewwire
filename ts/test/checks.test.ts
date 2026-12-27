@@ -91,6 +91,12 @@ test("text and fonts the display would not take", () => {
   expect(text("x", "serif", 2000)).toThrow("font size");
   expect(text("x", "serif", 16, 1001)).toThrow("font weight 1001");
   expect(text("x", "serif", 16, 400.5)).toThrow("font weight 400.5");
+  const cells = (cellWidth: number) =>
+    create({ text: { content: "x", cellWidth } });
+  expect(cells(-1)).toThrow("cell width");
+  expect(cells(1025)).toThrow("cell width");
+  expect(cells(Number.NaN)).toThrow("cell width");
+  expect(cells(9)).not.toThrow();
 });
 
 test("a background image is a path on the session's origin", () => {
@@ -113,6 +119,7 @@ test("the display accepts the values at the limits", () => {
     text: {
       content: "x".repeat(4096),
       font: { family: "a".repeat(64), size: 1024, weight: 1000 },
+      cellWidth: 1024,
     },
     shadow: { color: hex(0), offset: [1e6, -1e6], radius: 1000 },
     childLight: {

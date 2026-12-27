@@ -1,5 +1,8 @@
 //! Text and fonts.
 
+use unicode_segmentation::UnicodeSegmentation;
+use unicode_width::UnicodeWidthChar;
+
 use super::*;
 
 /// Longest allowed text content, in UTF-8 bytes.
@@ -8,6 +11,8 @@ pub const MAX_TEXT_BYTES: usize = 4096;
 pub const MAX_FAMILY_BYTES: usize = 64;
 /// Largest allowed font size, in logical pixels.
 pub const MAX_FONT_SIZE: f32 = 1024.0;
+/// Largest allowed cell width of fixed-pitch text, in logical pixels.
+pub const MAX_CELL_WIDTH: f32 = 1024.0;
 
 /// Horizontal placement of text in its frame.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -91,6 +96,49 @@ pub struct Text {
     pub font: Font,
     pub horizontal_alignment: HorizontalAlignment,
     pub vertical_alignment: VerticalAlignment,
+    /// The width of a cell, in logical pixels, for fixed-pitch text, which
+    /// the display places on a grid of cells; see [`cells`]. `None` lays
+    /// the text out with the font's own advances. Never 0.
+    pub cell_width: Option<f32>,
+}
+
+impl Text {
+    /// How wide fixed-pitch text is, in logical pixels: as wide as its
+    /// cells, whatever its fonts. `None` for text without a cell width,
+    /// whose width only its fonts tell.
+    pub fn fixed_pitch_width(&self) -> Option<f32> {
+        let cell_width = self.cell_width?;
+        let cells = cells(&self.content).map(|cell| cell.cells).sum::<u32>();
+        Some(cells as f32 * cell_width)
+    }
+}
+
+/// A grapheme cluster of fixed-pitch text and the cells it takes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Cell<'a> {
+    /// The cluster.
+    pub cluster: &'a str,
+    /// The first cell it takes, counted from 0.
+    pub column: u32,
+    /// How many cells it takes: 2 for a wide character, else 1.
+    pub cells: u32,
+}
+
+/// The grapheme clusters of `content` on a grid of cells, as fixed-pitch
+/// text places them: each at the next cell, taking two cells if its first
+/// character has the East_Asian_Width W or F, and otherwise one.
+pub fn cells(content: &str) -> impl Iterator<Item = Cell<'_>> {
+    content.graphemes(true).scan(0, |column, cluster| {
+        let first = cluster.chars().next().unwrap_or(' ');
+        let cells = if first.width() == Some(2) { 2 } else { 1 };
+        let cell = Cell {
+            cluster,
+            column: *column,
+            cells,
+        };
+        *column += cells;
+        Some(cell)
+    })
 }
 
 /// Converts a `Text` message: `None` if it has no content, which removes
@@ -115,10 +163,15 @@ pub(crate) fn text_from_message(text: &v1::Text) -> Result<Option<Arc<Text>>, Er
         Ok(v1::VerticalAlignment::Bottom) => VerticalAlignment::Bottom,
         _ => VerticalAlignment::Middle,
     };
+    let cell_width = finite(text.cell_width, "cell width")?;
+    if !(0.0..=MAX_CELL_WIDTH).contains(&cell_width) {
+        return Err(Error::OutOfRange("cell width"));
+    }
     Ok(Some(Arc::new(Text {
         content: text.content.clone(),
         font: font.unwrap_or_default(),
         horizontal_alignment,
         vertical_alignment,
+        cell_width: (cell_width > 0.0).then_some(cell_width),
     })))
 }

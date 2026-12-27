@@ -135,6 +135,18 @@ alignment places the font's line box (ascent plus descent) at the top, in the
 middle, or at the bottom; the middle is the default. Text that does not fit
 is clipped to the frame. There is no wrapping.
 
+**Fixed pitch.** Monospaced text, such as a terminal's, gives
+`cell_width`, the width of a cell in logical pixels. The display then
+places each grapheme cluster at the next multiple of it instead of after
+the advance of the one before, whatever font each glyph comes from. A
+cluster whose first character has the Unicode East_Asian_Width W or F
+(ideographs, kana, full-width forms, most emoji) takes two cells, and
+any other cluster one. A glyph narrower than its cells is centered in
+them; a wider one is condensed horizontally to the width of its cells.
+The text is as wide as its cells, and the horizontal alignment places
+that width. Without a cell width, or with 0, text is laid out with the
+font's own advances.
+
 #### Design notes
 
 - **The display shapes and rasterizes text.** Text stays sharp at any pixel
@@ -148,6 +160,22 @@ is clipped to the frame. There is no wrapping.
   display parse untrusted font data. Family names are restricted to letters,
   digits, spaces, and hyphens so that a display can pass them to its text
   engine without escaping.
+- **Fixed pitch is placed by the display, not by the app.** A terminal
+  draws a grid, and its app knows the column of every character. Without
+  a cell width the grid rests on the display's monospace font advancing
+  exactly what the app assumed, which holds for the characters of that
+  font and fails for every glyph that comes from a fallback font: box
+  drawing, block elements, arrows, and CJK have advances of their own
+  ([WireOS's terminal experiment](https://github.com/wireos-dev/wireos/blob/main/docs/experiments/terminal-grid.md#alignment)).
+  Font metrics sent to the app would not fix the fallback glyphs; placing
+  each cluster on the grid does, for every font.
+- **A glyph too wide for its cells is condensed**, not clipped and not
+  left to overflow. Clipped, a fallback glyph loses part of itself, such
+  as the right 40% of a `▽`; overflowing, it covers the next cell's
+  character. Condensed, it stays whole and within its cells, and
+  box-drawing lines, whose glyphs span their advance, still meet at the
+  cell's edges. A narrower glyph is centered, as terminals center an
+  ideograph in its two cells.
 - **Text is not animated, its color is.** Interpolating between strings or
   fonts has no useful meaning. Keeping the color separate from `Text` lets
   `Animate` reuse `LayerProperties` unchanged, and a display can draw text as a
@@ -840,6 +868,7 @@ The following are invalid:
 - A font family name longer than 64 bytes or containing anything other than
   ASCII letters, digits, spaces, and hyphens
 - A font size below 0 or above 1024, or a font weight above 1000
+- A cell width below 0 or above 1024
 
 An operation of a kind the display does not recognize is not invalid: the
 display ignores it, and likewise an envelope whose body it does not recognize.
@@ -1056,6 +1085,7 @@ supports it:
 | Name | The display |
 |---|---|
 | `keys` | Sends key events while a layer has the keyboard focus ([Keys](#keys)) |
+| `fixed-pitch-text` | Places text that has a cell width on a grid of cells ([Text](#text)) |
 
 A name the app does not know comes from a newer display, and is
 ignored. A display that sends no `Capabilities` is older than them, and

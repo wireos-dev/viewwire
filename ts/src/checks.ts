@@ -26,6 +26,7 @@ const MAX_TEXT_BYTES = 4096;
 const MAX_FAMILY_BYTES = 64;
 const MAX_FONT_SIZE = 1024;
 const MAX_FONT_WEIGHT = 1000;
+const MAX_CELL_WIDTH = 1024;
 const MAX_IMAGE_URL_BYTES = 2048;
 
 /** Throws if `props` holds a value the display would reject. */
@@ -155,6 +156,7 @@ function text(text: Text): void {
       );
     }
   }
+  within("cell width", text.cellWidth, 0, MAX_CELL_WIDTH);
   const font = text.font;
   if (!font) {
     return;
