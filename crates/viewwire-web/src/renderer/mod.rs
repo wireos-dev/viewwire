@@ -30,7 +30,7 @@ use web_sys::{Event, HtmlCanvasElement};
 use crate::scale::{CanvasSize, SCALE};
 
 pub(crate) use frame::css_font;
-pub(crate) use text::{canvas_2d, measure};
+pub(crate) use text::{canvas_2d, cell_baseline, cell_height, measure};
 
 use frame::Frame;
 use recovery::Recovery;

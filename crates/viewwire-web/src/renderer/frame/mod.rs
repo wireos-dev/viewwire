@@ -111,17 +111,27 @@ pub struct TextSize {
     pub padding: f32,
 }
 
+/// The grid of cells of fixed-pitch text, in device pixels.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Grid {
+    pub cell_width: f32,
+    /// The height of a cell, or `None` for the font's line box.
+    pub cell_height: Option<f32>,
+    /// The font's em, which sets how wide box-drawing lines are.
+    pub em: f32,
+}
+
 /// Where text textures come from: a renderer rasterizes and caches them.
 pub trait TextSource {
     /// Makes sure the text known as `key` is rasterized, and returns its
-    /// size, or `None` if it has no visible size. With `cell_width`, in
-    /// device pixels, the text is fixed-pitch, on a grid of cells.
+    /// size, or `None` if it has no visible size. With a `grid`, the text
+    /// is fixed-pitch, on that grid of cells.
     fn text(
         &mut self,
         key: &str,
         content: &str,
         css_font: &str,
-        cell_width: Option<f32>,
+        grid: Option<Grid>,
     ) -> Option<TextSize>;
 }
 
@@ -491,10 +501,19 @@ impl Frame {
     ) {
         let scale = self.current().scale;
         let css_font = css_font(&text.font, scale);
-        let cell_width = text.cell_width.map(|width| width * scale);
-        let cells = cell_width.unwrap_or(0.0);
-        let key = format!("{scale}\u{0}{css_font}\u{0}{cells}\u{0}{}", text.content);
-        let Some(size) = texts.text(&key, &text.content, &css_font, cell_width) else {
+        let grid = text.cell_width.map(|width| Grid {
+            cell_width: width * scale,
+            cell_height: text.cell_height.map(|height| height * scale),
+            em: text.font.size * scale,
+        });
+        let (cells, rows) = grid.map_or((0.0, 0.0), |grid| {
+            (grid.cell_width, grid.cell_height.unwrap_or(0.0))
+        });
+        let key = format!(
+            "{scale}\u{0}{css_font}\u{0}{cells}\u{0}{rows}\u{0}{}",
+            text.content
+        );
+        let Some(size) = texts.text(&key, &text.content, &css_font, grid) else {
             return;
         };
 

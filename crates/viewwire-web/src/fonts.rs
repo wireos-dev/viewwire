@@ -7,12 +7,12 @@
 //! how the text is drawn.
 
 use viewwire_display::{Font, Text, TextExtent};
-use viewwire_protocol::capabilities::{FIXED_PITCH_TEXT, KEYS, TEXT_SIZE_REPORTS};
+use viewwire_protocol::capabilities::{BOX_DRAWING, FIXED_PITCH_TEXT, KEYS, TEXT_SIZE_REPORTS};
 use viewwire_protocol::v1::{Capabilities, FontMetrics};
 use wasm_bindgen::JsValue;
 use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement};
 
-use crate::renderer::{canvas_2d, css_font, measure};
+use crate::renderer::{canvas_2d, cell_baseline, cell_height, css_font, measure};
 use crate::scale::SCALE;
 
 /// The families whose metrics are sent: the generic ones, which a
@@ -44,7 +44,7 @@ impl Fonts {
     /// pixels whatever the screen.
     pub fn capabilities(&self) -> Capabilities {
         Capabilities {
-            features: [KEYS, FIXED_PITCH_TEXT, TEXT_SIZE_REPORTS]
+            features: [KEYS, FIXED_PITCH_TEXT, TEXT_SIZE_REPORTS, BOX_DRAWING]
                 .map(str::to_owned)
                 .to_vec(),
             screen_pixels_per_logical_pixel: SCALE as f32,
@@ -77,10 +77,19 @@ impl Fonts {
 
     /// The size of `text` as the renderer lays it out, in logical pixels:
     /// the advance, the line box its texture has, and the baseline in it.
-    /// The scene makes fixed-pitch text as wide as its cells.
+    /// The scene makes fixed-pitch text as wide as its cells, and as high
+    /// as its cell height if it has one; the font is centered in that.
     pub fn text(&self, text: &Text) -> Option<TextExtent> {
         let scale = SCALE as f32;
         let line = measure(&self.context, &text.content, &css_font(&text.font, scale))?;
+        if let (Some(_), Some(height)) = (text.cell_width, text.cell_height) {
+            let height = cell_height(&line, Some(height * scale));
+            return Some(TextExtent {
+                width: line.advance / scale,
+                height: height as f32 / scale,
+                baseline: cell_baseline(&line, height) / scale,
+            });
+        }
         Some(TextExtent {
             width: line.advance / scale,
             height: line.height() as f32 / scale,

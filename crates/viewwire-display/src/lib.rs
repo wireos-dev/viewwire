@@ -12,6 +12,7 @@
 //! be tested natively and shared by every display.
 
 mod animation;
+pub mod box_drawing;
 mod easing;
 mod error;
 mod matrix;

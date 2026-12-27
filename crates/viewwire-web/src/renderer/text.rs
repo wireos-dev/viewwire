@@ -10,8 +10,9 @@ use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement};
 
 use viewwire_display::Cell;
+use viewwire_display::box_drawing::{self, Segment, Shape};
 
-use super::frame::{TextSize, TextSource};
+use super::frame::{Grid, TextSize, TextSource};
 
 /// Upper bound on the size of a text texture in device pixels; text beyond
 /// it is cut off.
@@ -76,16 +77,14 @@ impl Rasterizer {
 
 impl Rasterizer {
     /// Draws fixed-pitch `content` in white into the canvas, each grapheme
-    /// cluster in its cells `cell_width` pixels wide, placed as
-    /// [`Ink::place`] says, so that fallback glyphs stay on the grid and
-    /// whole. Returns `None` if the text has no visible size.
-    pub fn rasterize_cells(
-        &self,
-        content: &str,
-        css_font: &str,
-        cell_width: f32,
-    ) -> Option<TextSize> {
+    /// cluster in its cells of `grid`, placed as [`Ink::place`] says, so
+    /// that fallback glyphs stay on the grid and whole. Box drawing, block
+    /// elements, and Braille are drawn as the shapes
+    /// [`box_drawing::shapes`] gives, filling their cells. Returns `None`
+    /// if the text has no visible size.
+    pub fn rasterize_cells(&self, content: &str, css_font: &str, grid: Grid) -> Option<TextSize> {
         let context = &self.context;
+        let cell_width = grid.cell_width;
         // The line box of the whole line, as for proportional text.
         let line = measure(context, content, css_font)?;
         let cells: Vec<Cell> = viewwire_display::cells(content).collect();
@@ -93,10 +92,11 @@ impl Rasterizer {
         let advance = columns as f32 * cell_width;
         let padding = 1.0;
         let width = ((padding + advance).ceil() + 1.0) as u32;
-        let height = line.height();
+        let height = cell_height(&line, grid.cell_height);
         if advance <= 0.0 || height == 0 {
             return None;
         }
+        let light = box_drawing::light_width(grid.em);
 
         // Resizing a canvas clears it and resets its state.
         self.canvas.set_width(width.min(MAX_TEXT_TEXTURE));
@@ -105,13 +105,26 @@ impl Rasterizer {
         context.set_fill_style_str("#fff");
         context.set_text_baseline("alphabetic");
         context.set_text_align("left");
-        let baseline = f64::from(line.ascent);
+        let baseline = match grid.cell_height {
+            Some(_) => f64::from(cell_baseline(&line, height)),
+            None => f64::from(line.ascent),
+        };
         for cell in cells {
             if cell.cluster == " " {
                 continue;
             }
             let span = f64::from(cell.cells as f32 * cell_width);
             let left = f64::from(padding + cell.column as f32 * cell_width);
+            let mut chars = cell.cluster.chars();
+            if let (Some(c), None) = (chars.next(), chars.next())
+                && box_drawing::is_drawn(c)
+            {
+                // On whole pixels, so that neighbors meet exactly.
+                let (x0, x1) = (left.round(), (left + span).round());
+                let shapes = box_drawing::shapes(c, (x1 - x0) as u32, height, light);
+                self.draw_shapes(x0, &shapes.unwrap_or_default()).ok()?;
+                continue;
+            }
             let metrics = context.measure_text(cell.cluster).ok()?;
             let ink = Ink::of(&metrics);
             match ink.place(left, span) {
@@ -132,6 +145,75 @@ impl Rasterizer {
             padding,
         })
     }
+}
+
+impl Rasterizer {
+    /// Draws `shapes` of a cell whose left edge is at `x`, in white.
+    fn draw_shapes(&self, x: f64, shapes: &[Shape]) -> Result<(), JsValue> {
+        let context = &self.context;
+        context.set_stroke_style_str("#fff");
+        context.set_line_cap("butt");
+        for shape in shapes {
+            match shape {
+                Shape::Rect {
+                    x: left,
+                    y,
+                    width,
+                    height,
+                    alpha,
+                } => {
+                    context.set_global_alpha(f64::from(*alpha));
+                    context.fill_rect(
+                        x + f64::from(*left),
+                        f64::from(*y),
+                        f64::from(*width),
+                        f64::from(*height),
+                    );
+                    context.set_global_alpha(1.0);
+                }
+                Shape::Stroke { path, width } => {
+                    context.set_line_width(f64::from(*width));
+                    context.begin_path();
+                    let at = |px: f32| x + f64::from(px);
+                    for segment in path {
+                        match *segment {
+                            Segment::MoveTo(px, py) => context.move_to(at(px), f64::from(py)),
+                            Segment::LineTo(px, py) => context.line_to(at(px), f64::from(py)),
+                            Segment::CubicTo([x1, y1, x2, y2, px, py]) => context.bezier_curve_to(
+                                at(x1),
+                                f64::from(y1),
+                                at(x2),
+                                f64::from(y2),
+                                at(px),
+                                f64::from(py),
+                            ),
+                        }
+                    }
+                    context.stroke();
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+/// The height of the texture of fixed-pitch text in pixels: the cell
+/// height, rounded up to a whole pixel so that rows of cells overlap
+/// rather than leave a gap, or without one the line box.
+pub fn cell_height(line: &Line, cell_height: Option<f32>) -> u32 {
+    match cell_height {
+        // Less a little, so that 36.000004 is 36.
+        Some(height) => (height - 1e-3).ceil().max(1.0) as u32,
+        None => line.height(),
+    }
+}
+
+/// The baseline of a line of fixed-pitch text in a texture `height`
+/// pixels high: the font's ascent and descent are centered in it, on a
+/// whole pixel.
+pub fn cell_baseline(line: &Line, height: u32) -> f32 {
+    let leading = (height as f32 - line.ascent - line.descent) / 2.0;
+    leading.round() + line.ascent
 }
 
 /// Where a glyph's advance and its ink are, in pixels from its origin.
@@ -361,17 +443,15 @@ where
         key: &str,
         content: &str,
         css_font: &str,
-        cell_width: Option<f32>,
+        grid: Option<Grid>,
     ) -> Option<TextSize> {
         let frame = self.cache.frame;
         if let Some(entry) = self.cache.entries.get_mut(key) {
             entry.last_used = frame;
             return Some(entry.size);
         }
-        let size = match cell_width {
-            Some(cell_width) => self
-                .rasterizer
-                .rasterize_cells(content, css_font, cell_width),
+        let size = match grid {
+            Some(grid) => self.rasterizer.rasterize_cells(content, css_font, grid),
             None => self.rasterizer.rasterize(content, css_font),
         }?;
         let texture = (self.upload)(&self.rasterizer.canvas, size)?;
