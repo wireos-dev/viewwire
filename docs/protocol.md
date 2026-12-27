@@ -1152,8 +1152,7 @@ app drops a message that breaks one.
 - **Features by name, not a version number.** A display that lacks one
   feature need not claim an older version and lose every feature added
   since. A name costs a few bytes once per connection. This is how the
-  protocol is versioned
-  ([open question 10](open-questions.md#10-how-is-the-protocol-versioned)).
+  protocol is versioned ([design decision 26](design-decisions.md#26-the-display-sends-what-it-has-unasked-and-names-its-features)).
 - **No physical size that is a guess.** An app that sizes a touch target
   in millimeters must know when it cannot; an explicit "unknown" says so,
   where a default of 96 would silently be wrong.

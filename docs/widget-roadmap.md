@@ -164,10 +164,10 @@ Near term:
    fling, and anchoring on the first visible row so that the content does
    not jump when estimated heights are corrected. (Compose, Flutter,
    SwiftUI, GPUI, LiveView.)
-5. **Measuring text with the display's help.** The app asks the display
-   for the sizes of the text it lays out, a whole batch in one message
-   ([design decision 21](design-decisions.md#21-the-app-lays-out-widgets);
-   how the protocol asks is [open question 5](open-questions.md#5-how-does-the-app-ask-the-display-what-it-has))).
+5. **Measuring text with the display's help.** The display reports the
+   size of text that asks for it
+   ([design decision 28](design-decisions.md#28-the-display-reports-the-size-of-text-that-asks-for-it)),
+   and no widget uses the reports yet: `Label` comes first.
    Wrapping, sizes that fit their text, and choosing what fits depend on
    it.
 6. **Semantics on widgets.** Each widget gives a role, a label, a value,

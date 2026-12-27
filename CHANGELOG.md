@@ -17,8 +17,11 @@ a one-line summary.
   display sends `Capabilities`: the features it supports, by name, its
   device pixel ratio, the physical density of its screen if it knows it,
   and the metrics of its fonts for the generic families. Named features
-  are how the protocol is versioned, with no version number
-  ([open question 10](docs/open-questions.md#10-how-is-the-protocol-versioned)).
+  are how the protocol is versioned, with no version number, which
+  settles open question 10.
+- [Fonts and text measurement](docs/font-rendering.md): the problem,
+  the options considered, which were adopted and why the others were
+  not, and measurements of the web display.
   The message is a new field of a `oneof`, which an older app ignores;
   an app that hears none from an older display assumes no feature.
 - Fixed-pitch text
@@ -86,7 +89,8 @@ enter, sent to the layer that has the keyboard focus.
   while a layer has it the display sends a `KeyEvent` for each key that
   goes down or up, with the W3C `code` and `key`, the modifiers, `repeat`,
   and the text the press enters. The protocol has no version number to
-  raise ([open question 10](docs/open-questions.md#10-how-is-the-protocol-versioned)):
+  raise (open question 10, since settled by
+  [design decision 26](docs/design-decisions.md#26-the-display-sends-what-it-has-unasked-and-names-its-features)):
   both additions are new fields of a `oneof`, which an older display or
   app ignores, so an app that asks for the focus gets no keys from an
   older display, and an older app never asks.

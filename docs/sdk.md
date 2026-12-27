@@ -863,6 +863,7 @@ required:
 | `hover(cx, inside)` | When a pointer that is not down enters or leaves |
 | `gesture(cx, event)` | When the display changed a gesture value on one of the widget's layers |
 | `key(cx, event)` | For a key that went down or up while one of the widget's layers had the keyboard focus, or a descendant's that takes no keys; see [Keys](#keys) |
+| `textSize(cx, event)` | With the size the display laid out the text of one of the widget's layers at, for text set with `reportSize: true`: once it is laid out and whenever the size changes. A widget that lays itself out by it calls `cx.requestLayout()`. See [fonts and text measurement](font-rendering.md) |
 | `tickInterval()`, `tick(cx)` | Periodically, while `tickInterval` returns an interval |
 | `unmount(ui)` | When the widget is removed, before its layers are |
 | `flexible()` | Once: whether it takes a share of the remaining space in a row or a column, as a `Spacer` does |
@@ -1054,7 +1055,12 @@ root layer, as the meter above does.
 
 A `SceneGraphApp` has no widgets, no layout, and no messages. It builds
 layers and handles pointer events, and keys if it gives a layer the
-keyboard focus ([Keys](#keys)). It is for an app that is one drawing,
+keyboard focus ([Keys](#keys)). `ui.capabilities` says what the display
+is and has, if it said: its features by name, its device pixel ratio,
+and the metrics of its fonts for the generic families; the app hears a
+change in `capabilitiesChanged(ui)`, and the size of text set with
+`reportSize: true` in `textSize(ui, event)`
+([fonts and text measurement](font-rendering.md)). It is for an app that is one drawing,
 and every other kind of app runs as one.
 
 ```ts
@@ -1253,6 +1259,7 @@ test("the count is drawn above the buttons, in the middle", () => {
 | `tick()` | Ticks the app once |
 | `expire()` | Fires the timers scheduled with `commands.after`, removes exiting widgets, and ticks |
 | `resize(width, height)` | Gives the display another viewport |
+| `capabilities(capabilities)` | Has the display say it is and has something else. By default it has every feature, a device pixel ratio of 1, and fonts in which a grapheme cluster advances half an em, a whole one if it is wide, and a line is 1.25 ems high; it reports text sizes in those fonts as it syncs |
 | `display.layerCount` | How many layers the display holds: the same before and after means nothing leaked |
 | `operationCount` | How many operations the app has sent: the difference across an event is how much it changed |
 

@@ -300,7 +300,8 @@ finger without a round trip. It raises more that is hard:
 
 ## 5. How does the app ask the display what it has?
 
-**Raised:** 2026-12-21
+**Raised:** 2026-12-21\
+**Partly answered:** 2026-12-28
 
 ### Question
 
@@ -308,21 +309,27 @@ Some facts only the display knows: which fonts it has and how large text
 set in them is, its largest texture, whether it shows HDR, what input it
 has (touch, mouse, keyboard), and which protocol features it supports.
 Displays differ, the web display from a native one, and so does one display on
-different devices. How does the app learn these facts? The intended
-direction is one general mechanism: the app sends a query, and the display
-answers it, so a new kind of fact is a new kind of query rather than a new
-mechanism.
+different devices. How does the app learn these facts?
 
-The first need is layout: widgets cannot size a label to its text without
-knowing how wide the text is ([widgets.md](widgets.md#open-questions)).
+**What is decided.** The facts every app needs come unasked:
+[design decision 26](design-decisions.md#26-the-display-sends-what-it-has-unasked-and-names-its-features)
+has the display send its features, its device pixel ratio, its
+physical density if it knows it, and metrics of its generic families
+right after the first viewport, and again when they change. Text sizes
+come as reports for text that asks
+([design decision 28](design-decisions.md#28-the-display-reports-the-size-of-text-that-asks-for-it)).
+See [fonts and text measurement](font-rendering.md).
+
+**What is left** is facts that only some apps need: the largest
+texture, HDR, the input devices, whether a named font exists, and
+limits such as the most layers. Do they join the capabilities, or does
+the app query for them?
 
 ### Why this is hard
 
-- **Answers come a round trip later.** An app that lays out its first
-  screen before the answers arrive either guesses and lays out again, so
-  the screen changes after it is shown, or waits, so the first screen comes
-  later. Facts that nearly every app needs could be sent unsolicited when
-  the connection opens, as the viewport does now.
+- **Answers come a round trip later.** A query delays whatever waits on
+  it; a fact in the capabilities costs every session bytes, whether the
+  app needs it or not.
 - **Answers are untrusted input (principle 6).** The app must validate
   and bound every answer. A display that lies can spoil only its own
   screen.
@@ -330,36 +337,23 @@ knowing how wide the text is ([widgets.md](widgets.md#open-questions)).
   is why browsers limit font enumeration. Asking whether the display has a
   given font reveals less than asking for all of them, and the display may
   decline to answer.
-- **What to ask for text.** The display can measure whole strings, which is
-  exact, including kerning and complex scripts, but needs a round trip for
-  each new string; or it can send a font's metrics, such as the advance of
-  each character, once, so the app measures any string itself, exactly for
-  simple scripts and approximately otherwise.
-  [Design decision 21](design-decisions.md#21-the-app-lays-out-widgets)
-  chose whole strings, a batch in one message; the message itself is
-  still to design.
 - **Bounded cost.** A query must not make the display do unbounded work, so
-  each kind has limits, such as the number of strings measured at once
-  (design decision 10).
-- **Version negotiation** (TODO) is the same exchange: the display's
-  features are answers sent when the connection opens.
+  each kind has limits (design decision 10).
 
 ### Options
 
-1. **A handshake only.** The display sends a fixed set of facts once, when
-   the connection opens.
+1. **Everything in the capabilities.** Each new fact is a new field of
+   the message the display sends unasked.
 2. **Queries.** The app sends a query with an ID and one of a fixed list of
    kinds, and the display answers with the same ID.
-3. **Both.** The display sends the facts every app needs when the
-   connection opens, and the app queries for the rest, such as fonts and
-   text sizes.
+3. **Both.** Small facts every app may use go in the capabilities; the
+   rest, such as whether a font exists, are queries.
 
 ### Related questions
 
-- Should the display tell the app when a fact changes, such as when the
-  window moves to a screen without HDR?
 - Should the app be able to send fonts after all (open question 2), so
-  that a font it needs is one the display has?
+  that a font it needs is one the display has? See
+  [option D](font-rendering.md#d-a-font-file-the-app-names).
 
 ## 6. How does the display show editable text?
 
@@ -497,41 +491,6 @@ devices working without letting them shape new features.
   measured without tracking users?
 - Should a display tell the app which renderer it uses, so that an app can
   avoid a feature that would only degrade? This ties into open question 5.
-
-## 10. How is the protocol versioned?
-
-**Raised:** 2026-12-24
-
-### Question
-
-Today the display ignores operations and messages it does not recognize,
-so an app built against a newer protocol can still drive an older display
-([protocol](protocol.md)), but neither end says which version it speaks.
-Once ViewWire is public, changes must be backward compatible, and an app
-will need to know what a display supports before it relies on it. How
-coarse should that knowledge be?
-
-### Options
-
-1. **One version for the whole protocol**, exchanged when a connection
-   opens. Simple, but a display that lacks one feature must claim an older
-   version, and lose every feature added since.
-2. **A version for each part**, such as layers, gestures, text, or
-   effects, as Wayland versions each interface separately. Finer, but
-   more to negotiate and to test.
-3. **A list of features**, named, that each end supports. As fine as it
-   gets; the list grows forever.
-
-### Related questions
-
-- Is it the same exchange as the app asking what the display has
-  ([open question 5](#5-how-does-the-app-ask-the-display-what-it-has))?
-  The TODO already suggests so.
-- What does an app do when a display lacks a feature: degrade, or refuse
-  to start?
-
-It is too early to decide: the protocol still changes freely before the
-first public release.
 
 ## 11. How does text from an input method editor reach the app?
 

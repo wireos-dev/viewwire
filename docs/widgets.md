@@ -637,8 +637,10 @@ repository's history, last in version 0.3.0.
    (c) no sizes from text: labels fill the space they are given. This
    design starts with (c) plus estimates;
    [design decision 21](design-decisions.md#21-the-app-lays-out-widgets)
-   has since chosen (b), asking for a whole batch of text in one
-   message, which is not built yet.
+   has since chosen (b), and
+   [design decision 28](design-decisions.md#28-the-display-reports-the-size-of-text-that-asks-for-it)
+   built it as reports the display sends for text that asks, which no
+   widget uses yet.
 2. **Positions under transforms.** Should pointer positions be
    translated through 3D transforms, so a rotated card gets positions on
    its own surface? The display hit-tests through transforms already; it

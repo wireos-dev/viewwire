@@ -41,7 +41,10 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
   animations. (P1)
 - [ ] Custom drawing (paths, strokes, icons): decide open question 1
   first. (P2)
-- [ ] Multi-line text, and text measurement reported to the app. (P2)
+- [ ] Multi-line text. (P2)
+- [x] Text measurement reported to the app, fixed-pitch text, and the
+  display's capabilities
+  ([fonts and text measurement](docs/font-rendering.md)). (P1)
 - [ ] Borders. (P2)
 - [x] Subtree effects rendered offscreen
   ([design](docs/offscreen-subtrees.md)): the lens effect first, used for
@@ -74,6 +77,11 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
   pointer capture, hover, and messages; stacks, rows, columns, grids,
   labels, images, buttons, particles, app views, and layers. (P1)
 - [x] Dragging (`Drag`), with `Slider` and `Toggle`. (P1)
+- [ ] `Label` and the other widgets with text lay out by text size
+  reports instead of estimates
+  ([design decision 28](docs/design-decisions.md#28-the-display-reports-the-size-of-text-that-asks-for-it)),
+  and the jump from estimate to report is smoothed, for example by
+  keeping the old size or hiding the text until the first report. (P1)
 - [ ] Decide which widgets let presses through by default: today each
   widget that covers others sets `pointer_transparent` itself
   ([open points](docs/scene-graph.md#open-points)). (P1)
@@ -147,14 +155,14 @@ That document is the one to follow; what is planned here comes from it.
 
 ## Protocol, before public release
 
-- [ ] Version negotiation: both ends exchange the protocol version and the
-  features they support when a connection opens; how finely is
-  [open question 10](docs/open-questions.md#10-how-is-the-protocol-versioned). (P1)
-- [ ] Queries: the app asks the display about itself, first which fonts it
-  has and how large text is, for widget layout, asking for all the text
-  of a screen in one message ([design decision 21](docs/design-decisions.md#21-the-app-lays-out-widgets)); later limits such as its
-  largest texture. Decide open question 5 first; version negotiation may
-  be the same exchange. (P1)
+- [x] Version negotiation: the display names the features it supports
+  in its capabilities when a connection opens
+  ([design decision 26](docs/design-decisions.md#26-the-display-sends-what-it-has-unasked-and-names-its-features)). (P1)
+- [x] The display's fonts and text sizes, for widget layout: metrics in
+  the capabilities, and text size reports
+  ([design decision 28](docs/design-decisions.md#28-the-display-reports-the-size-of-text-that-asks-for-it)). (P1)
+- [ ] Queries for what only some apps need, such as the largest texture
+  or HDR ([open question 5](docs/open-questions.md#5-how-does-the-app-ask-the-display-what-it-has)). (P2)
 - [ ] Define what happens on reconnection: whether the app starts over or
   resumes the session. (P1)
 - [x] Decide whether the app should be told when an animation finishes:

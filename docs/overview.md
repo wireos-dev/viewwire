@@ -51,6 +51,9 @@ WebGPU and HDR.
   with many layers cost
 - [Robustness](robustness.md): how the display recovers when the GPU, the
   connection, or a download fails
+- [Fonts and text measurement](font-rendering.md): why the app cannot
+  measure text, the options for it, which were adopted (capabilities,
+  fixed-pitch text, text size reports), and measurements
 
 ## Elsewhere
 

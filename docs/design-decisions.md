@@ -1270,7 +1270,10 @@ architecture runs layout next to the platform.
   such as every label of a screen, rather than one query per round trip;
   how the protocol asks is
   [open question 5](open-questions.md#5-how-does-the-app-ask-the-display-what-it-has).
-  Until then, text sizes are estimated, as now.
+  Until then, text sizes are estimated, as now. (Since
+  [decision 28](#28-the-display-reports-the-size-of-text-that-asks-for-it),
+  the app does not ask: the display reports the sizes of text that is
+  marked for it.)
 - A resize waits a round trip for the new layout, as now.
 
 ### Rationale
@@ -1573,3 +1576,211 @@ the background must never receive what the user types.
 - A text field is possible but poor: every character makes a round trip,
   and there is no composition, selection by the platform, or clipboard
   ([open question 6](open-questions.md#6-how-does-the-display-show-editable-text)).
+
+## 26. The display sends what it has, unasked, and names its features
+
+**Decided:** 2026-12-28
+
+### Context
+
+Open question 5 asked how an app learns what only the display knows,
+first the fonts, for layout; open question 10 asked how an app learns
+which features of the protocol a display supports. A terminal's grid,
+labels' widths, and keys the display may or may not send all wait on
+both ([fonts and text measurement](font-rendering.md)).
+
+### Decision
+
+- **One message, sent unasked.** The display sends `Capabilities` right
+  after the first `Viewport`, with no request from the app, and again
+  whenever any of it changes, as when the window moves to another
+  screen. Each one replaces the last whole.
+- **It carries** the features the display supports, as names such as
+  `keys`, `fixed-pitch-text`, and `text-size-reports`; the device pixel
+  ratio; the physical density of the screen, in its pixels per inch, as
+  an optional field that a display leaves out when it does not know it;
+  and, for each generic family, the advance of "0", the ascent, the
+  descent, and the line height, in ems
+  ([protocol](protocol.md#capabilities)).
+- **Every value is bounded**, the display sends nothing beyond the
+  bounds, and the app drops a message that breaks them, as for keys.
+- **The web display never sends a density**, because no browser API
+  gives one.
+- **No protocol version number.** The features are the version: a
+  feature that a display supports is named, and one it lacks is not. The
+  baseline, what every display does without naming it, is the protocol
+  as it is today, except the features listed. The app sends no list of
+  its own: the display already ignores what it does not know, so an
+  app's features need no announcing.
+- **SDKs.** `SceneProxy::capabilities` in Rust, `SceneProxy.capabilities`
+  in TypeScript, `capabilities_changed` on the app; `Embedded` passes a
+  change on, and `RemoteApp` sends the capabilities to its process right
+  after the viewport and again when they change.
+
+This answers the first part of
+[open question 5](open-questions.md#5-how-does-the-app-ask-the-display-what-it-has),
+with the handshake of its option 1, and settles open question 10, how
+the protocol is versioned, with its option 3, a list of named features;
+that question is removed.
+
+### Rationale
+
+- Facts every app needs at the start are worth sending before the app
+  asks: a query would put a round trip in front of the first layout,
+  for an answer that is the same for every app.
+- Re-sending the whole message on a change is simpler than a delta, and
+  the message is a few hundred bytes.
+- Names are as fine as features get, and a display that lacks one loses
+  only that one, where a version number would make it claim an older
+  version and lose everything since. The list grows, but it is bounded,
+  and each name is a short string.
+- Metrics of the generic families tell an app a monospace font's cell
+  and a line's height without naming installed fonts, which would help
+  fingerprint the device.
+
+### Alternatives considered
+
+| Alternative | Why not |
+|---|---|
+| A query from the app and an answer | A round trip before the first layout, for facts every app needs; queries remain possible for what only some apps need |
+| A protocol version number | A display that lacks one feature must claim an older version and lose every later one |
+| A version for each part of the protocol, as Wayland does for each interface | More to negotiate and test than names, and no finer |
+| The app announces its features too | The display ignores what it does not know already; nothing it would do differs |
+| Sending the message once, never again | A window that moves to another screen changes the density, and a font that loads changes metrics |
+| The device's physical density estimated on the web from the user agent or the screen's size | Wrong as often as right, and a value an app would trust; unknown is stated as unknown |
+
+### Consequences
+
+- An app must work without the message, from an older display, and
+  treat a feature it does not see as absent.
+- On the web, a physical size can only be approximated, as CSS does:
+  a logical pixel is taken as 1/96 inch.
+- Queries, for what only some apps need, such as the largest texture or
+  HDR, are still open in open question 5.
+
+## 27. Monospaced text is placed on a grid of cells by the display
+
+**Decided:** 2026-12-28
+
+### Context
+
+WireOS's
+[terminal experiment](https://github.com/wireos-dev/wireos/blob/main/docs/experiments/terminal-grid.md)
+showed that an app cannot keep a grid with the display's fonts: the
+monospace font's advance is the display's, and every glyph from a
+fallback font, box drawing and CJK, has another one, so the rest of a
+row moves off its columns. Metrics from the display (decision 26) give
+the cell, but not the fallback glyphs' advances.
+
+### Decision
+
+- **`Text.cell_width`.** When it is above 0, the display places each
+  grapheme cluster (UAX #29) at a multiple of it, two cells for a
+  cluster whose first character has the East Asian Width W or F, one
+  otherwise, whatever font each glyph comes from. The text is as wide as
+  its cells and is aligned as such. 0 is proportional text; a negative
+  value or one above 1024 is invalid.
+- **A glyph narrower than its cells is centered in them; a wider one is
+  condensed horizontally to fit**, never clipped and never spilling into
+  the next cell. The web display condenses by the advance a glyph whose
+  ink reaches an edge of its advance, as box drawing does, and moves,
+  unscaled, a glyph whose ink lies inside it, as an arrow's does.
+- **The feature is named `fixed-pitch-text`.** An older display draws
+  the text proportionally.
+
+### Rationale
+
+- Only the display knows which font draws each glyph, so only it can
+  put every glyph in its cell.
+- Condensing keeps every glyph whole and the grid intact; clipping cuts
+  off parts of characters, and spilling overlaps the next one. Terminals
+  such as Ghostty and kitty fit wide glyphs to their cells in the same
+  way.
+- Centering a narrow glyph is what terminals do with an ideograph in its
+  two cells.
+- Condensing by the advance, not by the ink box that a 2D canvas rounds
+  to whole pixels, keeps box-drawing lines joined: by the ink, they had
+  seams a pixel wide ([measurements](font-rendering.md#measurements)).
+
+### Alternatives considered
+
+| Alternative | Why not |
+|---|---|
+| A text layer for each cell | Thousands of layers for a screen, as the experiment measured |
+| A grid layer, a cell array in one layer | More protocol for the same pixels; not worth it until large screens with a color per cell need it |
+| Font metrics only, the app placing runs | Fallback glyphs still have other advances |
+| Clipping a wide glyph to its cells | Cuts off parts of characters |
+| Letting a wide glyph spill into the next cell | Overlaps the next character, and the next cell's background hides it |
+| Width by `wcwidth` of the whole cluster, or emoji presentation | The first character's East Asian Width is what terminals mostly agree on; the rest can be refined |
+
+### Consequences
+
+- The web display segments graphemes and looks up East Asian Width,
+  which adds about 15 KB, gzipped, to its download.
+- The app knows the width of a fixed-pitch line without measuring:
+  cells times the cell width.
+- Only monospaced text should use it; a terminal port, such as the one
+  of `st`, can adopt it.
+
+## 28. The display reports the size of text that asks for it
+
+**Decided:** 2026-12-28
+
+### Context
+
+[Decision 21](#21-the-app-lays-out-widgets) has the app lay out with
+text sizes from the display, asked in batches, and left the message to
+open question 5. Widgets estimate text sizes until then.
+
+### Decision
+
+- **`Text.report_size`.** The display measures such text once it is laid
+  out, displayed or not, and whenever its size differs from the last
+  report: a font that loads, a change of the text, a change of
+  capabilities. It sends a `TextSizeEvent` with the layer, the width
+  (the advance, which the horizontal alignment places), the height (the
+  line box, which the vertical alignment places), and the baseline, at
+  most one per layer per frame ([protocol](protocol.md#text-sizes)).
+- **It is asynchronous.** The app lays out with its estimate and again
+  when a report arrives; the last report is right once the display has
+  applied all the app sent.
+- **Reports are routed like keys.** `Embedded` passes a report to its
+  app only for one of the app's own layers, and `RemoteApp` passes its
+  process only reports of the layers it created. In TypeScript, a
+  widget hears the reports of its own layers in its `textSize` method.
+- **No widget uses it yet.** `Label` still estimates; making it use
+  reports is the next step ([TODO](../TODO.md#widgets)), and the jump
+  from estimate to report that it causes is to be solved then.
+- **The feature is named `text-size-reports`.**
+
+This supersedes the batch query of decision 21: the app does not ask
+the display to measure, it marks the text whose size it wants.
+
+### Rationale
+
+- A report needs no round trip in the app's way: the first frame shows
+  at once, with the estimate, and a request would hold every layout
+  that meets new text for a round trip.
+- Reports measure what is drawn, with the font that draws it, fallback
+  glyphs and kerning included, and come again when the fonts change,
+  which a one-time answer would not.
+- Asking with a flag on the text, rather than for strings apart from
+  layers, keeps the display's work bounded by the scene's limits: one
+  measurement for each text that asks and changed.
+
+### Alternatives considered
+
+| Alternative | Why not |
+|---|---|
+| A synchronous measure request, in batches, as decision 21 planned | A round trip in every layout that meets new text; does not help fixed-pitch text; with shared fonts the app could measure itself |
+| Fonts shipped with the display, measured by the app | The download grows by megabytes ([option C](font-rendering.md#c-fonts-shipped-with-the-display)) |
+| A font file the app names, so that both ends have it | A font parser is attack surface, and downloads are undecided ([option D](font-rendering.md#d-a-font-file-the-app-names)) |
+| The app shapes with HarfBuzz and sends glyph IDs | Needs the same font file on both ends, as D does ([option F](font-rendering.md#f-the-app-shapes-text)) |
+| Reporting every text's size | Most text needs none, and each report is a message |
+
+### Consequences
+
+- A widget that adopts reports changes size a frame or two after it
+  appears.
+- Every message the display sends to the app about a layer can name one
+  the app has removed; reports, like gesture events, may.
