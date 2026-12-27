@@ -8,7 +8,7 @@
 use prost::Message;
 use viewwire_display::{
     BlendMode, Color, DrawCommand, GesturePhase, GradientShape, PointerPhase, Quad, Scene,
-    SubtreeEffect,
+    SubtreeEffect, Text, TextExtent, cells,
 };
 use viewwire_protocol::v1::{AppToDisplay, app_to_display};
 use wasm_bindgen::prelude::*;
@@ -140,6 +140,41 @@ impl TestScene {
             })
             .collect();
         format!("[{}]", events.join(","))
+    }
+
+    /// Measures the text that asks for its size and changed, as the
+    /// display does in a frame, and takes the sizes it would report, as
+    /// JSON: an array of objects with `layer`, `width`, `height`, and
+    /// `baseline`. Its fonts are those of [`measure`].
+    #[wasm_bindgen(js_name = measureTexts)]
+    pub fn measure_texts(&mut self) -> String {
+        let mut reports = Vec::new();
+        for (layer, text) in self.scene.texts_to_measure() {
+            if let Some(event) = self.scene.text_measured(layer, measure(&text)) {
+                reports.push(format!(
+                    r#"{{"layer":{},"width":{},"height":{},"baseline":{}}}"#,
+                    event.layer_id,
+                    number(event.width),
+                    number(event.height),
+                    number(event.baseline)
+                ));
+            }
+        }
+        format!("[{}]", reports.join(","))
+    }
+}
+
+/// The size of `text` in the test's fonts, whatever the family: every
+/// grapheme cluster advances half an em, or a whole one if it is wide,
+/// and a line is 1.25 ems high, with the baseline 1 em down. Fixed-pitch
+/// text is as wide as its cells, which the scene sees to.
+fn measure(text: &Text) -> TextExtent {
+    let size = text.font.size;
+    let halves: u32 = cells(&text.content).map(|cell| cell.cells).sum();
+    TextExtent {
+        width: halves as f32 * size / 2.0,
+        height: size * 1.25,
+        baseline: size,
     }
 }
 

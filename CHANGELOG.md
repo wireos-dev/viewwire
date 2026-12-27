@@ -62,6 +62,16 @@ a one-line summary.
   passes it the sizes of its own text with `text_size`; `RemoteApp`
   sends the capabilities right after the viewport, again when they
   change, and the sizes of the remote app's layers only.
+- The capabilities and text sizes in the TypeScript library:
+  `SceneProxy.capabilities`, a `Capabilities` with `has`, `font`, and
+  `logicalPixelsPerInch`, the names in `Feature`, and
+  `SceneGraphApp.capabilitiesChanged`; `reportSize` on a text and
+  `SceneGraphApp.textSize`. A widget hears the size of its own layers'
+  text in its `textSize` method; `Cx.capabilities` and
+  `ImperativeApp.capabilitiesChanged` give an app the capabilities, and
+  a change of them has every widget measured again. `Bench` tells the
+  app it has every feature and simple fonts, reports text sizes as it
+  syncs, and has `capabilities` to try other ones.
 
 ## [0.5.0] - 2026-12-27
 

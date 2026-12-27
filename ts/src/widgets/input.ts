@@ -1,6 +1,11 @@
 // Passing pointer events to widgets: capture, interception, and hover.
 
-import type { GestureEvent, KeyEvent, PointerEvent } from "../app.ts";
+import type {
+  GestureEvent,
+  KeyEvent,
+  PointerEvent,
+  TextSizeEvent,
+} from "../app.ts";
 import type { LayerId } from "../layer-id.ts";
 import type { SceneProxy } from "../scene-proxy.ts";
 import {
@@ -71,6 +76,15 @@ export class Input<Msg> {
     const taker = chain.find((id) => this.host.node(id).widget.key);
     if (taker !== undefined) {
       this.call(ui, taker, (widget, cx) => widget.key?.(cx, event));
+    }
+  }
+
+  /** Passes the size of a layer's text to the widget that owns the
+   * layer. */
+  textSize(ui: SceneProxy, event: TextSizeEvent): void {
+    const id = this.widgetAt(ui, event.layer);
+    if (id !== undefined) {
+      this.call(ui, id, (widget, cx) => widget.textSize?.(cx, event));
     }
   }
 

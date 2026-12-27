@@ -2,7 +2,12 @@
 
 import type { LayerId } from "../layer-id.ts";
 import { type Transition, checkTransition } from "../animation.ts";
-import type { GestureEvent, KeyEvent, PointerEvent } from "../app.ts";
+import type {
+  GestureEvent,
+  KeyEvent,
+  PointerEvent,
+  TextSizeEvent,
+} from "../app.ts";
 import { shortestInterval } from "../interval.ts";
 import type { Props } from "../props.ts";
 import type { SceneProxy } from "../scene-proxy.ts";
@@ -669,6 +674,13 @@ export class Widgets<Msg> {
     return this.takeMessages();
   }
 
+  /** Passes the size of a layer's text to the widget that owns the
+   * layer, and returns the messages it sent. */
+  textSize(ui: SceneProxy, event: TextSizeEvent): Msg[] {
+    this.input.textSize(ui, event);
+    return this.takeMessages();
+  }
+
   /** What widget `id` is given to handle an event with. */
   private cx(ui: SceneProxy, id: WidgetId): EventCx<Msg> {
     return new EventCx(
@@ -695,6 +707,16 @@ export class Widgets<Msg> {
     } finally {
       this.atOnce = false;
     }
+  }
+
+  /** Like `layoutAtOnce`, but every widget is measured again, changed
+   * or not: for when the display's capabilities changed, which a widget
+   * may measure itself by. */
+  layoutAll(ui: SceneProxy): void {
+    for (const node of this.nodes.values()) {
+      node.dirty = true;
+    }
+    this.layoutAtOnce(ui);
   }
 
   /** Lays out the widgets that changed, giving the root exactly the

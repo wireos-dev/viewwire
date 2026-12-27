@@ -199,6 +199,12 @@ export class ViewAdapter<
     this.reconcile(cx);
   }
 
+  capabilitiesChanged(cx: Cx<Msg>): void {
+    // A view may depend on them, as a widget's layout may.
+    this.handleInbox();
+    this.reconcile(cx);
+  }
+
   viewportChanged(cx: Cx<Msg>): void {
     // What was sent before the viewport changed is handled before.
     this.handleInbox();

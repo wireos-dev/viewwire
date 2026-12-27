@@ -6,7 +6,9 @@ import type {
   KeyEvent,
   PointerEvent,
   SceneGraphApp,
+  TextSizeEvent,
 } from "../app.ts";
+import type { Capabilities } from "../capabilities.ts";
 import { shortestInterval } from "../interval.ts";
 import type { SceneProxy, ViewportSize } from "../scene-proxy.ts";
 import type { Rect } from "../values.ts";
@@ -37,6 +39,10 @@ export interface ImperativeApp<Msg> {
   /** Called when the viewport changes size, before the widgets are laid
    * out again. */
   viewportChanged?(cx: Cx<Msg>): void;
+
+  /** Called when the display's capabilities change, before the widgets
+   * are laid out again; see `SceneGraphApp.capabilitiesChanged`. */
+  capabilitiesChanged?(cx: Cx<Msg>): void;
 
   /** How often `tick` should be called, in milliseconds, if at all. */
   tickInterval?(): number | undefined;
@@ -124,6 +130,12 @@ export class Cx<Msg> {
   get viewport(): ViewportSize {
     return this.ui.viewport;
   }
+
+  /** What the display is and has, if it said; see
+   * `SceneProxy.capabilities`. */
+  get capabilities(): Capabilities | undefined {
+    return this.ui.capabilities;
+  }
 }
 
 /** Runs an `ImperativeApp` as a `SceneGraphApp`: it passes pointer
@@ -161,6 +173,17 @@ export class ImperativeAdapter<
     this.app.viewportChanged?.(new Cx(this.widgets, ui));
     // No animation chases a window that is being resized.
     this.widgets.layoutAtOnce(ui);
+  }
+
+  capabilitiesChanged(ui: SceneProxy): void {
+    this.app.capabilitiesChanged?.(new Cx(this.widgets, ui));
+    // Widgets that measure by the display's fonts measure again.
+    this.widgets.layoutAll(ui);
+  }
+
+  textSize(ui: SceneProxy, event: TextSizeEvent): void {
+    this.update(ui, this.widgets.textSize(ui, event));
+    this.widgets.layout(ui);
   }
 
   pointer(ui: SceneProxy, event: PointerEvent): void {

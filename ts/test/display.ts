@@ -55,6 +55,14 @@ export interface DisplayGestureEvent {
   span: number;
 }
 
+/** The size of a layer's text, as the display would report it. */
+export interface DisplayTextSize {
+  layer: number;
+  width: number;
+  height: number;
+  baseline: number;
+}
+
 export class Display {
   private readonly scene = new TestScene();
 
@@ -62,6 +70,15 @@ export class Display {
    * if the display would reject it, leaving the scene as it was. */
   apply(message: Uint8Array, now: number): void {
     this.scene.apply(message, now);
+  }
+
+  /** Measures the text that asks for its size and changed, as the
+   * display does in a frame, and returns the sizes it would report. Its
+   * fonts are simple: every grapheme cluster advances half an em, or a
+   * whole one if it is wide, and a line is 1.25 ems high, with the
+   * baseline 1 em down. */
+  measureTexts(): DisplayTextSize[] {
+    return JSON.parse(this.scene.measureTexts()) as DisplayTextSize[];
   }
 
   /** The ID of the topmost layer at a point, or 0 if there is none. */

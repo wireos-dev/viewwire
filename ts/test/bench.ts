@@ -4,9 +4,15 @@
 // Apps import it as "viewwire/testing". It needs the scene compiled to
 // WebAssembly, which ../scripts/build-test-scene.sh builds.
 
-import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
+import {
+  type MessageInitShape,
+  create,
+  fromBinary,
+  toBinary,
+} from "@bufbuild/protobuf";
 import {
   AppToDisplaySchema,
+  CapabilitiesSchema,
   DisplayToAppSchema,
   GestureEvent_Phase,
   KeyEvent_Phase,
@@ -44,6 +50,22 @@ const GESTURE_PHASES = {
  * does not repeat and enters no text. */
 export type KeyOptions = Partial<Omit<KeyEvent, "key" | "layer">>;
 
+/** What the bench's display has, which it tells the app before it
+ * starts: every feature it can show, a device pixel ratio of 1, no
+ * physical density, and fonts that measure as `Display.measureTexts`
+ * says. */
+export const BENCH_CAPABILITIES: MessageInitShape<typeof CapabilitiesSchema> = {
+  features: ["keys", "fixed-pitch-text", "text-size-reports"],
+  devicePixelRatio: 1,
+  fonts: ["sans-serif", "serif", "monospace"].map((family) => ({
+    family,
+    zeroAdvance: 0.5,
+    ascent: 1,
+    descent: 0.25,
+    lineHeight: 1.25,
+  })),
+};
+
 export class Bench {
   readonly display = new Display();
   private readonly app: SceneGraphApp;
@@ -69,6 +91,7 @@ export class Bench {
       }
     });
     this.report(width, height);
+    this.capabilities(BENCH_CAPABILITIES);
     this.during(() => this.session.start());
     this.sync();
   }
@@ -76,6 +99,18 @@ export class Bench {
   private report(width: number, height: number): void {
     const viewport = { case: "viewport" as const, value: { width, height } };
     this.send(create(DisplayToAppSchema, { body: viewport }));
+  }
+
+  /** Has the display say it is and has something else, as one whose
+   * window moved to another screen does, and reports it to the app. */
+  capabilities(
+    capabilities: MessageInitShape<typeof CapabilitiesSchema>,
+  ): void {
+    const value = create(CapabilitiesSchema, capabilities);
+    this.send(
+      create(DisplayToAppSchema, { body: { case: "capabilities", value } }),
+    );
+    this.sync();
   }
 
   /** Gives the display a viewport of another size, as when its window
@@ -106,22 +141,38 @@ export class Bench {
   }
 
   /** Gives the display what the app has sent, after ticking the app
-   * for as long as it asks to be woken. Throws if the display would
-   * reject any of it. */
+   * for as long as it asks to be woken, and reports the sizes of text
+   * that asks for them, until the app sends nothing more. Throws if the
+   * display would reject any of it. */
   sync(): void {
-    while (this.woken) {
-      this.woken = false;
-      this.during(() => this.session.tick());
-    }
-    for (
-      let message = this.session.takeMessage();
-      message;
-      message = this.session.takeMessage()
-    ) {
-      this.display.apply(message, this.now);
-      const { body } = fromBinary(AppToDisplaySchema, message);
-      if (body.case === "transaction") {
-        this.operations += body.value.operations.length;
+    for (let rounds = 0; ; rounds += 1) {
+      while (this.woken) {
+        this.woken = false;
+        this.during(() => this.session.tick());
+      }
+      for (
+        let message = this.session.takeMessage();
+        message;
+        message = this.session.takeMessage()
+      ) {
+        this.display.apply(message, this.now);
+        const { body } = fromBinary(AppToDisplaySchema, message);
+        if (body.case === "transaction") {
+          this.operations += body.value.operations.length;
+        }
+      }
+      const sizes = this.display.measureTexts();
+      if (sizes.length === 0) {
+        return;
+      }
+      if (rounds === 100) {
+        throw new Error("the sizes of the app's text never settle");
+      }
+      for (const { layer: layerId, width, height, baseline } of sizes) {
+        const value = { layerId, width, height, baseline };
+        this.send(
+          create(DisplayToAppSchema, { body: { case: "textSize", value } }),
+        );
       }
     }
   }
