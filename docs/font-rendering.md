@@ -184,6 +184,31 @@ first planned in batches.
   by itself and need no request at all.
 - **Status: rejected**, in favor of E.
 
+### Box drawing
+
+In fixed-pitch text the display draws box drawing (U+2500 to U+257F),
+block elements (U+2580 to U+259F), and Braille (U+2800 to U+28FF) as
+shapes, not glyphs
+([design decision 29](design-decisions.md#29-the-display-draws-box-drawing-blocks-and-braille-to-the-cells-edges)).
+The cell is the text's `cell_width` by its `cell_height`, or by the
+font's line box without one; on the web display both are rounded to
+whole pixels of the screen, the height up. The geometry is in
+`viewwire_display::box_drawing`, after Ghostty's sprite font
+(`src/font/sprite/draw/` in Ghostty, MIT license), in pixels of the
+screen:
+
+| Shapes | Geometry |
+|---|---|
+| Lines `─│┌┼` and their heavy and mixed forms | A light line is the em divided by 16, rounded, at least 1 pixel; a heavy one twice that. Each arm runs from the cell's center, `(size - width) / 2` rounded down, to its edge, and the arms of a junction overlap as Ghostty's do |
+| Double lines `═║╔╬` | Two light lines a light line apart, around where a light line would be; at a corner of two doubled arms, the inner lines stop at each other |
+| Dashes `┄┆┈┊╌╎` | 2, 3, or 4 dashes; across, with half a gap at each end, and down, from the top with a whole gap at the bottom, so that dashes repeat evenly across cells |
+| Rounded corners `╭╮╯╰` | A light line along a cubic curve of radius half the shorter side, between straight arms to the edges |
+| Diagonals `╱╲╳` | Light lines from corner to corner, a little beyond them so that neighbors meet |
+| Blocks `▀▄█▌▐▁▕` | Eighths of the cell, rounded, from its edge; the two halves of a cell together cover it |
+| Quadrants `▖▗▘▙▚▛▜▝▞▟` | Halves rounded as blocks are |
+| Shades `░▒▓` | The whole cell at a quarter, a half, and three quarters of the color's alpha |
+| Braille `⠁⣿` | Eight square dots in two columns and four rows, with the margins and spacing of Ghostty's Braille |
+
 ## Measurements
 
 Headless Chromium from Playwright on Linux, with no GPU, WebGPU and
@@ -216,3 +241,14 @@ reference.
 - **Download.** The web display's WebAssembly grew from 158 KB to
   187 KB gzipped with capabilities, fixed-pitch text, and reports;
   about 15 KB of that is grapheme segmentation.
+- **Box drawing.** On the same machine, with WebGPU and WebGL 2 at
+  device pixel ratio 1 (two pixels of the screen per logical pixel),
+  boxes in light, heavy, double, rounded, and dashed lines, every
+  character of U+2500 to U+259F, Braille, and bars as htop draws them,
+  in `monospace` (Noto Mono) at 15 logical pixels in cells of 9 by 18,
+  and at 20 in cells of 12 by 24. Down the vertical lines of the boxes,
+  over four row boundaries, the font's glyphs left 1 or 2 rows of
+  pixels dark at every boundary; drawn as shapes, none. WebGPU and
+  WebGL 2 differ by at most one level in 8 bits, in 10 and 29 pixels,
+  all in glyphs of the font, as before. The WebAssembly grew from 604
+  KB to 616 KB, before compression.

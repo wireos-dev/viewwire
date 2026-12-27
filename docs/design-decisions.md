@@ -1784,3 +1784,85 @@ the display to measure, it marks the text whose size it wants.
   appears.
 - Every message the display sends to the app about a layer can name one
   the app has removed; reports, like gesture events, may.
+
+## 29. The display draws box drawing, blocks, and Braille to the cell's edges
+
+**Decided:** 2026-12-28
+
+### Context
+
+With fixed-pitch text (decision 27) the box-drawing glyphs of a
+terminal stay in their columns, but WireOS's ports of `st` and Ghostty
+showed gaps between rows in every vertical line of a box: a font's
+glyph spans the font's own line box, 17.55 logical pixels of Noto Mono
+at 15, and the app's rows are 18 apart. Terminals, Ghostty, kitty,
+WezTerm, and Alacritty among them, draw these characters themselves
+for this reason. The display has no cell height to draw them to: its
+line box is the font's.
+
+### Decision
+
+- **`Text.cell_height`.** Fixed-pitch text may give the height of its
+  cells, which becomes its line box: the vertical alignment places it,
+  the font's ascent and descent are centered in it, and a size report
+  gives it as the height. 0 is the font's line box, as before. Above 0
+  without a cell width, negative, or above 1024, it is invalid.
+- **Always in fixed-pitch text.** There, the display draws every
+  grapheme cluster that is one character of box drawing (U+2500 to
+  U+257F), block elements (U+2580 to U+259F), or Braille (U+2800 to
+  U+28FF) as shapes that fill the cell, in the text's color; no
+  property asks for it. Proportional text keeps the font's glyphs.
+- **The shapes** are those of Ghostty's sprite font, whose geometry
+  `viewwire_display::box_drawing` follows: lines through the cell's
+  center that reach its edges, light lines a sixteenth of the em wide,
+  heavy ones twice that, double lines, dashes evenly spaced across
+  cells, rounded corners as quarter curves, diagonals, eighths of
+  blocks, quadrants, shades at a quarter, half, and three quarters of
+  the color's alpha, and Braille's eight dots on a grid. Everything is
+  on whole pixels of the screen
+  ([fonts and text measurement](font-rendering.md#box-drawing)).
+- **The web display** draws them into the text's texture with the 2D
+  canvas, so that WebGPU and WebGL 2 show the same pixels, and rounds
+  the cell height up to a whole pixel of the screen, so that rows
+  overlap by less than a pixel rather than leave a gap.
+- **The feature is named `box-drawing`.** An older display ignores
+  `cell_height` and draws the font's glyphs.
+
+### Rationale
+
+- Only the display knows the pixels of the screen, so only it can put
+  a line on the same pixels in two neighboring cells.
+- A font's box drawing does not fit any cell but the one it was
+  designed for; no terminal user wants the gaps, and every terminal
+  that draws these characters itself does so without asking. A
+  property would be one more thing for every terminal port to set.
+- The cell height has to be the app's: it is the pitch of its rows,
+  which it chooses, often on whole logical pixels and with some
+  leading. Centering the font in it is what terminals do with extra
+  line height.
+- Following Ghostty's geometry gives shapes already tuned for every
+  character of the ranges, light and heavy junctions and doubled lines
+  included.
+- Braille is in scope because btop and other monitors draw their graphs
+  with it, a font's dots are not on a grid that continues into the
+  next cell, and the pattern is computed from the code point.
+
+### Alternatives considered
+
+| Alternative | Why not |
+|---|---|
+| A property that asks for the shapes | Every terminal would set it; nothing wants the gaps |
+| The layer's frame as the cell's height | Text is placed in its frame by alignment, and a frame taller than a row would stretch the lines |
+| The font's line box, rounded, as the cell height | Rows the app spaced otherwise still have gaps, and the app could not choose its leading |
+| Geometric shapes U+25E2 to U+25FF (triangles of a cell's corners) too | Rare in terminal programs, and a font's triangle need not join a neighbor; left for later |
+| Symbols for Legacy Computing, U+1FB00 to U+1FBFF | Over 200 shapes, sextants and wedges among them, which few programs use; sextants, the most used, can come next as blocks do |
+| Shades as a dither pattern | A pattern beats against the screen's pixels when scaled; Ghostty also fills with alpha |
+
+### Consequences
+
+- A terminal port sets `cell_height` to its row pitch to get boxes
+  without gaps.
+- The web display grew by 12 KB of WebAssembly, before compression.
+- Characters drawn as shapes ignore the font: an app cannot have a
+  font's own box drawing in fixed-pitch text.
+

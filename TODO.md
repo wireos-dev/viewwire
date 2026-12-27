@@ -45,6 +45,12 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
 - [x] Text measurement reported to the app, fixed-pitch text, and the
   display's capabilities
   ([fonts and text measurement](docs/font-rendering.md)). (P1)
+- [x] Box drawing, block elements, and Braille drawn as shapes that fill
+  the cells of fixed-pitch text, and the cell's height
+  (design decision 29). (P1)
+- [ ] Sextants and other Symbols for Legacy Computing (U+1FB00 to
+  U+1FBFF), and the triangles U+25E2 to U+25FF, drawn as shapes like
+  block elements. (P3)
 - [ ] Borders. (P2)
 - [x] Subtree effects rendered offscreen
   ([design](docs/offscreen-subtrees.md)): the lens effect first, used for

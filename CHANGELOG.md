@@ -19,7 +19,8 @@ a one-line summary.
   `box-drawing` says that a display honors it.
 - Box drawing (U+2500 to U+257F), block elements (U+2580 to U+259F), and
   Braille patterns (U+2800 to U+28FF) in fixed-pitch text are drawn by
-  the display as shapes that fill the cell, so that the lines of a box
+  the display
+  ([design decision 29](docs/design-decisions.md#29-the-display-draws-box-drawing-blocks-and-braille-to-the-cells-edges)) as shapes that fill the cell, so that the lines of a box
   meet across rows and columns, where the font's glyphs left gaps of a
   pixel or two between rows. The geometry, in the display core
   (`viewwire_display::box_drawing`) for every display to share, follows

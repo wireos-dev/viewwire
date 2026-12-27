@@ -149,6 +149,20 @@ The text is as wide as its cells, and the horizontal alignment places
 that width. Without a cell width, or with 0, text is laid out with the
 font's own advances.
 
+**Cells.** Fixed-pitch text may also give `cell_height`, the height of
+its cells, which is then its line box: the vertical alignment places
+it, the font's ascent and descent are centered in it, and a size report
+gives it as the height. Glyphs that reach beyond it are cut off. With
+0, the line box is the font's. In fixed-pitch text the display draws
+each grapheme cluster that is one character of box drawing (U+2500 to
+U+257F), block elements (U+2580 to U+259F), or Braille (U+2800 to
+U+28FF) as shapes that fill its cell, in the text's color, so that the
+lines of a box meet across cells and rows whatever the font: lines
+through the cell's center that reach its edges, light, heavy, double,
+dashed, and with rounded corners; diagonals; blocks, quadrants, and
+shades; and the dots of Braille
+([fonts and text measurement](font-rendering.md#box-drawing)).
+
 **Size reports.** Text that sets `report_size` asks the display for the
 size it takes: see [Text sizes](#text-sizes). Other text costs no
 traffic back.
@@ -191,6 +205,13 @@ traffic back.
   drawing line up across rows within 0.2 logical pixels, and within
   0.2 of where a text layer for each cell puts them; without a cell width
   they are up to 6 pixels apart.
+- **Box drawing is drawn, not taken from the font.** A font draws
+  `│` for its own line box, so on rows spaced otherwise the lines of a
+  box have gaps, as WireOS's terminals showed. Terminals draw these
+  characters themselves, and so does the display, always, in
+  fixed-pitch text: no app wants the gaps. The cell's height is the
+  app's to give, since it is the pitch of its rows
+  ([design decision 29](design-decisions.md#29-the-display-draws-box-drawing-blocks-and-braille-to-the-cells-edges)).
 - **Sizes are reported, not asked for.** The app does not ask the
   display to measure a string and wait for the answer: that is a round
   trip for every layout, and the answer would be stale whenever a font
@@ -890,6 +911,7 @@ The following are invalid:
   ASCII letters, digits, spaces, and hyphens
 - A font size below 0 or above 1024, or a font weight above 1000
 - A cell width below 0 or above 1024
+- A cell height below 0 or above 1024, or above 0 without a cell width
 
 An operation of a kind the display does not recognize is not invalid: the
 display ignores it, and likewise an envelope whose body it does not recognize.
@@ -1111,6 +1133,7 @@ supports it:
 | `keys` | Sends key events while a layer has the keyboard focus ([Keys](#keys)) |
 | `fixed-pitch-text` | Places text that has a cell width on a grid of cells ([Text](#text)) |
 | `text-size-reports` | Reports the size of text that asks for it ([Text sizes](#text-sizes)) |
+| `box-drawing` | Honors `cell_height`, and draws box drawing, block elements, and Braille in fixed-pitch text as shapes that fill the cell ([Text](#text)) |
 
 A name the app does not know comes from a newer display, and is
 ignored. A display that sends no `Capabilities` is older than them, and
