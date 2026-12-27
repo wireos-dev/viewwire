@@ -9,6 +9,12 @@ a one-line summary.
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-28
+
+The display says what it has when a session opens, with the metrics of
+its fonts; text can be laid out on a grid of cells for terminals; and a
+text's size can be reported to its app.
+
 ### Added
 
 - The display's capabilities in the protocol
@@ -819,7 +825,8 @@ First version: the protocol, a viewer core, and a WebGL web viewer.
   WebSocket, reconnecting when the connection drops.
 - `viewwire-demo-server`: serves the viewer and runs an animation demo.
 
-[Unreleased]: https://github.com/wireos-dev/viewwire/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/wireos-dev/viewwire/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/wireos-dev/viewwire/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/wireos-dev/viewwire/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/wireos-dev/viewwire/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/wireos-dev/viewwire/compare/v0.2.3...v0.3.0
