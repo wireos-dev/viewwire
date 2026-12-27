@@ -7,7 +7,9 @@ pub use viewwire_protocol::v1::FontMetrics;
 /// The names of the features a display can have; see
 /// [`Capabilities::has`].
 pub mod feature {
-    pub use viewwire_protocol::capabilities::{FIXED_PITCH_TEXT, KEYS, TEXT_SIZE_REPORTS};
+    pub use viewwire_protocol::capabilities::{
+        BOX_DRAWING, FIXED_PITCH_TEXT, KEYS, TEXT_SIZE_REPORTS,
+    };
 }
 
 /// What the display is and has, validated. A display that sends none is

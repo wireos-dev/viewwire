@@ -935,6 +935,27 @@ export declare type Text = Message<"viewwire.v1.Text"> & {
   cellWidth: number;
 
   /**
+   * The height of a cell of fixed-pitch text, in logical pixels: the
+   * line box that the vertical alignment places, with the font's ascent
+   * and descent centered in it, and what TextSizeEvent reports as the
+   * height. Glyphs that reach beyond it are cut off. 0, the default,
+   * makes it the font's line box. Only with a cell width: above 0
+   * without one, negative, or above 1024 is invalid.
+   *
+   * In fixed-pitch text, the display draws box drawing (U+2500 to
+   * U+257F), block elements (U+2580 to U+259F), and Braille patterns
+   * (U+2800 to U+28FF), each a grapheme cluster of its own, as shapes
+   * that fill the cell, so that lines meet across cells and rows: lines
+   * through the cell's center that reach its edges, light, heavy,
+   * doubled, dashed, and with rounded corners; diagonals; blocks,
+   * quadrants, and shades; and the dots of Braille, in the text's color.
+   * docs/font-rendering.md describes the shapes.
+   *
+   * @generated from field: float cell_height = 7;
+   */
+  cellHeight: number;
+
+  /**
    * Whether the display reports the size this text takes, with
    * TextSizeEvent. Without it, it reports nothing, so text costs no
    * traffic back unless the app asks.

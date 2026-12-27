@@ -157,6 +157,10 @@ function text(text: Text): void {
     }
   }
   within("cell width", text.cellWidth, 0, MAX_CELL_WIDTH);
+  within("cell height", text.cellHeight, 0, MAX_CELL_WIDTH);
+  if (text.cellHeight !== 0 && !(text.cellWidth > 0)) {
+    throw new Error(`a cell height of ${text.cellHeight} needs a cell width`);
+  }
   const font = text.font;
   if (!font) {
     return;

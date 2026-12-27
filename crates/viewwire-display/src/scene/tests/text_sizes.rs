@@ -175,6 +175,25 @@ fn fixed_pitch_text_is_as_wide_as_its_cells() {
 }
 
 #[test]
+fn fixed_pitch_text_with_a_cell_height_is_as_high_as_a_cell() {
+    let mut scene = scene();
+    let mut op = set_text(2, "ab", true, 9.0);
+    if let Some(Kind::SetLayer(set)) = &mut op.kind {
+        set.properties
+            .as_mut()
+            .unwrap()
+            .text
+            .as_mut()
+            .unwrap()
+            .cell_height = 21.5;
+    }
+    scene.apply(&tx(vec![op]), 0.0).unwrap();
+    let texts = scene.texts_to_measure();
+    let event = scene.text_measured(texts[0].0, extent(14.0)).unwrap();
+    assert_eq!((event.width, event.height), (18.0, 21.5));
+}
+
+#[test]
 fn a_size_that_breaks_a_limit_is_not_sent() {
     let mut scene = scene();
     scene

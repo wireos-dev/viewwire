@@ -62,6 +62,12 @@ pub struct Text {
     /// each glyph comes from. 0, the default, lays the text out with the
     /// font's own advances. At most 1024.
     pub cell_width: f32,
+    /// The height of a cell of fixed-pitch text in logical pixels: the
+    /// line box, with the font centered in it, in which the display draws
+    /// box drawing, block elements, and Braille to the cell's edges. 0,
+    /// the default, is the font's line box. Only with a cell width; at
+    /// most 1024.
+    pub cell_height: f32,
     /// Whether the display reports the size the text takes, to
     /// [`SceneGraphApp::text_size`](crate::SceneGraphApp::text_size).
     pub report_size: bool,
@@ -97,6 +103,13 @@ impl Text {
         self
     }
 
+    /// Makes the cells of fixed-pitch text `height` logical pixels high;
+    /// see [`Text::cell_height`].
+    pub fn cell_height(mut self, height: f32) -> Text {
+        self.cell_height = height;
+        self
+    }
+
     /// Asks the display to report the size the text takes; see
     /// [`Text::report_size`].
     pub fn report_size(mut self) -> Text {
@@ -116,6 +129,7 @@ impl Text {
             horizontal_alignment: self.horizontal_alignment.into(),
             vertical_alignment: self.vertical_alignment.into(),
             cell_width: self.cell_width,
+            cell_height: self.cell_height,
             report_size: self.report_size,
         }
     }
@@ -135,6 +149,7 @@ mod tests {
         let text = Text::new("ls 中")
             .font(Font::new("monospace", 15.0))
             .cell_width(9.0)
+            .cell_height(18.0)
             .report_size();
         let layer = ui.create_layer(Props::new().frame(rect(0.0, 0.0, 90.0, 18.0)).text(text));
         ui.set_root(layer);
@@ -145,5 +160,6 @@ mod tests {
         let (id, text) = &measure[0];
         assert_eq!((*id, text.cell_width), (layer.get(), Some(9.0)));
         assert_eq!(text.fixed_pitch_width(), Some(45.0));
+        assert_eq!(text.cell_height, Some(18.0));
     }
 }

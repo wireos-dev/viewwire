@@ -141,6 +141,12 @@ fn text(text: &v1::Text) {
         text.content.len()
     );
     within("cell width", text.cell_width, 0.0, MAX_CELL_WIDTH);
+    within("cell height", text.cell_height, 0.0, MAX_CELL_WIDTH);
+    assert!(
+        text.cell_height == 0.0 || text.cell_width > 0.0,
+        "a cell height of {} needs a cell width",
+        text.cell_height
+    );
     let Some(font) = &text.font else {
         return;
     };

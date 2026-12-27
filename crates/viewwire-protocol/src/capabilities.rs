@@ -12,6 +12,10 @@ pub const KEYS: &str = "keys";
 pub const FIXED_PITCH_TEXT: &str = "fixed-pitch-text";
 /// The display reports the size of text that asks for it.
 pub const TEXT_SIZE_REPORTS: &str = "text-size-reports";
+/// The display draws box drawing, block elements, and Braille in
+/// fixed-pitch text as shapes that fill the cell, and honors
+/// `Text.cell_height`.
+pub const BOX_DRAWING: &str = "box-drawing";
 
 /// The most feature names in `Capabilities.features`.
 pub const MAX_FEATURES: usize = 64;

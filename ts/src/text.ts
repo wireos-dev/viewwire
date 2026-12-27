@@ -46,6 +46,12 @@ export interface Text {
    * glyph comes from. Left out or 0, the text is laid out with the
    * font's own advances. At most 1024. */
   readonly cellWidth?: number;
+  /** The height of a cell of fixed-pitch text in logical pixels: the line
+   * box, with the font centered in it, in which the display draws box
+   * drawing, block elements, and Braille to the cell's edges. Left out or
+   * 0, it is the font's line box. Only with a `cellWidth`; at most
+   * 1024. */
+  readonly cellHeight?: number;
   /** Whether the display reports the size the text takes, to
    * `SceneGraphApp.textSize` and the widget that owns the layer. Without
    * it, the display reports nothing. */
@@ -60,6 +66,7 @@ export function textMessage(text: Text): MessageInitShape<typeof TextSchema> {
     horizontalAlignment: text.horizontalAlignment ?? HorizontalAlignment.LEFT,
     verticalAlignment: text.verticalAlignment ?? VerticalAlignment.MIDDLE,
     cellWidth: text.cellWidth ?? 0,
+    cellHeight: text.cellHeight ?? 0,
     reportSize: text.reportSize ?? false,
   };
 }

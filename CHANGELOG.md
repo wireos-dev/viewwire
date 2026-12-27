@@ -9,6 +9,15 @@ a one-line summary.
 
 ## [Unreleased]
 
+### Added
+
+- The height of a cell of fixed-pitch text: a `Text` with a cell width
+  may give `cell_height`, the line box of its cells, with the font
+  centered in it. The field is new; an older display ignores it and
+  uses the font's line box. `Text::cell_height` in the Rust SDK and
+  `cellHeight` in the TypeScript library set it, and the feature
+  `box-drawing` says that a display honors it.
+
 ## [0.5.1] - 2026-12-28
 
 The display says what it has when a session opens, with the metrics of

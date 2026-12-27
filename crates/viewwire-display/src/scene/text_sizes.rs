@@ -87,11 +87,13 @@ impl Scene {
     /// The event to send the app for the size the display measured of the
     /// text of `layer`: `None` if the text no longer asks, if the size is
     /// the one reported last, or if it breaks a limit of the protocol.
-    /// Fixed-pitch text is as wide as its cells, whatever was measured.
+    /// Fixed-pitch text is as wide as its cells, whatever was measured,
+    /// and as high as a cell if it gives a cell height.
     pub fn text_measured(&mut self, layer: u32, size: TextExtent) -> Option<TextSizeEvent> {
         let asked = self.text_sizes.asked.get_mut(&layer)?;
         let size = TextExtent {
             width: asked.text.fixed_pitch_width().unwrap_or(size.width),
+            height: asked.text.cell_height.unwrap_or(size.height),
             ..size
         };
         let event = TextSizeEvent {

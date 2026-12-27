@@ -19,6 +19,10 @@ export const Feature = {
   /** The display reports the size of text that asks with
    * `reportSize`. */
   TEXT_SIZE_REPORTS: "text-size-reports",
+  /** The display draws box drawing, block elements, and Braille in
+   * fixed-pitch text as shapes that fill the cell, and honors
+   * `cellHeight`. */
+  BOX_DRAWING: "box-drawing",
 } as const;
 
 export const MAX_FEATURES = 64;

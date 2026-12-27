@@ -248,6 +248,33 @@ fn a_cell_width_makes_text_fixed_pitch() {
 }
 
 #[test]
+fn a_cell_height_needs_a_cell_width() {
+    let with = |cell_width: f32, cell_height: f32| {
+        text_from_message(&v1::Text {
+            cell_width,
+            cell_height,
+            ..text("ab", None)
+        })
+    };
+    let fixed = with(9.0, 18.0).unwrap().unwrap();
+    assert_eq!(fixed.cell_height, Some(18.0));
+    // 0 is the font's line box.
+    assert_eq!(with(9.0, 0.0).unwrap().unwrap().cell_height, None);
+    assert_eq!(with(0.0, 0.0).unwrap().unwrap().cell_height, None);
+    assert_eq!(
+        with(9.0, MAX_CELL_WIDTH).unwrap().unwrap().cell_height,
+        Some(1024.0)
+    );
+    assert_eq!(with(0.0, 18.0), Err(Error::OutOfRange("cell height")));
+    assert_eq!(with(9.0, -1.0), Err(Error::OutOfRange("cell height")));
+    assert_eq!(with(9.0, 1024.5), Err(Error::OutOfRange("cell height")));
+    assert_eq!(
+        with(9.0, f32::INFINITY),
+        Err(Error::NonFinite("cell height"))
+    );
+}
+
+#[test]
 fn wide_characters_take_two_cells() {
     let grid = |content: &str| -> Vec<(String, u32, u32)> {
         cells(content)
