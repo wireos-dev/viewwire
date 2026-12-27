@@ -118,6 +118,12 @@ export class Display {
     return this.scene.pointer(phase, pointerId, layer, x, y, now);
   }
 
+  /** The ID of the layer that has the keyboard focus, or 0 if none has:
+   * the display sends the app keys only while one has it. */
+  get keyboardFocus(): number {
+    return this.scene.keyboardFocus();
+  }
+
   /** Takes the gesture events the display would send to the app. */
   takeGestureEvents(): DisplayGestureEvent[] {
     return JSON.parse(this.scene.takeGestureEvents()) as DisplayGestureEvent[];

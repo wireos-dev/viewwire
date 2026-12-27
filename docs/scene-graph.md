@@ -327,6 +327,12 @@ With `RemoteApp`, the embedded app runs in its own process, which
 is how WireOS's launcher service shows every app. There is no widget for
 it: the host places the slot with layers.
 
+The display knows one keyboard focus for the whole scene graph, so an
+embedded app cannot take it: its request stays with `Embedded`, and the
+host gives the focus to the app it lets the user type into and passes
+that app the key events
+([design decision 25](design-decisions.md#25-keys-are-reported-with-their-w3c-names-and-their-text-to-the-layer-with-the-keyboard-focus)).
+
 ### Escape hatches
 
 A widget is written with layers: `mount` creates its drawing layers

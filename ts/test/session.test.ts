@@ -9,6 +9,7 @@ import {
   AppToDisplaySchema,
   DisplayToAppSchema,
   GestureEvent_Phase,
+  KeyEvent_Phase,
   PointerEvent_Phase,
 } from "../gen/viewwire/v1/viewwire_pb.js";
 import type { SceneGraphApp } from "../src/app.ts";
@@ -36,6 +37,12 @@ function recording(): [Session, string[]] {
     gesture(_ui, event) {
       log.push(`${event.phase} ${event.layer} ${event.value}`);
     },
+    key(_ui, event) {
+      const { phase, layer, code, key, text } = event;
+      const { shift, control, alt, meta, repeat } = event;
+      const flags = [shift, control, alt, meta, repeat].map(Number).join("");
+      log.push(`${phase} ${layer} ${code} ${key} ${flags} [${text}]`);
+    },
   };
   return [new Session(recorder), log];
 }
@@ -58,6 +65,18 @@ function pointer(phase: number, x: number, layerId: number): Uint8Array {
 function gesture(phase: number, layerId: number, value: number): Uint8Array {
   const event = { phase, layerId, value, span: 100 };
   return encode({ case: "gesture", value: event });
+}
+
+type Key = MessageInitShape<typeof DisplayToAppSchema>["body"] & {
+  case: "key";
+};
+
+/** A key event for layer 3, with `more` in place of what a plain down of
+ * the physical key A has. */
+function key(key: string, text = "", more: Key["value"] = {}): Uint8Array {
+  const phase = KeyEvent_Phase.DOWN;
+  const value = { phase, layerId: 3, code: "KeyA", key, text, ...more };
+  return encode({ case: "key", value });
 }
 
 /** The error that handling `bytes` throws. */
@@ -201,4 +220,58 @@ test("a session ticks its app once it has started", () => {
   quiet.handleMessage(viewport(1, 1));
   quiet.handleMessage(pointer(PointerEvent_Phase.DOWN, 0, 1));
   quiet.handleMessage(gesture(GestureEvent_Phase.BEGAN, 1, 0.5));
+});
+
+test("dispatches keys as they were sent", () => {
+  const [session, log] = recording();
+  // Before the app has started, a key is dropped.
+  session.handleMessage(key("a", "a"));
+  session.start();
+  session.handleMessage(key("A", "A", { shift: true, repeat: true }));
+  session.handleMessage(
+    key("c", "", { control: true, alt: true, meta: true, code: "KeyC" }),
+  );
+  session.handleMessage(key("ArrowUp", "", { phase: KeyEvent_Phase.UP }));
+  session.handleMessage(key("\u{1f600}", "\u{1f600}", { code: "" }));
+  // A phase from a newer display is ignored.
+  session.handleMessage(key("a", "", { phase: 99 as KeyEvent_Phase }));
+  expect(log.slice(1)).toEqual([
+    "down 3 KeyA A 10001 [A]",
+    "down 3 KeyC c 01110 []",
+    "up 3 KeyA ArrowUp 00000 []",
+    "down 3  \u{1f600} 00000 [\u{1f600}]",
+  ]);
+});
+
+test("drops keys that break a limit, without quoting them", () => {
+  const [session, log] = recording();
+  session.start();
+  const up = { phase: KeyEvent_Phase.UP };
+  const invalid: [Uint8Array, string][] = [
+    [key("a", "a", { layerId: 0 }), "invalid key layer"],
+    [key("a", "a", { code: "Key A" }), "invalid key code"],
+    [key("a", "a", { code: "A".repeat(33) }), "invalid key code"],
+    [key(""), "invalid key value"],
+    [key("k".repeat(65)), "invalid key value"],
+    // 33 characters of two bytes each are 66 bytes.
+    [key("\u00e9".repeat(33)), "invalid key value"],
+    [key("\u001b"), "invalid key value"],
+    [key("Enter", "\r"), "invalid key text"],
+    [key("a", "\u009b"), "invalid key text"],
+    [key("s", "secret".repeat(11)), "invalid key text"],
+    [key("a", "a", up), "invalid key up with text or repeat"],
+    [
+      key("a", "", { ...up, repeat: true }),
+      "invalid key up with text or repeat",
+    ],
+  ];
+  for (const [bytes, message] of invalid) {
+    const error = refused(session, bytes);
+    expect(error.kind).toBe("invalidValue");
+    expect(error.message).toBe(message);
+  }
+  // What is just within the limits is heard.
+  session.handleMessage(key("\u00e9".repeat(32), "k".repeat(64)));
+  session.handleMessage(key("a", "a", { code: "A".repeat(32) }));
+  expect(log.length).toBe(3);
 });

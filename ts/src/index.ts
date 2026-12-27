@@ -3,6 +3,8 @@
 export type {
   GestureEvent,
   GesturePhase,
+  KeyEvent,
+  KeyPhase,
   PointerEvent,
   PointerPhase,
   SceneGraphApp,

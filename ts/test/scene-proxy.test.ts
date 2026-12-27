@@ -208,3 +208,68 @@ test("the view of the host returns when an embedded app throws", () => {
   ).toThrow("a bug");
   expect(ui.viewport).toEqual([800, 600]);
 });
+
+/** The layers that a transaction gives the keyboard focus, 0 for none. */
+function focused(ui: SceneProxy): number[] {
+  const operations = ui.takeTransaction()?.operations ?? [];
+  return operations.flatMap(({ kind }) =>
+    kind.case === "setKeyboardFocus" ? [kind.value.layerId] : [],
+  );
+}
+
+test("the keyboard focus is sent when it changes", () => {
+  const ui = new SceneProxy();
+  const display = new Display();
+  const field = ui.createLayer();
+  const other = ui.createLayer();
+  ui.setKeyboardFocus(undefined);
+  ui.setKeyboardFocus(field);
+  ui.setKeyboardFocus(field);
+  ui.setKeyboardFocus(other);
+  expect(ui.keyboardFocus).toBe(other);
+  apply(ui, display);
+  expect(display.keyboardFocus).toBe(other);
+  ui.setKeyboardFocus(field);
+  ui.setKeyboardFocus(undefined);
+  expect(focused(ui)).toEqual([field, 0]);
+  expect(() => ui.setKeyboardFocus(99 as LayerId)).toThrow("does not exist");
+});
+
+test("removing the focused layer removes the focus", () => {
+  const ui = new SceneProxy();
+  const display = new Display();
+  const parent = ui.createLayer();
+  const field = ui.createLayer();
+  ui.setChildren(parent, [field]);
+  ui.setKeyboardFocus(field);
+  apply(ui, display);
+  expect(display.keyboardFocus).toBe(field);
+  ui.remove(parent);
+  expect(ui.keyboardFocus).toBeUndefined();
+  // The display knows already, so it is not told again.
+  ui.setKeyboardFocus(undefined);
+  const again = ui.createLayer();
+  apply(ui, display);
+  expect(display.keyboardFocus).toBe(0);
+  ui.setKeyboardFocus(again);
+  expect(focused(ui)).toEqual([again]);
+});
+
+test("an embedded app only asks for the keyboard focus", () => {
+  const ui = new SceneProxy();
+  const slot = ui.createLayer();
+  const [field, , asked] = ui.embedded(slot, [10, 10], (inner) => {
+    const field = inner.createLayer();
+    inner.setKeyboardFocus(field);
+    return field;
+  });
+  expect(asked).toBe(field);
+  expect(ui.keyboardFocus).toBeUndefined();
+  expect(focused(ui)).toEqual([]);
+  // An app that says nothing asks for nothing, and one can ask for none.
+  expect(ui.embedded(slot, [10, 10], () => {})[2]).toBe("unasked");
+  const none = ui.embedded(slot, [10, 10], (inner) =>
+    inner.setKeyboardFocus(undefined),
+  );
+  expect(none[2]).toBeUndefined();
+});

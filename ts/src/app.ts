@@ -26,6 +26,11 @@ export interface SceneGraphApp {
    * `SceneProxy.setGestureValue`. */
   gesture?(ui: SceneProxy, event: GestureEvent): void;
 
+  /** Called for each validated key event, which the display sends only
+   * while a layer has the keyboard focus; see
+   * `SceneProxy.setKeyboardFocus`. */
+  key?(ui: SceneProxy, event: KeyEvent): void;
+
   /** How often `tick` should be called, in milliseconds, if at all: a
    * finite number, zero or more. Anything else is an error, which ends
    * an app that is served. */
@@ -102,4 +107,42 @@ export interface GestureEvent {
    * one; `value * span` is how far the value was from its start either
    * way. */
   readonly span: number;
+}
+
+/** What a key did. */
+export type KeyPhase = "down" | "up";
+
+/**
+ * A validated key event from the display.
+ *
+ * Keys are named as in the W3C UI Events specification, as a browser's
+ * `KeyboardEvent` names them. An up may come without its down, and a
+ * down without its up, since the focus can move while a key is held.
+ *
+ * What the user types is not for logs: do not print a key event.
+ */
+export interface KeyEvent {
+  readonly phase: KeyPhase;
+  /** The layer that had the keyboard focus. It may name a layer that no
+   * longer exists, or one that never had the focus. */
+  readonly layer: LayerId;
+  /** The physical key, whatever the layout, such as `"KeyA"` or
+   * `"Enter"`: at most 32 bytes of ASCII letters and digits, empty if
+   * the display does not know it. */
+  readonly code: string;
+  /** What the key means with the layout and the modifiers held: a name
+   * such as `"Enter"` or `"ArrowUp"`, or the characters produced, such
+   * as `"a"` or `"A"`. From 1 to 64 bytes, without control characters. */
+  readonly key: string;
+  readonly shift: boolean;
+  readonly control: boolean;
+  readonly alt: boolean;
+  /** Command on a Mac, the Windows key elsewhere. */
+  readonly meta: boolean;
+  /** Whether this down repeats a key that is held. */
+  readonly repeat: boolean;
+  /** The text the press enters, if any: empty for a key that produces
+   * no character, on an up, and while Control or Meta is held. At most
+   * 64 bytes, without control characters. */
+  readonly text: string;
 }

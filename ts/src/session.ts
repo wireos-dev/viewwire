@@ -6,10 +6,17 @@ import {
   type DisplayToApp,
   DisplayToAppSchema,
   GestureEvent_Phase,
+  KeyEvent_Phase,
   PointerEvent_Phase,
 } from "../gen/viewwire/v1/viewwire_pb.js";
-import type { GesturePhase, PointerPhase, SceneGraphApp } from "./app.ts";
+import type {
+  GesturePhase,
+  KeyPhase,
+  PointerPhase,
+  SceneGraphApp,
+} from "./app.ts";
 import { shortestInterval } from "./interval.ts";
+import { keyError } from "./key.ts";
 import { type IntoSceneGraphApp, intoSceneGraphApp } from "./into.ts";
 import { LayerId } from "./layer-id.ts";
 import { SceneProxy } from "./scene-proxy.ts";
@@ -19,7 +26,9 @@ import { wireError } from "./wire-check.ts";
 export class InputError extends Error {
   /** `"decode"` if the bytes are not a message; `"invalidValue"` if a
    * position or size is NaN, infinite, or negative where it must not be,
-   * or another value is one no display may send. */
+   * or another value is one no display may send, such as a key event
+   * beyond the protocol's limits. The message names the field that was
+   * wrong, never its value. */
   readonly kind: "decode" | "invalidValue";
 
   constructor(kind: "decode" | "invalidValue", detail: string) {
@@ -45,6 +54,11 @@ const GESTURE_PHASES: Partial<Record<GestureEvent_Phase, GesturePhase>> = {
   [GestureEvent_Phase.BEGAN]: "began",
   [GestureEvent_Phase.CHANGED]: "changed",
   [GestureEvent_Phase.ENDED]: "ended",
+};
+
+const KEY_PHASES: Partial<Record<KeyEvent_Phase, KeyPhase>> = {
+  [KeyEvent_Phase.DOWN]: "down",
+  [KeyEvent_Phase.UP]: "up",
 };
 
 /**
@@ -160,6 +174,26 @@ export class Session {
         if (this.started) {
           const { value, span } = gesture;
           this.app.gesture?.(this.ui, { phase, layer, value, span });
+        }
+        break;
+      }
+      case "key": {
+        const key = body.value;
+        const invalid = keyError(key);
+        if (invalid !== undefined) {
+          throw new InputError("invalidValue", invalid);
+        }
+        const phase = KEY_PHASES[key.phase];
+        const layer = LayerId.fromWire(key.layerId);
+        if (phase === undefined || layer === undefined) {
+          // Unknown phases come from a newer display.
+          return;
+        }
+        if (this.started) {
+          const { code, shift, control, alt, meta, repeat, text } = key;
+          const modifiers = { shift, control, alt, meta };
+          const event = { phase, layer, code, key: key.key, ...modifiers };
+          this.app.key?.(this.ui, { ...event, repeat, text });
         }
         break;
       }

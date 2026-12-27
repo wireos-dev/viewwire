@@ -109,6 +109,13 @@ impl TestScene {
         Ok(self.scene.pointer(phase, pointer_id, layer, (x, y), now))
     }
 
+    /// The layer that has the keyboard focus, or 0 if none has: the
+    /// display sends the app keys only while one has it, naming it.
+    #[wasm_bindgen(js_name = keyboardFocus)]
+    pub fn keyboard_focus(&self) -> u32 {
+        self.scene.keyboard_focus().unwrap_or(0)
+    }
+
     /// Takes the gesture events the display would send to the app, as
     /// JSON: an array of objects with `phase`, `layer`, `value`, and
     /// `span`.

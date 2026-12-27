@@ -9,11 +9,13 @@ import {
   AppToDisplaySchema,
   DisplayToAppSchema,
   GestureEvent_Phase,
+  KeyEvent_Phase,
   PointerEvent_Phase,
 } from "../gen/viewwire/v1/viewwire_pb.js";
 import {
   ImperativeAdapter,
   type IntoSceneGraphApp,
+  type KeyEvent,
   type SceneGraphApp,
   Session,
   ViewAdapter,
@@ -36,6 +38,11 @@ const GESTURE_PHASES = {
   changed: GestureEvent_Phase.CHANGED,
   ended: GestureEvent_Phase.ENDED,
 } as const;
+
+/** What `Bench.key` says of a key besides its `key` value; what is left
+ * out is a down, of an unknown physical key, with no modifier, that
+ * does not repeat and enters no text. */
+export type KeyOptions = Partial<Omit<KeyEvent, "key" | "layer">>;
 
 export class Bench {
   readonly display = new Display();
@@ -206,6 +213,40 @@ export class Bench {
       }
     }
     this.tick();
+  }
+
+  /** Presses a key, or releases it with the phase `"up"`, as the
+   * display reports it: only while a layer has the keyboard focus, and
+   * for that layer. Returns whether the app was sent the key. */
+  key(key: string, options: KeyOptions = {}): boolean {
+    const layerId = this.display.keyboardFocus;
+    if (layerId === 0) {
+      return false;
+    }
+    const { phase: named, code = "", repeat = false, text = "" } = options;
+    const {
+      shift = false,
+      control = false,
+      alt = false,
+      meta = false,
+    } = options;
+    const phase = named === "up" ? KeyEvent_Phase.UP : KeyEvent_Phase.DOWN;
+    const modifiers = { shift, control, alt, meta };
+    const value = { phase, layerId, code, key, ...modifiers, repeat, text };
+    this.send(create(DisplayToAppSchema, { body: { case: "key", value } }));
+    this.sync();
+    return true;
+  }
+
+  /** Types `text`, a character at a time: for each, a down that enters
+   * it and an up. Returns whether the app was sent the keys. */
+  type(text: string): boolean {
+    let sent = true;
+    for (const character of text) {
+      sent &&= this.key(character, { text: character });
+      sent &&= this.key(character, { phase: "up" });
+    }
+    return sent;
   }
 
   /** Presses and releases at a point, then lets `ms` pass. */

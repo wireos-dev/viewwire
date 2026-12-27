@@ -7,6 +7,7 @@ import {
   AppToDisplaySchema,
   DisplayToAppSchema,
   GestureEvent_Phase,
+  KeyEvent_Phase,
   PointerEvent_Phase,
 } from "../gen/viewwire/v1/viewwire_pb.js";
 import { InputError, Session } from "../src/session.ts";
@@ -29,6 +30,7 @@ function heard(bytes: Uint8Array): string[] {
     pointer: (_ui, event) =>
       void log.push(`${event.phase} ${event.x} ${event.layer}`),
     gesture: (_ui, event) => void log.push(`${event.phase} ${event.value}`),
+    key: (_ui, event) => void log.push(`${event.phase} ${event.key}`),
   });
   session.start();
   try {
@@ -58,6 +60,21 @@ test("a known field with another wire type is a decode error", () => {
   // A phase, an enum, and a layer, a uint32, tagged as four bytes.
   expect(heard(hex("1a 05 0d 01 00 00 00"))[0]).toContain("GestureEvent.phase");
   expect(heard(hex("1a 05 15 01 00 00 00"))[0]).toContain("layer_id");
+  // A key event tagged as four bytes; inside one, a code, a string,
+  // tagged as a varint, and a modifier, a bool, tagged as a string.
+  expect(heard(hex("25 01 00 00 00"))).toEqual([
+    "decode: cannot decode message: field DisplayToApp.key has wire type 5",
+  ]);
+  expect(heard(hex("22 06 08 01 10 03 18 61"))).toEqual([
+    "decode: cannot decode message: field KeyEvent.code has wire type 0",
+  ]);
+  expect(heard(hex("22 07 08 01 10 03 2a 01 01"))).toEqual([
+    "decode: cannot decode message: field KeyEvent.shift has wire type 2",
+  ]);
+  // A string that ends beyond its message.
+  expect(heard(hex("22 06 08 01 10 03 22 09 61"))).toEqual([
+    "decode: cannot decode message: the message ends inside a value",
+  ]);
 });
 
 test("well-formed messages are still heard", () => {
@@ -76,6 +93,12 @@ test("well-formed messages are still heard", () => {
   expect(heard(encode({ case: "gesture", value: gesture }))).toEqual([
     "began 0.5",
   ]);
+  const down = KeyEvent_Phase.DOWN;
+  const key = { phase: down, layerId: 3, code: "KeyA", key: "a", text: "a" };
+  expect(heard(encode({ case: "key", value: key }))).toEqual(["down a"]);
+  // The same key event, byte by byte.
+  const bytes = "22 10 08 01 10 03 1a 04 4b 65 79 41 22 01 61 52 01 61";
+  expect(heard(hex(bytes))).toEqual(["down a"]);
   expect(heard(new Uint8Array())).toEqual([]);
 });
 

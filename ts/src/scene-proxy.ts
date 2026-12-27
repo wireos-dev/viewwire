@@ -38,6 +38,9 @@ interface Embedding {
   readonly viewport: ViewportSize;
   /** Every layer the app created while embedded. */
   readonly created: LayerId[];
+  /** What the app last asked the keyboard focus for while embedded:
+   * a layer, `undefined` for none, or `"unasked"`. */
+  keyboardFocus: LayerId | undefined | "unasked";
 }
 
 /** Throws if `props` sets a property that cannot be animated. */
@@ -81,6 +84,8 @@ export class SceneProxy {
   private size: ViewportSize = SceneProxy.DEFAULT_VIEWPORT;
   /** Set while an embedded app is running in a layer of its host. */
   private embedding: Embedding | undefined;
+  /** The layer the display was last told has the keyboard focus. */
+  private focus: LayerId | undefined;
 
   /** Size of the display's drawing area in logical pixels; for an
    * embedded app, the size of the layer it runs in. */
@@ -89,16 +94,28 @@ export class SceneProxy {
   }
 
   /** Runs `run` as an embedded app would see the UI, then restores the
-   * previous view. Returns what `run` returned, and the layers it
-   * created. Only for the library's own widgets. */
+   * previous view. Returns what `run` returned, the layers it created,
+   * and what it asked the keyboard focus for: a layer, `undefined` for
+   * none, or `"unasked"`. An embedded app only asks: the display is told
+   * if its host calls `setKeyboardFocus` itself. Only for the library's
+   * own widgets. */
   embedded<R>(
     slot: LayerId,
     viewport: ViewportSize,
     run: (ui: SceneProxy) => R,
-  ): [result: R, created: LayerId[]] {
+  ): [
+    result: R,
+    created: LayerId[],
+    keyboardFocus: LayerId | undefined | "unasked",
+  ] {
     this.node(slot);
     const outer = this.embedding;
-    const inner: Embedding = { slot, viewport, created: [] };
+    const inner: Embedding = {
+      slot,
+      viewport,
+      created: [],
+      keyboardFocus: "unasked",
+    };
     this.embedding = inner;
     let result: R;
     try {
@@ -108,7 +125,7 @@ export class SceneProxy {
     }
     // Layers of a nested app belong to the app around it too.
     outer?.created.push(...inner.created);
-    return [result, inner.created];
+    return [result, inner.created, inner.keyboardFocus];
   }
 
   /** Sets the size of the viewport. A `Session` sets it from what the
@@ -374,7 +391,37 @@ export class SceneProxy {
         pending.push(...node.children);
       }
     }
+    // The display takes the focus from a layer that is removed.
+    if (this.focus !== undefined && !this.nodes.has(this.focus)) {
+      this.focus = undefined;
+    }
     this.push({ case: "removeLayer", value: { id } });
+  }
+
+  /**
+   * Gives `layer` the keyboard focus, or takes it from every layer with
+   * `undefined`. While a layer has it, the display reports keys, to
+   * `SceneGraphApp.key`, naming the layer; while none has it, the
+   * display sends no key and leaves them all to its platform, as a web
+   * display leaves them to the browser. Removing the layer removes the
+   * focus.
+   */
+  setKeyboardFocus(layer: LayerId | undefined): void {
+    if (layer !== undefined) {
+      this.node(layer);
+    }
+    if (this.embedding) {
+      this.embedding.keyboardFocus = layer;
+    } else if (this.focus !== layer) {
+      this.focus = layer;
+      this.push({ case: "setKeyboardFocus", value: { layerId: layer ?? 0 } });
+    }
+  }
+
+  /** The layer the display was last told has the keyboard focus, if
+   * any. */
+  get keyboardFocus(): LayerId | undefined {
+    return this.focus;
   }
 
   /** Makes `id` the root of the displayed tree. For an embedded app, it
