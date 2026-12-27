@@ -37,7 +37,7 @@ flowchart LR
   攻击（XSS）。
 - **小巧的显示端。** 即使 app 在服务器上有好几 GB 的数据，浏览器也只需要下载网页
   显示端，而且只下载一次：一个 WebAssembly 模块及其 JavaScript 胶水代码，用 gzip
-  或 zstd 压缩后约 145 KB。所有 app 用的都是同一个，所以 app 不会增加任何需要
+  或 zstd 压缩后约 170 KB。所有 app 用的都是同一个，所以 app 不会增加任何需要
   下载的代码，只多出它的场景图。
 
 更多内容见 [docs/philosophy.md](../../philosophy.md)。

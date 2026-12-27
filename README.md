@@ -39,7 +39,7 @@ flowchart LR
   impossible: there is no cross-site scripting (XSS).
 - **A small display.** Even when an app has gigabytes of data on the
   server, the browser only needs to download the web display, once: a
-  WebAssembly module and its JavaScript glue, about 145 KB compressed
+  WebAssembly module and its JavaScript glue, about 170 KB compressed
   with gzip or zstd. It is the same for every app, so an app adds no
   code to download, only its scene graph.
 

@@ -37,7 +37,7 @@ flowchart LR
   不存在跨站指令碼攻擊（XSS）。
 - **小巧的顯示端。** 就算 app 在伺服器上有好幾 GB 的資料，瀏覽器也只需要下載網頁
   顯示端，而且只下載一次：一個 WebAssembly 模組和它的 JavaScript 膠水程式碼，用
-  gzip 或 zstd 壓縮後約 145 KB。所有 app 用的都是同一個，所以 app 不會增加任何
+  gzip 或 zstd 壓縮後約 170 KB。所有 app 用的都是同一個，所以 app 不會增加任何
   需要下載的程式碼，只會多出它的場景圖。
 
 更多內容見 [docs/philosophy.md](../../philosophy.md)。
