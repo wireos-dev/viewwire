@@ -65,6 +65,36 @@ Properties any answer needs:
    app side, loses resolution independence, and moves back toward sending
    pixels.
 
+5. **SVG.** A layer whose content is an SVG document, raised on
+   2026-12-28 as a flexible way to put icons, charts, and diagrams in a
+   layer. Its draw is that SVG is a format every design tool exports
+   and many models write. Its cost is the size of the format: CSS,
+   scripts, `<foreignObject>`, filters, text, fonts, and references to
+   external resources. The web display could hand it to the browser as
+   an image, which runs no script and fetches nothing, but a native
+   display would need a rasterizer of its own, such as resvg, and two
+   displays would not draw the same pixels. A subset (SVG Tiny, or
+   static SVG with no script, no external reference, and no
+   `<foreignObject>`) narrows that, at the cost of telling an app which
+   SVG it may send.
+6. **A canvas the app draws into each frame.** Rejected as stated: it
+   is X11's drawing commands again, and every animation would cost
+   messages. A display list that the display keeps and redraws, option
+   1, is the retained form of the same idea.
+
+**Leaning (2026-12-28), not decided:** option 1, as a shape layer in
+the manner of Core Animation's `CAShapeLayer`: a path of move, line,
+quadratic and cubic curve, arc, and close, with a fill, a stroke, and
+a gradient, as properties of a layer, so that the display can animate
+the stroke's end and interpolate between two paths of the same
+structure. SVG is then an import format: the SDK parses the subset it
+supports into shape layers in the app, where a parser's defects cost
+the app and not the display. The protocol stays small, every display
+draws the same pixels, and the content is animatable, which an opaque
+SVG document is not. An image layer from bytes, option 4, is needed
+anyway, for ports of software that draws pixels and for a web
+browser, and covers what neither path can express.
+
 ### Related questions
 
 - Should parameters of the drawing content be animatable by the display (for
