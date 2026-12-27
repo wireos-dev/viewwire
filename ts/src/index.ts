@@ -91,6 +91,7 @@ export {
   type GridOptions,
 } from "./widgets/grid.ts";
 export { Image, ImageMut } from "./widgets/image.ts";
+export { Keys, KeysMut, type KeysOptions } from "./widgets/keys.ts";
 export { Label, LabelMut, type LabelOptions } from "./widgets/label.ts";
 export {
   Align,

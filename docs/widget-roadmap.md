@@ -35,8 +35,8 @@ the survey found them before views; the first is now mostly solved:
    boundaries.
 5. **A scroll view holds all its rows.** The List demo mounts 60 buttons;
    a list of thousands would cost thousands of layers in each session.
-6. **Not designed yet**: focus and the keyboard, text input,
-   accessibility, themes, animated layout, and transitions for widgets
+6. **Not designed yet**: moving the focus with the keyboard, text
+   input beyond keys, accessibility, themes, animated layout, and transitions for widgets
    that appear and disappear (the last two since built, as
    [design decision 20](design-decisions.md#20-a-layout-widget-owns-its-childrens-frames-and-animates-them) decided).
 7. **Every container costs a layer**, even a row that only places its
@@ -178,7 +178,9 @@ Near term:
 7. **Focus and the keyboard, with a focused look.** The display moves
    focus by an order the app declares, and shows a focused look
    immediately, as it shows pressed looks; keys go to the app, to the
-   focused widget first. (Flutter, SwiftUI, Compose, Masonry.)
+   focused widget first. (Flutter, SwiftUI, Compose, Masonry.) The last
+   part is done: keys go to the layer the app gave the keyboard focus
+   ([design decision 25](design-decisions.md#25-keys-are-reported-with-their-w3c-names-and-their-text-to-the-layer-with-the-keyboard-focus)).
 
 Longer term:
 

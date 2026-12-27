@@ -26,10 +26,12 @@ a one-line summary.
   browser is cancelled. Keys pressed with Meta, F5, F11, F12, and keys an
   input method composes with stay the browser's; without the focus, all
   do ([protocol](docs/protocol.md#the-web-displays-keys)).
-- Keys in the TypeScript library, at the layer level:
-  `SceneProxy.setKeyboardFocus` and `SceneGraphApp.key`. `Bench` has
-  `key` and `type`, which send keys only while a layer has the focus,
-  as the display does.
+- Keys in the TypeScript library: `SceneProxy.setKeyboardFocus` and
+  `SceneGraphApp.key` at the layer level, a `key` method for widgets,
+  and the widget `Keys`, which takes the focus and sends an app made of
+  views a message for each key. `Bench` has `key` and `type`, which send
+  keys only while a layer has the focus, as the display does
+  ([The SDK](docs/sdk.md#keys)).
 - Keys at the layer level, in `viewwire-sdk`:
   `SceneProxy::set_keyboard_focus`, `SceneGraphApp::key`, and `KeyEvent`,
   which a `Session` validates and whose `Debug` output leaves out what

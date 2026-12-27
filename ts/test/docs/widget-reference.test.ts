@@ -7,6 +7,7 @@ import {
   Column,
   Commands,
   ImperativeAdapter,
+  type KeyEvent,
   ScrollId,
   Sizing,
   type View,
@@ -71,4 +72,19 @@ test("an app changes a widget through its editor", () => {
   expect(bench.texts()).toEqual(["Hello", "Greet"]);
   bench.tapText("Greet");
   expect(bench.texts()).toEqual(["Hello again", "Greet"]);
+});
+
+test("the Keys example sends the app each key", () => {
+  const heard: string[] = [];
+  let typed = "";
+  const bench = new Bench({
+    update(event: KeyEvent) {
+      heard.push(`${event.phase} ${event.key}`);
+      typed += event.text;
+    },
+    view: () => examples.keys(typed),
+  });
+  expect(bench.type("ok")).toBe(true);
+  expect(heard).toEqual(["down o", "up o", "down k", "up k"]);
+  expect(bench.texts()).toEqual(["ok"]);
 });

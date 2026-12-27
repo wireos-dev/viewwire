@@ -1,7 +1,12 @@
 // Apps made of widgets.
 
 import type { Transition } from "../animation.ts";
-import type { GestureEvent, PointerEvent, SceneGraphApp } from "../app.ts";
+import type {
+  GestureEvent,
+  KeyEvent,
+  PointerEvent,
+  SceneGraphApp,
+} from "../app.ts";
 import { shortestInterval } from "../interval.ts";
 import type { SceneProxy, ViewportSize } from "../scene-proxy.ts";
 import type { Rect } from "../values.ts";
@@ -122,7 +127,7 @@ export class Cx<Msg> {
 }
 
 /** Runs an `ImperativeApp` as a `SceneGraphApp`: it passes pointer
- * events to the widgets, hands their messages to the app, and lays the
+ * events and keys to the widgets, hands their messages to the app, and lays the
  * widgets out after every change. */
 export class ImperativeAdapter<
   Msg,
@@ -165,6 +170,11 @@ export class ImperativeAdapter<
 
   gesture(ui: SceneProxy, event: GestureEvent): void {
     this.update(ui, this.widgets.gesture(ui, event));
+    this.widgets.layout(ui);
+  }
+
+  key(ui: SceneProxy, event: KeyEvent): void {
+    this.update(ui, this.widgets.key(ui, event));
     this.widgets.layout(ui);
   }
 

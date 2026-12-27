@@ -1,7 +1,7 @@
 // What a widget is, and what it is given by the tree that holds it.
 
 import type { Transition } from "../animation.ts";
-import type { GestureEvent, PointerPhase } from "../app.ts";
+import type { GestureEvent, KeyEvent, PointerPhase } from "../app.ts";
 import type { LayerId } from "../layer-id.ts";
 import type { SceneProxy } from "../scene-proxy.ts";
 import type { Rect } from "../values.ts";
@@ -47,6 +47,12 @@ export interface Widget<Msg> {
    * widget's layers, which the widget set with
    * `SceneProxy.setGestureValue`. */
   gesture?: (cx: EventCx<Msg>, event: GestureEvent) => void;
+
+  /** Called for a key that went down or up while one of the widget's
+   * layers had the keyboard focus, which the widget gave it with
+   * `SceneProxy.setKeyboardFocus`, or while a descendant without this
+   * method had it. Without the focus, no key is reported at all. */
+  key?: (cx: EventCx<Msg>, event: KeyEvent) => void;
 
   /** Called when a pointer that is not down enters or leaves the widget,
    * or one of its descendants. */

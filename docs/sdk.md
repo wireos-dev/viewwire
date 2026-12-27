@@ -719,6 +719,130 @@ while a touch holds the content.
 Give the scroll view a size, such as `Sizing.FILL`, and let its child
 fill across the axis and fit along it.
 
+## Keys
+
+The display sends an app keys only while the app asks for them: while
+one of its layers has the **keyboard focus**. An app that never asks
+receives none, and a browser showing it keeps all of its shortcuts.
+
+In an app made of views, `Keys` asks. It takes the focus when it joins
+the tree, and again whenever it or something inside it is pressed, and
+sends a message for every key that goes down or up:
+
+```ts
+type EchoMsg = { readonly kind: "key"; readonly event: KeyEvent };
+
+/** Shows what is typed. */
+export class Echo implements App<EchoMsg> {
+  private typed = "";
+
+  update(message: EchoMsg): void {
+    const { phase, key, text } = message.event;
+    if (phase !== "down") {
+      return;
+    }
+    if (text !== "") {
+      this.typed += text;
+    } else if (key === "Backspace") {
+      // By character, not by UTF-16 code unit.
+      this.typed = [...this.typed].slice(0, -1).join("");
+    } else if (key === "Escape") {
+      this.typed = "";
+    }
+  }
+
+  view(): View<EchoMsg> {
+    const onKey = (event: KeyEvent): EchoMsg => ({ kind: "key", event });
+    const text = this.typed === "" ? "Type something" : this.typed;
+    return element(new Keys({ onKey }), {
+      sizing: Sizing.FILL,
+      style: { backgroundColor: hex(0x0e1116) },
+      children: new Label(text, { color: hex(0xffffff) }),
+    });
+  }
+}
+```
+
+A `KeyEvent` names the key as a browser's `KeyboardEvent` does, by the
+W3C UI Events names:
+
+| `KeyEvent` | Is |
+|---|---|
+| `phase` | `"down"` or `"up"` |
+| `key` | What the key means with the layout and the modifiers held: a name, such as `"Enter"`, `"ArrowUp"`, `"Backspace"`, `"Shift"`, or the characters produced, such as `"a"`, `"A"`, `"é"` |
+| `code` | The physical key, whatever the layout, such as `"KeyA"`; for shortcuts by position. Empty if unknown |
+| `text` | The text the press enters, if any. Empty for a key that produces no character, on an up, and while Control or Meta is held |
+| `shift`, `control`, `alt`, `meta` | The modifiers held; `meta` is Command on a Mac |
+| `repeat` | Whether this down repeats a key that is held |
+| `layer` | The layer that had the focus |
+
+Take what was typed from `text`, never from `key`: only `text` is right
+for every layout, and it is empty when the press is a shortcut. Use
+`key` for the keys that enter nothing, and `key` with `control` for a
+shortcut such as Ctrl+C. An up may arrive without its down, and a down
+without its up, since the focus can move while a key is held. The web
+display keeps a few keys for the browser, such as F5 and everything
+pressed with Command
+([protocol](protocol.md#the-web-displays-keys)), and reports no text
+that an input method composes, nor pasted text; a phone's soft keyboard
+does not appear
+([open question 11](open-questions.md#11-how-does-text-from-an-input-method-editor-reach-the-app)).
+
+What the user types is not for logs: do not print key events.
+
+A widget takes keys itself with a `key` method, and asks for the focus
+on one of its own layers with `cx.ui.setKeyboardFocus(cx.layer)`. A key
+goes to the widget that owns the focused layer, or else to its nearest
+ancestor with a `key` method, which is how `Keys` hears the keys of
+everything inside it that does not take them itself. There is no text
+field widget yet; this is the least one would do:
+
+```ts
+/** One line of text that the user types into: it takes the keyboard
+ * focus when pressed, and sends its text on Enter. */
+export class Field implements WidgetView<string> {
+  private typed = "";
+
+  measure(_cx: LayoutCx, constraints: Constraints): Size {
+    return Constraints.constrain(constraints, size(240, 32));
+  }
+
+  pointer(cx: EventCx<string>, event: WidgetPointer): Response {
+    if (event.phase === "down") {
+      cx.ui.setKeyboardFocus(cx.layer);
+    }
+    return "handled";
+  }
+
+  key(cx: EventCx<string>, event: KeyEvent): void {
+    if (event.phase !== "down") {
+      return;
+    }
+    if (event.key === "Enter") {
+      cx.send(this.typed);
+    } else if (event.key === "Backspace") {
+      this.typed = [...this.typed].slice(0, -1).join("");
+    } else {
+      this.typed += event.text;
+    }
+    cx.ui.set(cx.layer, { text: { content: this.typed } });
+  }
+
+  makeWidget(): Field {
+    return new Field();
+  }
+
+  reconcileWidget(): void {}
+}
+```
+
+A real text field also needs a caret, a selection, and the clipboard,
+and every character makes a round trip to the app, so the library will
+have the display edit the text instead
+([open question 6](open-questions.md#6-how-does-the-display-show-editable-text)).
+An app of layers asks with `ui.setKeyboardFocus(layer)`, or `undefined`
+to give the focus up, and hears keys in `key(ui, event)`.
+
 ## Writing a widget
 
 Most new parts of a UI are functions that return a view. A new widget is
@@ -738,6 +862,7 @@ required:
 | `intercept(cx, event)` | Before a descendant sees a press, or a movement of a pointer it captured; returning true takes the pointer, as a scroll view does |
 | `hover(cx, inside)` | When a pointer that is not down enters or leaves |
 | `gesture(cx, event)` | When the display changed a gesture value on one of the widget's layers |
+| `key(cx, event)` | For a key that went down or up while one of the widget's layers had the keyboard focus, or a descendant's that takes no keys; see [Keys](#keys) |
 | `tickInterval()`, `tick(cx)` | Periodically, while `tickInterval` returns an interval |
 | `unmount(ui)` | When the widget is removed, before its layers are |
 | `flexible()` | Once: whether it takes a share of the remaining space in a row or a column, as a `Spacer` does |
@@ -928,7 +1053,8 @@ root layer, as the meter above does.
 ### An app of layers
 
 A `SceneGraphApp` has no widgets, no layout, and no messages. It builds
-layers and handles pointer events. It is for an app that is one drawing,
+layers and handles pointer events, and keys if it gives a layer the
+keyboard focus ([Keys](#keys)). It is for an app that is one drawing,
 and every other kind of app runs as one.
 
 ```ts
@@ -1120,6 +1246,9 @@ test("the count is drawn above the buttons, in the middle", () => {
 | `tapText(text)`, `tap(x, y)` | Presses and releases |
 | `drag(from, to)` | Presses, moves, and releases, slowly enough that nothing is flung |
 | `pointer(phase, x, y, pointerId)` | One pointer event |
+| `key(key, options)` | One key event, a down unless `options.phase` is `"up"`, with `code`, `text`, `repeat`, and the modifiers from `options`. As the display does, it sends the key only while a layer has the keyboard focus, and returns whether it did |
+| `type(text)` | A down that enters it and an up, for each character |
+| `display.keyboardFocus` | The ID of the layer with the keyboard focus, or 0 |
 | `now` | The display's time, in milliseconds: add to it to let animations play |
 | `tick()` | Ticks the app once |
 | `expire()` | Fires the timers scheduled with `commands.after`, removes exiting widgets, and ticks |

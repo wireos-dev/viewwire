@@ -6,6 +6,8 @@ import { expect, test } from "bun:test";
 import { type App, type View, element, Stack } from "viewwire";
 import { Bench } from "viewwire/testing";
 import {
+  Echo,
+  Field,
   Knob,
   Log,
   Quote,
@@ -127,4 +129,38 @@ test("the display accepts the keyframes", () => {
     },
   };
   expect(() => new Bench(app)).not.toThrow();
+});
+
+test("the echo shows what is typed", () => {
+  const bench = new Bench(new Echo());
+  expect(bench.texts()).toEqual(["Type something"]);
+  expect(bench.type("Hi \u00e9\u{1f600}")).toBe(true);
+  expect(bench.texts()).toEqual(["Hi \u00e9\u{1f600}"]);
+  // Keys that enter no text: a shortcut, an arrow, and Backspace twice.
+  bench.key("c", { control: true, code: "KeyC" });
+  bench.key("ArrowLeft");
+  bench.key("Backspace");
+  bench.key("Backspace", { repeat: true });
+  bench.key("Backspace", { phase: "up" });
+  expect(bench.texts()).toEqual(["Hi "]);
+  bench.key("Escape");
+  expect(bench.texts()).toEqual(["Type something"]);
+});
+
+test("the field takes keys once it is pressed, and sends its text", () => {
+  const sent: string[] = [];
+  const app: App<string> = {
+    update: (text) => void sent.push(text),
+    view: () => new Field(),
+  };
+  const bench = new Bench(app);
+  // Nothing has the focus yet, so the display sends no key.
+  expect(bench.type("no")).toBe(false);
+  bench.tap(400, 300);
+  expect(bench.type("helo")).toBe(true);
+  bench.key("Backspace");
+  bench.type("lo");
+  expect(bench.texts()).toEqual(["hello"]);
+  bench.key("Enter");
+  expect(sent).toEqual(["hello"]);
 });

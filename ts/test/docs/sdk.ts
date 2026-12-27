@@ -22,8 +22,10 @@ import {
   Grid,
   Image,
   Insets,
+  type KeyEvent,
   Keyed,
   Keyframes,
+  Keys,
   Label,
   type LayerId,
   Layers,
@@ -383,6 +385,79 @@ export class Log implements App<LogMsg> {
       ],
     });
   }
+}
+// #endregion
+
+// #region keys
+type EchoMsg = { readonly kind: "key"; readonly event: KeyEvent };
+
+/** Shows what is typed. */
+export class Echo implements App<EchoMsg> {
+  private typed = "";
+
+  update(message: EchoMsg): void {
+    const { phase, key, text } = message.event;
+    if (phase !== "down") {
+      return;
+    }
+    if (text !== "") {
+      this.typed += text;
+    } else if (key === "Backspace") {
+      // By character, not by UTF-16 code unit.
+      this.typed = [...this.typed].slice(0, -1).join("");
+    } else if (key === "Escape") {
+      this.typed = "";
+    }
+  }
+
+  view(): View<EchoMsg> {
+    const onKey = (event: KeyEvent): EchoMsg => ({ kind: "key", event });
+    const text = this.typed === "" ? "Type something" : this.typed;
+    return element(new Keys({ onKey }), {
+      sizing: Sizing.FILL,
+      style: { backgroundColor: hex(0x0e1116) },
+      children: new Label(text, { color: hex(0xffffff) }),
+    });
+  }
+}
+// #endregion
+
+// #region key-widget
+/** One line of text that the user types into: it takes the keyboard
+ * focus when pressed, and sends its text on Enter. */
+export class Field implements WidgetView<string> {
+  private typed = "";
+
+  measure(_cx: LayoutCx, constraints: Constraints): Size {
+    return Constraints.constrain(constraints, size(240, 32));
+  }
+
+  pointer(cx: EventCx<string>, event: WidgetPointer): Response {
+    if (event.phase === "down") {
+      cx.ui.setKeyboardFocus(cx.layer);
+    }
+    return "handled";
+  }
+
+  key(cx: EventCx<string>, event: KeyEvent): void {
+    if (event.phase !== "down") {
+      return;
+    }
+    if (event.key === "Enter") {
+      cx.send(this.typed);
+    } else if (event.key === "Backspace") {
+      this.typed = [...this.typed].slice(0, -1).join("");
+    } else {
+      this.typed += event.text;
+    }
+    cx.ui.set(cx.layer, { text: { content: this.typed } });
+  }
+
+  makeWidget(): Field {
+    return new Field();
+  }
+
+  reconcileWidget(): void {}
 }
 // #endregion
 

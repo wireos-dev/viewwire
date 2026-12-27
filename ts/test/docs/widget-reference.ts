@@ -17,7 +17,9 @@ import {
   type ImperativeApp,
   Insets,
   type Key,
+  type KeyEvent,
   Keyed,
+  Keys,
   Label,
   Layers,
   Particles,
@@ -228,6 +230,16 @@ export function scroll(
   commands.glideTo(scroll, 0, GLIDE);
   // #endregion
   return feed;
+}
+
+export function keys(typed: string): View<KeyEvent> {
+  // #region key-input
+  const typing = element<KeyEvent>(new Keys({ onKey: (event) => event }), {
+    sizing: Sizing.FILL,
+    children: new Label(typed),
+  });
+  // #endregion
+  return typing;
 }
 
 export function particles(scattered: boolean): View<Msg> {

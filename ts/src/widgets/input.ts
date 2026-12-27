@@ -1,6 +1,6 @@
 // Passing pointer events to widgets: capture, interception, and hover.
 
-import type { GestureEvent, PointerEvent } from "../app.ts";
+import type { GestureEvent, KeyEvent, PointerEvent } from "../app.ts";
 import type { LayerId } from "../layer-id.ts";
 import type { SceneProxy } from "../scene-proxy.ts";
 import {
@@ -59,6 +59,18 @@ export class Input<Msg> {
     const id = this.widgetAt(ui, event.layer);
     if (id !== undefined) {
       this.call(ui, id, (widget, cx) => widget.gesture?.(cx, event));
+    }
+  }
+
+  /** Passes a key event from the display to the widget that owns the
+   * layer with the keyboard focus, or else to the nearest of its
+   * ancestors that takes keys. */
+  key(ui: SceneProxy, event: KeyEvent): void {
+    const owner = this.widgetAt(ui, event.layer);
+    const chain = owner === undefined ? [] : this.ancestors(owner);
+    const taker = chain.find((id) => this.host.node(id).widget.key);
+    if (taker !== undefined) {
+      this.call(ui, taker, (widget, cx) => widget.key?.(cx, event));
     }
   }
 

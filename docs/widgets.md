@@ -141,6 +141,7 @@ columns name the closest counterparts; the
 | `Slider` | Chooses a value from 0 to 1 by dragging a knob | `SeekBar` | `UISlider` | `Slider` |
 | `Toggle` | A switch that flips when tapped or dragged | `Switch` | `UISwitch` | `Switch` |
 | `ScrollView` | Shows part of its child, scrolled by a drag, a fling, or the wheel | `ScrollView` | `UIScrollView` | `verticalScroll` |
+| `Keys` | Takes the keyboard focus and sends a message for each key | `View.setOnKeyListener` | `UIResponder` | `Modifier.onKeyEvent` |
 | `Particles` | Glowing particles that drift, and burst when the state says so | | | |
 | `Layers` | A widget whose layers the app makes itself: the escape hatch | `SurfaceView` | | `AndroidView` |
 
@@ -152,7 +153,7 @@ Planned, each after what it needs:
 | Widget | Needs |
 |---|---|
 | Lazy lists | The app receiving the scroll offset early enough to send rows (TODO) |
-| `TextField` | Keyboard and text input (TODO) |
+| `TextField` | Editing on the display, and text from input methods ([open questions 6 and 11](open-questions.md)); keys alone arrive already |
 
 Running another app inside a widget is not among them: embedding apps
 is done at the layer level, in Rust, by WireOS's launcher service, with
@@ -349,9 +350,20 @@ a slider, is given a function that maps the value to a message.
 
 ### Keyboard and focus
 
-Keyboard input is not in the protocol yet. When it is, the tree gains
-one **focused** widget, which receives keys, and a tab order for moving
-the focus.
+The display reports keys only while a layer has the keyboard focus, and
+names that layer in each key event
+([design decision 25](design-decisions.md#25-keys-are-reported-with-their-w3c-names-and-their-text-to-the-layer-with-the-keyboard-focus)).
+So the focus is a layer's, and a widget takes it by giving it to one of
+its own layers. The tree passes a key to the widget that owns the
+focused layer, or else to the nearest ancestor that has a `key` method.
+`Keys` is the widget for apps made of views: it takes the focus and
+turns each key into a message.
+
+The tree itself keeps no focused widget, moves the focus on no press,
+and has no tab order: each widget that takes keys decides when it asks.
+A focused look that the display shows by itself, and focus that moves
+with Tab, are still to be designed
+([widget roadmap](widget-roadmap.md)).
 
 ## The app's side
 
@@ -577,7 +589,8 @@ through a context, and places them within the size it gave. It may
 handle a pointer event offered to it, or one it captured, returning that
 it ignored it, handled it, or captures the pointer; it is notified when
 a pointer enters or leaves it, when the display changed a gesture value
-on one of its layers, and, if it asks, periodically. It is given its
+on one of its layers, when a key went down or up while one of its
+layers had the keyboard focus, and, if it asks, periodically. It is given its
 root layer to fill when it is mounted, and notified when it is
 unmounted. The pointer events it gets name the layer the display hit, so
 a widget can tell its own layers apart.

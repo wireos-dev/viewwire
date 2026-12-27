@@ -2,7 +2,7 @@
 
 import type { LayerId } from "../layer-id.ts";
 import { type Transition, checkTransition } from "../animation.ts";
-import type { GestureEvent, PointerEvent } from "../app.ts";
+import type { GestureEvent, KeyEvent, PointerEvent } from "../app.ts";
 import { shortestInterval } from "../interval.ts";
 import type { Props } from "../props.ts";
 import type { SceneProxy } from "../scene-proxy.ts";
@@ -657,6 +657,15 @@ export class Widgets<Msg> {
    * its handle, and returns the messages it sent. */
   gesture(ui: SceneProxy, event: GestureEvent): Msg[] {
     this.input.gesture(ui, event);
+    return this.takeMessages();
+  }
+
+  /** Passes a key event from the display to the widget that owns the
+   * layer with the keyboard focus, or else to the nearest of its
+   * ancestors that has a `key` method, and returns the messages it
+   * sent. */
+  key(ui: SceneProxy, event: KeyEvent): Msg[] {
+    this.input.key(ui, event);
     return this.takeMessages();
   }
 

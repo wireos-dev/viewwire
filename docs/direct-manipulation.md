@@ -181,7 +181,8 @@ gestures the display runs, and must agree with it for those it does not.
    decision 12).
 5. **Keyboard and accessibility.** Arrow keys on a focused slider, and
    screen readers changing a value, should move it the same way, which
-   ties into keyboard input, not designed yet.
+   ties into keyboard focus, which so far only delivers keys to the
+   app.
 
 ## Steps
 

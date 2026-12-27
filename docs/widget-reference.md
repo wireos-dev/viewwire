@@ -362,6 +362,30 @@ commands.scrollTo(scroll, 0);
 commands.glideTo(scroll, 0, GLIDE);
 ```
 
+### Keys
+
+Takes the keyboard focus and sends a message for each key that goes down
+or up while it has it. It lays its children out as a `Stack` without
+options does. The display sends an app keys only while a widget has
+asked for the focus, so an app without `Keys`, or another widget that
+takes keys, receives none.
+
+| | |
+|---|---|
+| View | `new Keys(options)`, with any number of children |
+| `onKey` | A function from the `KeyEvent` to the message; required |
+| `autofocus` | Whether it takes the focus when it joins the tree; true. It always takes it when it, or a widget inside it, is pressed, and the press still reaches that widget |
+| Sends | `onKey(event)` for each key |
+| Editor | `KeysMut`: `focus()`, `setOnKey(onKey)` |
+| Notes | A key goes to the widget that owns the focused layer or else to its nearest ancestor that takes keys, so a `Keys` hears nothing while a widget inside it has taken the focus and handles keys itself. See [Keys](sdk.md#keys) for the fields of a `KeyEvent` and for what the web display keeps for the browser |
+
+```ts
+const typing = element<KeyEvent>(new Keys({ onKey: (event) => event }), {
+  sizing: Sizing.FILL,
+  children: new Label(typed),
+});
+```
+
 ## Specialized
 
 ### Particles
