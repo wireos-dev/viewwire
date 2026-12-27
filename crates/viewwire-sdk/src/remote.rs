@@ -7,12 +7,12 @@ use std::time::Duration;
 use prost::Message;
 use viewwire_protocol::v1::{
     AppToDisplay, DisplayToApp, Viewport, app_to_display, display_to_app, gesture_event, key_event,
-    operation::Kind, pointer_event,
+    operation::Kind, pointer_event, wheel_event,
 };
 
 use crate::{
-    GestureEvent, GesturePhase, KeyEvent, KeyPhase, LayerId, PointerEvent, PointerPhase,
-    SceneGraphApp, SceneProxy, TextSizeEvent,
+    DeltaMode, GestureEvent, GesturePhase, KeyEvent, KeyPhase, LayerId, PointerEvent, PointerPhase,
+    SceneGraphApp, SceneProxy, TextSizeEvent, WheelEvent,
 };
 
 /// How often a [`RemoteApp`] looks for messages from its app.
@@ -245,6 +245,33 @@ impl SceneGraphApp for RemoteApp {
         self.receive(ui);
     }
 
+    fn wheel(&mut self, ui: &mut SceneProxy, event: &WheelEvent) {
+        // A wheel over a layer of the host's is none of the app's business.
+        let Some(&layer_id) = self.there.get(&event.layer) else {
+            return;
+        };
+        let delta_mode = match event.delta_mode {
+            DeltaMode::Pixel => wheel_event::DeltaMode::Pixel,
+            DeltaMode::Line => wheel_event::DeltaMode::Line,
+            DeltaMode::Page => wheel_event::DeltaMode::Page,
+        };
+        self.send(display_to_app::Body::Wheel(
+            viewwire_protocol::v1::WheelEvent {
+                layer_id,
+                x: event.x,
+                y: event.y,
+                delta_x: event.delta_x,
+                delta_y: event.delta_y,
+                delta_mode: delta_mode.into(),
+                shift: event.shift,
+                control: event.control,
+                alt: event.alt,
+                meta: event.meta,
+            },
+        ));
+        self.receive(ui);
+    }
+
     fn viewport_changed(&mut self, ui: &mut SceneProxy) {
         self.send_viewport(ui);
         self.receive(ui);
@@ -257,6 +284,8 @@ impl SceneGraphApp for RemoteApp {
             PointerPhase::Cancel => pointer_event::Phase::Cancel,
             PointerPhase::Move => pointer_event::Phase::Move,
             PointerPhase::Leave => pointer_event::Phase::Leave,
+            PointerPhase::ButtonDown => pointer_event::Phase::ButtonDown,
+            PointerPhase::ButtonUp => pointer_event::Phase::ButtonUp,
         };
         // A layer of the host's is none of the app's business.
         let layer = event.layer.and_then(|layer| self.there.get(&layer));
@@ -267,7 +296,12 @@ impl SceneGraphApp for RemoteApp {
                 x: event.x,
                 y: event.y,
                 layer_id: layer.copied().unwrap_or(0),
-                ..Default::default()
+                button: event.button,
+                buttons: event.buttons,
+                shift: event.shift,
+                control: event.control,
+                alt: event.alt,
+                meta: event.meta,
             },
         ));
         self.receive(ui);

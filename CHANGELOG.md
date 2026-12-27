@@ -50,6 +50,14 @@ a one-line summary.
   back while the connection is backed up, to layers that ask, Control
   with the wheel, a trackpad's pinch, included; and keeps the browser's
   context menu away over layers that suppress it.
+- The Rust SDK passes on pointer buttons, modifiers, and wheels. A
+  `PointerEvent` has `button`, `buttons`, `shift`, `control`, `alt`, and
+  `meta`, and the phases `ButtonDown` and `ButtonUp`; `button` names the
+  buttons. `SceneGraphApp::wheel` receives a `WheelEvent`.
+  `Embedded::wheel` passes one to an embedded app only if the layer that
+  asked is the app's, and `RemoteApp` passes buttons, modifiers, and
+  wheels over its app's layers on to its process. Code that builds a
+  `PointerEvent` itself can use `PointerEvent::new`.
 
 ## [0.5.1] - 2026-12-28
 

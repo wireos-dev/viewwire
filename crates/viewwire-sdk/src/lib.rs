@@ -77,6 +77,10 @@ pub trait SceneGraphApp: Send {
     /// whenever the size changes.
     fn text_size(&mut self, _ui: &mut SceneProxy, _event: &TextSizeEvent) {}
 
+    /// Called for each validated wheel event, which the display sends
+    /// only over layers that ask with [`Props::wheel_events`].
+    fn wheel(&mut self, _ui: &mut SceneProxy, _event: &WheelEvent) {}
+
     /// How often [`SceneGraphApp::tick`] should be called, if at all.
     fn tick_interval(&self) -> Option<Duration> {
         None
@@ -96,7 +100,10 @@ pub trait SceneGraphApp: Send {
 /// What a pointer did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PointerPhase {
+    /// The primary button went down: the left mouse button, a touch, a
+    /// pen's contact.
     Down,
+    /// The primary button went up.
     Up,
     /// The pointer was taken away without being released; undo whatever the
     /// press started.
@@ -107,6 +114,13 @@ pub enum PointerPhase {
     /// A pointer that is not down left the drawing area; end whatever
     /// hovering started.
     Leave,
+    /// A button other than the primary went down; [`PointerEvent::button`]
+    /// says which. Only from a display with the feature
+    /// [`feature::POINTER_BUTTONS`].
+    ButtonDown,
+    /// A button other than the primary went up. A platform may take the
+    /// pointer, as a browser's context menu does, so it need not come.
+    ButtonUp,
 }
 
 /// A validated pointer event from the display.
@@ -120,6 +134,87 @@ pub struct PointerEvent {
     /// The deepest layer the display found under the pointer. It may name a
     /// layer that no longer exists; use [`SceneProxy::is_within`] to test it.
     pub layer: Option<LayerId>,
+    /// The button that went down or up, as [`button`] numbers them: 0, the
+    /// primary, with [`PointerPhase::Down`] and [`PointerPhase::Up`], the
+    /// button with [`PointerPhase::ButtonDown`] and
+    /// [`PointerPhase::ButtonUp`], and 0 otherwise. At most 31.
+    pub button: u32,
+    /// The buttons held after the event: bit n for button n. 0 from a
+    /// display without the feature [`feature::POINTER_BUTTONS`].
+    pub buttons: u32,
+    /// The modifier keys held, as in [`KeyEvent`].
+    pub shift: bool,
+    pub control: bool,
+    pub alt: bool,
+    pub meta: bool,
+}
+
+impl PointerEvent {
+    /// An event of `phase` at (`x`, `y`) over `layer`, with the primary
+    /// button and nothing held, as a host makes one for an app it shows.
+    pub fn new(
+        phase: PointerPhase,
+        pointer_id: u32,
+        x: f32,
+        y: f32,
+        layer: Option<LayerId>,
+    ) -> Self {
+        PointerEvent {
+            phase,
+            pointer_id,
+            x,
+            y,
+            layer,
+            button: button::PRIMARY,
+            buttons: 0,
+            shift: false,
+            control: false,
+            alt: false,
+            meta: false,
+        }
+    }
+}
+
+/// The numbers of a pointer's buttons, as the W3C Pointer Events
+/// specification numbers them, and as [`PointerEvent::button`] and the
+/// bits of [`PointerEvent::buttons`] do.
+pub mod button {
+    pub use viewwire_protocol::pointer::{BACK, ERASER, FORWARD, MIDDLE, PRIMARY, SECONDARY};
+}
+
+/// A validated wheel event from the display: a wheel, or a trackpad's
+/// scrolling, over a layer that asked with [`Props::wheel_events`]. The
+/// display adds up the turns between frames.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct WheelEvent {
+    /// The layer that asked. It may name a layer that no longer exists.
+    pub layer: LayerId,
+    /// Position of the pointer in logical pixels relative to the drawing
+    /// area.
+    pub x: f32,
+    pub y: f32,
+    /// How far the wheel turned, in [`WheelEvent::delta_mode`]'s unit:
+    /// positive to scroll right and down.
+    pub delta_x: f32,
+    pub delta_y: f32,
+    pub delta_mode: DeltaMode,
+    /// The modifier keys held, as in [`KeyEvent`]. A trackpad's pinch
+    /// comes as a wheel with `control`.
+    pub shift: bool,
+    pub control: bool,
+    pub alt: bool,
+    pub meta: bool,
+}
+
+/// The unit of a wheel's deltas.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DeltaMode {
+    /// Logical pixels.
+    Pixel,
+    /// Lines, of a size the app chooses.
+    Line,
+    /// Pages, of a size the app chooses.
+    Page,
 }
 
 /// A gesture value that a pointer changed on the display.

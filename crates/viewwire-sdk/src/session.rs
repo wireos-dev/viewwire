@@ -4,13 +4,13 @@ use std::time::Duration;
 use prost::Message;
 use viewwire_protocol::v1::{
     AppToDisplay, DisplayToApp, app_to_display, display_to_app, gesture_event, key_event,
-    pointer_event::Phase,
+    pointer_event::Phase, wheel_event,
 };
-use viewwire_protocol::{capabilities, keys, text_size};
+use viewwire_protocol::{capabilities, keys, pointer, text_size};
 
 use crate::{
-    Capabilities, GestureEvent, GesturePhase, KeyEvent, KeyPhase, LayerId, PointerEvent,
-    PointerPhase, SceneGraphApp, SceneProxy, TextSizeEvent,
+    Capabilities, DeltaMode, GestureEvent, GesturePhase, KeyEvent, KeyPhase, LayerId, PointerEvent,
+    PointerPhase, SceneGraphApp, SceneProxy, TextSizeEvent, WheelEvent,
 };
 
 /// Why a message from the display was dropped. The session stays usable.
@@ -88,14 +88,17 @@ impl Session {
                 if !pointer.x.is_finite() || !pointer.y.is_finite() {
                     return Err(InputError::InvalidValue("pointer position"));
                 }
+                if let Some(what) = pointer::invalid_button(&pointer) {
+                    return Err(InputError::InvalidValue(what));
+                }
                 let phase = match pointer.phase() {
                     Phase::Down => PointerPhase::Down,
                     Phase::Up => PointerPhase::Up,
                     Phase::Cancel => PointerPhase::Cancel,
                     Phase::Move => PointerPhase::Move,
                     Phase::Leave => PointerPhase::Leave,
-                    // Not passed on yet.
-                    Phase::ButtonDown | Phase::ButtonUp => return Ok(()),
+                    Phase::ButtonDown => PointerPhase::ButtonDown,
+                    Phase::ButtonUp => PointerPhase::ButtonUp,
                     // Unknown phases come from a newer display.
                     Phase::Unspecified => return Ok(()),
                 };
@@ -106,6 +109,12 @@ impl Session {
                         x: pointer.x,
                         y: pointer.y,
                         layer: LayerId::from_wire(pointer.layer_id),
+                        button: pointer.button,
+                        buttons: pointer.buttons,
+                        shift: pointer.shift,
+                        control: pointer.control,
+                        alt: pointer.alt,
+                        meta: pointer.meta,
                     };
                     self.app.pointer(&mut self.ui, &event);
                 }
@@ -192,8 +201,37 @@ impl Session {
                     self.app.text_size(&mut self.ui, &event);
                 }
             }
-            // Not passed on yet.
-            Some(display_to_app::Body::Wheel(_)) => {}
+            Some(display_to_app::Body::Wheel(wheel)) => {
+                if let Some(what) = pointer::invalid_wheel(&wheel) {
+                    return Err(InputError::InvalidValue(what));
+                }
+                let Some(layer) = LayerId::from_wire(wheel.layer_id) else {
+                    return Err(InputError::InvalidValue("wheel layer"));
+                };
+                // An unknown unit comes from a newer display, and an app
+                // cannot scroll by it.
+                let delta_mode = match wheel_event::DeltaMode::try_from(wheel.delta_mode) {
+                    Ok(wheel_event::DeltaMode::Pixel) => DeltaMode::Pixel,
+                    Ok(wheel_event::DeltaMode::Line) => DeltaMode::Line,
+                    Ok(wheel_event::DeltaMode::Page) => DeltaMode::Page,
+                    Err(_) => return Ok(()),
+                };
+                if self.started {
+                    let event = WheelEvent {
+                        layer,
+                        x: wheel.x,
+                        y: wheel.y,
+                        delta_x: wheel.delta_x,
+                        delta_y: wheel.delta_y,
+                        delta_mode,
+                        shift: wheel.shift,
+                        control: wheel.control,
+                        alt: wheel.alt,
+                        meta: wheel.meta,
+                    };
+                    self.app.wheel(&mut self.ui, &event);
+                }
+            }
             // A message from a newer display.
             None => {}
         }
@@ -256,6 +294,18 @@ mod tests {
                 "{:?} {:?} {}",
                 event.phase, event.layer, event.value
             ));
+        }
+        fn wheel(&mut self, _ui: &mut SceneProxy, event: &WheelEvent) {
+            let WheelEvent {
+                layer,
+                delta_x,
+                delta_y,
+                delta_mode,
+                control,
+                ..
+            } = event;
+            let line = format!("wheel {layer:?} {delta_x} {delta_y} {delta_mode:?} {control}");
+            self.0.lock().unwrap().push(line);
         }
         fn key(&mut self, _ui: &mut SceneProxy, event: &KeyEvent) {
             let KeyEvent {
@@ -525,6 +575,110 @@ mod tests {
             .handle_message(&pointer(Phase::Down, 1.0, 1))
             .unwrap();
         assert_eq!(log.lock().unwrap().last().unwrap(), "Down Some(LayerId(1))");
+    }
+
+    fn message(body: display_to_app::Body) -> Vec<u8> {
+        DisplayToApp { body: Some(body) }.encode_to_vec()
+    }
+
+    #[test]
+    fn dispatches_buttons_and_modifiers() {
+        let heard = Arc::new(Mutex::new(Vec::new()));
+        struct Buttons(Arc<Mutex<Vec<PointerEvent>>>);
+        impl SceneGraphApp for Buttons {
+            fn start(&mut self, _ui: &mut SceneProxy) {}
+            fn pointer(&mut self, _ui: &mut SceneProxy, event: &PointerEvent) {
+                self.0.lock().unwrap().push(*event);
+            }
+        }
+        let mut session = Session::new(Box::new(Buttons(heard.clone())));
+        session.start();
+        let right = v1::PointerEvent {
+            phase: Phase::ButtonDown.into(),
+            pointer_id: 1,
+            layer_id: 1,
+            button: crate::button::SECONDARY,
+            buttons: 1 << crate::button::SECONDARY,
+            shift: true,
+            meta: true,
+            ..Default::default()
+        };
+        session
+            .handle_message(&message(display_to_app::Body::Pointer(right)))
+            .unwrap();
+        let event = heard.lock().unwrap()[0];
+        assert_eq!(event.phase, PointerPhase::ButtonDown);
+        assert_eq!((event.button, event.buttons), (2, 4));
+        assert!(event.shift && event.meta && !event.control && !event.alt);
+        // A button with a phase that has none, or one past the last.
+        for invalid in [
+            v1::PointerEvent {
+                phase: Phase::Move.into(),
+                button: 2,
+                ..right
+            },
+            v1::PointerEvent {
+                phase: Phase::ButtonDown.into(),
+                button: 0,
+                ..right
+            },
+            v1::PointerEvent {
+                button: 32,
+                ..right
+            },
+        ] {
+            assert_eq!(
+                session
+                    .handle_message(&message(display_to_app::Body::Pointer(invalid)))
+                    .unwrap_err()
+                    .to_string(),
+                InputError::InvalidValue("pointer button").to_string()
+            );
+        }
+        assert_eq!(heard.lock().unwrap().len(), 1);
+    }
+
+    fn wheel(delta_y: f32, delta_mode: i32, layer_id: u32) -> Vec<u8> {
+        message(display_to_app::Body::Wheel(v1::WheelEvent {
+            layer_id,
+            x: 10.0,
+            y: 20.0,
+            delta_y,
+            delta_mode,
+            control: delta_mode == 1,
+            ..Default::default()
+        }))
+    }
+
+    #[test]
+    fn dispatches_wheels_and_rejects_invalid_ones() {
+        let (mut session, log) = session();
+        // Not before the app started.
+        session.handle_message(&wheel(1.0, 0, 1)).unwrap();
+        session.start();
+        session.handle_message(&wheel(-12.5, 0, 1)).unwrap();
+        session.handle_message(&wheel(3.0, 1, 2)).unwrap();
+        // A unit from a newer display.
+        session.handle_message(&wheel(3.0, 9, 2)).unwrap();
+        for (invalid, what) in [
+            (wheel(1.0, 0, 0), "wheel without a layer"),
+            (wheel(f32::NAN, 0, 1), "wheel delta"),
+            (wheel(2e6, 0, 1), "wheel delta"),
+        ] {
+            assert_eq!(
+                session.handle_message(&invalid).unwrap_err().to_string(),
+                InputError::InvalidValue(what).to_string()
+            );
+        }
+        let log = log.lock().unwrap();
+        let wheels: Vec<_> = log.iter().filter(|l| l.starts_with("wheel")).collect();
+        assert_eq!(
+            wheels,
+            [
+                "wheel LayerId(1) 0 -12.5 Pixel false",
+                "wheel LayerId(2) 0 3 Line true"
+            ]
+        );
     }
 
     fn gesture(phase: gesture_event::Phase, layer_id: u32, value: f32) -> Vec<u8> {

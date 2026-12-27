@@ -52,6 +52,23 @@ impl SceneGraphApp for Panel {
         let layer = event.layer.map(LayerId::get);
         let line = format!("pointer {},{} on {layer:?}", event.x, event.y);
         self.log.lock().unwrap().push(line);
+        if event.phase == PointerPhase::ButtonDown {
+            let line = format!(
+                "button {} of {} shift {}",
+                event.button, event.buttons, event.shift
+            );
+            self.log.lock().unwrap().push(line);
+        }
+    }
+
+    fn wheel(&mut self, _ui: &mut SceneProxy, event: &WheelEvent) {
+        let WheelEvent { x, y, delta_y, .. } = event;
+        let layer = event.layer.get();
+        let line = format!(
+            "wheel {x},{y} by {delta_y} {:?} on {layer}",
+            event.delta_mode
+        );
+        self.log.lock().unwrap().push(line);
     }
 
     fn gesture(&mut self, _ui: &mut SceneProxy, event: &GestureEvent) {
@@ -236,13 +253,7 @@ fn a_remote_app_is_shown_in_its_slot() {
     assert!(host.ui.is_within(handle, host.slot));
 
     // Events reach the app in its own coordinates, with its own IDs.
-    let mut event = PointerEvent {
-        phase: PointerPhase::Down,
-        pointer_id: 1,
-        x: 100.0,
-        y: 140.0,
-        layer: Some(root),
-    };
+    let mut event = PointerEvent::new(PointerPhase::Down, 1, 100.0, 140.0, Some(root));
     host.app.pointer(&mut host.ui, &event);
     event.layer = Some(host.slot);
     host.app.pointer(&mut host.ui, &event);
@@ -259,6 +270,39 @@ fn a_remote_app_is_shown_in_its_slot() {
             "pointer 100,100 on Some(1)",
             "pointer 100,100 on None",
             "gesture 0.5 on 2"
+        ]
+    );
+
+    // Buttons and modifiers pass through, and wheels over the app's layers.
+    let right = PointerEvent {
+        phase: PointerPhase::ButtonDown,
+        button: crate::button::SECONDARY,
+        buttons: 4,
+        shift: true,
+        ..PointerEvent::new(PointerPhase::Down, 1, 100.0, 140.0, Some(root))
+    };
+    host.app.pointer(&mut host.ui, &right);
+    let mut wheel = WheelEvent {
+        layer: host.slot,
+        x: 100.0,
+        y: 140.0,
+        delta_x: 0.0,
+        delta_y: 3.0,
+        delta_mode: DeltaMode::Line,
+        shift: false,
+        control: false,
+        alt: false,
+        meta: false,
+    };
+    assert!(!host.app.wheel(&mut host.ui, &wheel), "the host's layer");
+    wheel.layer = root;
+    assert!(host.app.wheel(&mut host.ui, &wheel));
+    assert_eq!(
+        host.log(),
+        [
+            "pointer 100,100 on Some(1)",
+            "button 2 of 4 shift true",
+            "wheel 100,100 by 3 Line on 1"
         ]
     );
 
@@ -355,13 +399,7 @@ fn key(layer: LayerId, key: &str, text: &str) -> KeyEvent {
 }
 
 fn press(host: &mut Host) {
-    let event = PointerEvent {
-        phase: PointerPhase::Down,
-        pointer_id: 1,
-        x: 100.0,
-        y: 140.0,
-        layer: host.hit(400.0, 300.0),
-    };
+    let event = PointerEvent::new(PointerPhase::Down, 1, 100.0, 140.0, host.hit(400.0, 300.0));
     host.app.pointer(&mut host.ui, &event);
     host.log();
 }
@@ -435,13 +473,7 @@ fn a_remote_app_that_is_not_embedded_has_the_focus_it_asks_for() {
     };
     let mut remote = RemoteApp::new(link);
     remote.start(&mut ui);
-    let event = PointerEvent {
-        phase: PointerPhase::Down,
-        pointer_id: 1,
-        x: 0.0,
-        y: 0.0,
-        layer: None,
-    };
+    let event = PointerEvent::new(PointerPhase::Down, 1, 0.0, 0.0, None);
     remote.pointer(&mut ui, &event);
     assert_eq!(ui.keyboard_focus().map(LayerId::get), Some(1));
 }

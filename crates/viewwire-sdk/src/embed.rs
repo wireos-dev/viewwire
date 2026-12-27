@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use crate::{
     GestureEvent, KeyEvent, LayerId, PointerEvent, Rect, SceneGraphApp, SceneProxy, TextSizeEvent,
+    WheelEvent,
 };
 
 /// An app running inside a layer of its host, the slot.
@@ -100,6 +101,22 @@ impl Embedded {
             return false;
         }
         self.run(ui, |app, ui| app.key(ui, event));
+        true
+    }
+
+    /// Passes a wheel event to the app, in its own coordinates, if the
+    /// layer that asked for it is one of the app's. Returns whether it
+    /// was.
+    pub fn wheel(&mut self, ui: &mut SceneProxy, event: &WheelEvent) -> bool {
+        if !self.layers.contains(&event.layer) {
+            return false;
+        }
+        let event = WheelEvent {
+            x: event.x - self.frame.x,
+            y: event.y - self.frame.y,
+            ..*event
+        };
+        self.run(ui, |app, ui| app.wheel(ui, &event));
         true
     }
 
@@ -209,6 +226,13 @@ mod tests {
             ui.create_layer(Props::new());
         }
 
+        /// Records a wheel's position and its vertical delta at x = -2.
+        fn wheel(&mut self, _ui: &mut SceneProxy, event: &WheelEvent) {
+            let mut seen = self.seen.lock().unwrap();
+            seen.push((event.x, event.y));
+            seen.push((-2.0, event.delta_y));
+        }
+
         /// Records a gesture's value as a position at x = -1.
         fn gesture(&mut self, _ui: &mut SceneProxy, event: &GestureEvent) {
             self.seen.lock().unwrap().push((-1.0, event.value));
@@ -267,13 +291,7 @@ mod tests {
         assert!(host.ui.is_within(hit.unwrap(), host.slot));
         assert_eq!(host.scene.hit_test(400.0, 20.0, 0.0), Some(1));
 
-        let event = PointerEvent {
-            phase: PointerPhase::Down,
-            pointer_id: 1,
-            x: 100.0,
-            y: 140.0,
-            layer: hit,
-        };
+        let event = PointerEvent::new(PointerPhase::Down, 1, 100.0, 140.0, hit);
         embedded.pointer(&mut host.ui, &event);
         assert_eq!(*seen.lock().unwrap(), vec![(100.0, 100.0)]);
         embedded.set_frame(&mut host.ui, rect(0.0, 40.0, 400.0, 560.0));
@@ -310,6 +328,35 @@ mod tests {
         event.layer = embedded.layers[0];
         assert!(embedded.gesture(&mut host.ui, &event));
         assert_eq!(*seen.lock().unwrap(), [(-1.0, 0.5)]);
+    }
+
+    #[test]
+    fn wheels_reach_the_app_whose_layer_asked() {
+        let mut host = Host::new();
+        let panel = Panel::default();
+        let seen = panel.seen.clone();
+        let mut embedded = Embedded::start(
+            Box::new(panel) as Box<dyn SceneGraphApp>,
+            &mut host.ui,
+            host.slot,
+            rect(0.0, 40.0, 800.0, 560.0),
+        );
+        let mut event = WheelEvent {
+            layer: host.slot,
+            x: 100.0,
+            y: 140.0,
+            delta_x: 0.0,
+            delta_y: 30.0,
+            delta_mode: crate::DeltaMode::Pixel,
+            shift: false,
+            control: false,
+            alt: false,
+            meta: false,
+        };
+        assert!(!embedded.wheel(&mut host.ui, &event), "the host's layer");
+        event.layer = embedded.layers[0];
+        assert!(embedded.wheel(&mut host.ui, &event));
+        assert_eq!(*seen.lock().unwrap(), [(100.0, 100.0), (-2.0, 30.0)]);
     }
 
     /// Asks for the keyboard focus on its only layer, and records the
