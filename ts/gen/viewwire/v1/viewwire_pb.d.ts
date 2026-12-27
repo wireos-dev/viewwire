@@ -921,10 +921,12 @@ export declare type Text = Message<"viewwire.v1.Text"> & {
    * the next multiple of it, whatever font each glyph comes from, so that
    * fallback glyphs, such as box drawing and CJK, stay on the grid. A
    * cluster whose first character has the East_Asian_Width W or F takes
-   * two cells, and any other one cell. A glyph narrower than its cells is
-   * centered in them; a wider one is condensed horizontally to fit them,
-   * never clipped and never spilling into the next cell. The text is
-   * then as wide as its cells, and aligned as such. 0, the default, lays
+   * two cells, and any other one cell. A glyph that advances no further
+   * than its cells is centered in them; a wider one is condensed
+   * horizontally to fit them, never clipped and never spilling into the
+   * next cell. (A display may move a wide glyph whose ink is narrower than
+   * its advance, such as an arrow, so that the ink fits unscaled.) The
+   * text is then as wide as its cells, and aligned as such. 0, the default, lays
    * the text out with the font's own advances. Negative or above 1024 is
    * invalid.
    *

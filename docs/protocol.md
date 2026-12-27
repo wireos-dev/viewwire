@@ -141,8 +141,10 @@ places each grapheme cluster at the next multiple of it instead of after
 the advance of the one before, whatever font each glyph comes from. A
 cluster whose first character has the Unicode East_Asian_Width W or F
 (ideographs, kana, full-width forms, most emoji) takes two cells, and
-any other cluster one. A glyph narrower than its cells is centered in
-them; a wider one is condensed horizontally to the width of its cells.
+any other cluster one. A glyph that advances no further than its cells
+is centered in them; a wider one is condensed horizontally to the width
+of its cells, or, if its ink is narrower than its advance, as an arrow's
+is, may be moved so that the ink lies in the cells unscaled.
 The text is as wide as its cells, and the horizontal alignment places
 that width. Without a cell width, or with 0, text is laid out with the
 font's own advances.
@@ -180,6 +182,15 @@ traffic back.
   box-drawing lines, whose glyphs span their advance, still meet at the
   cell's edges. A narrower glyph is centered, as terminals center an
   ideograph in its two cells.
+- **The web display condenses by the advance a glyph that joins its
+  neighbors**, one whose ink reaches an edge of its advance, as box
+  drawing and block elements do, so that a junction's stem stays in line
+  with a vertical line's; it moves, unscaled, a glyph that lies inside
+  its advance, such as an arrow, so that it keeps its size. Measured on
+  `monospace` at 15 and 20 logical pixels, vertical strokes of box
+  drawing line up across rows within 0.2 logical pixels, and within
+  0.2 of where a text layer for each cell puts them; without a cell width
+  they are up to 6 pixels apart.
 - **Sizes are reported, not asked for.** The app does not ask the
   display to measure a string and wait for the answer: that is a round
   trip for every layout, and the answer would be stale whenever a font

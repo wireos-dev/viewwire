@@ -9,6 +9,8 @@ use super::*;
 #[derive(Default)]
 struct FixedText {
     asked: Vec<String>,
+    /// The cell width of each text asked for, in device pixels.
+    cell_widths: Vec<Option<f32>>,
     pictures_asked: Vec<String>,
 }
 
@@ -20,8 +22,15 @@ impl PictureSource for FixedText {
 }
 
 impl TextSource for FixedText {
-    fn text(&mut self, key: &str, _content: &str, _css_font: &str) -> Option<TextSize> {
+    fn text(
+        &mut self,
+        key: &str,
+        _content: &str,
+        _css_font: &str,
+        cell_width: Option<f32>,
+    ) -> Option<TextSize> {
         self.asked.push(key.to_owned());
+        self.cell_widths.push(cell_width);
         Some(TextSize {
             width: 40,
             height: 20,
@@ -211,6 +220,23 @@ fn text_is_placed_in_logical_pixels_and_snapped() {
     };
     assert_eq!(local(0), (40.0, 20.0));
     assert_eq!(local(5), (60.0, 30.0));
+}
+
+#[test]
+fn fixed_pitch_text_is_rasterized_apart_with_its_cells() {
+    let text = |cell_width| v1::LayerProperties {
+        text: Some(v1::Text {
+            content: "ls".to_owned(),
+            cell_width,
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let (_, texts) = frame_of(vec![text(0.0), text(9.0), text(8.4)]);
+    // In device pixels, at scale 2, each with a texture of its own.
+    assert_eq!(texts.cell_widths, [None, Some(18.0), Some(16.8)]);
+    assert_eq!(texts.asked.len(), 3);
+    assert!(texts.asked[0] != texts.asked[1] && texts.asked[1] != texts.asked[2]);
 }
 
 /// The clip position x, y, w of a vertex.

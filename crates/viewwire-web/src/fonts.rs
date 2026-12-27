@@ -7,7 +7,7 @@
 //! how the text is drawn.
 
 use viewwire_display::Font;
-use viewwire_protocol::capabilities::KEYS;
+use viewwire_protocol::capabilities::{FIXED_PITCH_TEXT, KEYS};
 use viewwire_protocol::v1::{Capabilities, FontMetrics};
 use wasm_bindgen::JsValue;
 use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement};
@@ -44,7 +44,7 @@ impl Fonts {
     /// pixels whatever the screen.
     pub fn capabilities(&self) -> Capabilities {
         Capabilities {
-            features: [KEYS].map(str::to_owned).to_vec(),
+            features: [KEYS, FIXED_PITCH_TEXT].map(str::to_owned).to_vec(),
             device_pixel_ratio: SCALE as f32,
             screen_pixels_per_inch: None,
             fonts: FAMILIES

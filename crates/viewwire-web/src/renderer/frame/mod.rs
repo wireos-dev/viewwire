@@ -114,8 +114,15 @@ pub struct TextSize {
 /// Where text textures come from: a renderer rasterizes and caches them.
 pub trait TextSource {
     /// Makes sure the text known as `key` is rasterized, and returns its
-    /// size, or `None` if it has no visible size.
-    fn text(&mut self, key: &str, content: &str, css_font: &str) -> Option<TextSize>;
+    /// size, or `None` if it has no visible size. With `cell_width`, in
+    /// device pixels, the text is fixed-pitch, on a grid of cells.
+    fn text(
+        &mut self,
+        key: &str,
+        content: &str,
+        css_font: &str,
+        cell_width: Option<f32>,
+    ) -> Option<TextSize>;
 }
 
 /// Where downloaded pictures come from: a renderer downloads, uploads, and
@@ -484,8 +491,10 @@ impl Frame {
     ) {
         let scale = self.current().scale;
         let css_font = css_font(&text.font, scale);
-        let key = format!("{scale}\u{0}{css_font}\u{0}{}", text.content);
-        let Some(size) = texts.text(&key, &text.content, &css_font) else {
+        let cell_width = text.cell_width.map(|width| width * scale);
+        let cells = cell_width.unwrap_or(0.0);
+        let key = format!("{scale}\u{0}{css_font}\u{0}{cells}\u{0}{}", text.content);
+        let Some(size) = texts.text(&key, &text.content, &css_font, cell_width) else {
             return;
         };
 

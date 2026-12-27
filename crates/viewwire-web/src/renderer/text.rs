@@ -9,6 +9,8 @@ use std::collections::HashMap;
 use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement};
 
+use viewwire_display::Cell;
+
 use super::frame::{TextSize, TextSource};
 
 /// Upper bound on the size of a text texture in device pixels; text beyond
@@ -69,6 +71,149 @@ impl Rasterizer {
             advance,
             padding,
         })
+    }
+}
+
+impl Rasterizer {
+    /// Draws fixed-pitch `content` in white into the canvas, each grapheme
+    /// cluster in its cells `cell_width` pixels wide, placed as
+    /// [`Ink::place`] says, so that fallback glyphs stay on the grid and
+    /// whole. Returns `None` if the text has no visible size.
+    pub fn rasterize_cells(
+        &self,
+        content: &str,
+        css_font: &str,
+        cell_width: f32,
+    ) -> Option<TextSize> {
+        let context = &self.context;
+        // The line box of the whole line, as for proportional text.
+        let line = measure(context, content, css_font)?;
+        let cells: Vec<Cell> = viewwire_display::cells(content).collect();
+        let columns = cells.last().map_or(0, |last| last.column + last.cells);
+        let advance = columns as f32 * cell_width;
+        let padding = 1.0;
+        let width = ((padding + advance).ceil() + 1.0) as u32;
+        let height = line.height();
+        if advance <= 0.0 || height == 0 {
+            return None;
+        }
+
+        // Resizing a canvas clears it and resets its state.
+        self.canvas.set_width(width.min(MAX_TEXT_TEXTURE));
+        self.canvas.set_height(height.min(MAX_TEXT_TEXTURE));
+        context.set_font(css_font);
+        context.set_fill_style_str("#fff");
+        context.set_text_baseline("alphabetic");
+        context.set_text_align("left");
+        let baseline = f64::from(line.ascent);
+        for cell in cells {
+            if cell.cluster == " " {
+                continue;
+            }
+            let span = f64::from(cell.cells as f32 * cell_width);
+            let left = f64::from(padding + cell.column as f32 * cell_width);
+            let metrics = context.measure_text(cell.cluster).ok()?;
+            let ink = Ink::of(&metrics);
+            match ink.place(left, span) {
+                Placement::At(x) => context.fill_text(cell.cluster, x, baseline).ok()?,
+                Placement::Condensed { x, scale } => {
+                    context.save();
+                    context.translate(x, baseline).ok()?;
+                    context.scale(scale, 1.0).ok()?;
+                    context.fill_text(cell.cluster, 0.0, 0.0).ok()?;
+                    context.restore();
+                }
+            }
+        }
+        Some(TextSize {
+            width: width.min(MAX_TEXT_TEXTURE),
+            height: height.min(MAX_TEXT_TEXTURE),
+            advance,
+            padding,
+        })
+    }
+}
+
+/// Where a glyph's advance and its ink are, in pixels from its origin.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Ink {
+    pub advance: f64,
+    /// How far the ink reaches left of the origin, and right of it.
+    pub left: f64,
+    pub right: f64,
+}
+
+/// Where to draw a glyph in its cells.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Placement {
+    /// At this origin, as it is.
+    At(f64),
+    /// At this origin, scaled horizontally by `scale`, below 1.
+    Condensed { x: f64, scale: f64 },
+}
+
+impl Ink {
+    fn of(metrics: &web_sys::TextMetrics) -> Ink {
+        let (advance, left, right) = (
+            metrics.width(),
+            metrics.actual_bounding_box_left(),
+            metrics.actual_bounding_box_right(),
+        );
+        // A browser that does not know where the ink is: the advance.
+        if (left + right).is_nan() {
+            return Ink {
+                advance,
+                left: 0.0,
+                right: advance,
+            };
+        }
+        Ink {
+            advance,
+            left,
+            right,
+        }
+    }
+
+    /// Where to draw the glyph in the cells from `left`, `span` wide.
+    ///
+    /// A glyph that advances no further than the cells is centered in
+    /// them, as a monospace font's glyphs are designed to be. A wider one,
+    /// as from a fallback font, is condensed horizontally, never clipped
+    /// and never spilling into the next cell:
+    ///
+    /// - If its ink reaches an edge of its advance, as box-drawing and
+    ///   block glyphs do to join their neighbors, it is condensed until
+    ///   its advance fills the cells, so that it still joins them and its
+    ///   strokes keep their place: a junction's stem stays in line with a
+    ///   vertical line's.
+    /// - Otherwise, as for an arrow, it is moved, unscaled, so that its
+    ///   ink lies in the cells, and condensed only as far as its ink is
+    ///   wider than them.
+    pub fn place(self, left: f64, span: f64) -> Placement {
+        let x = left + (span - self.advance) / 2.0;
+        if self.advance <= span {
+            return Placement::At(x);
+        }
+        // Within a pixel, which is what a browser rounds the ink to.
+        let joins = self.left >= -1.0 || self.right >= self.advance - 1.0;
+        if joins {
+            let scale = span / self.advance;
+            return Placement::Condensed { x: left, scale };
+        }
+        let width = self.left + self.right;
+        if width > span {
+            let scale = span / width;
+            let x = left + self.left * scale;
+            return Placement::Condensed { x, scale };
+        }
+        let (start, end) = (x - self.left, x + self.right);
+        if start < left {
+            Placement::At(x + left - start)
+        } else if end > left + span {
+            Placement::At(x - (end - left - span))
+        } else {
+            Placement::At(x)
+        }
     }
 }
 
@@ -211,13 +356,24 @@ impl<T, U> TextSource for Source<'_, T, U>
 where
     U: FnMut(&HtmlCanvasElement, TextSize) -> Option<T>,
 {
-    fn text(&mut self, key: &str, content: &str, css_font: &str) -> Option<TextSize> {
+    fn text(
+        &mut self,
+        key: &str,
+        content: &str,
+        css_font: &str,
+        cell_width: Option<f32>,
+    ) -> Option<TextSize> {
         let frame = self.cache.frame;
         if let Some(entry) = self.cache.entries.get_mut(key) {
             entry.last_used = frame;
             return Some(entry.size);
         }
-        let size = self.rasterizer.rasterize(content, css_font)?;
+        let size = match cell_width {
+            Some(cell_width) => self
+                .rasterizer
+                .rasterize_cells(content, css_font, cell_width),
+            None => self.rasterizer.rasterize(content, css_font),
+        }?;
         let texture = (self.upload)(&self.rasterizer.canvas, size)?;
         self.cache.entries.insert(
             key.to_owned(),
@@ -228,5 +384,71 @@ where
             },
         );
         Some(size)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ink(advance: f64, left: f64, right: f64) -> Ink {
+        Ink {
+            advance,
+            left,
+            right,
+        }
+    }
+
+    #[test]
+    fn a_glyph_of_the_cells_advance_stays_where_its_font_put_it() {
+        // An "l" whose ink is right of its center is not centered by ink.
+        assert_eq!(
+            ink(18.0, -6.0, 10.0).place(100.0, 18.0),
+            Placement::At(100.0)
+        );
+    }
+
+    #[test]
+    fn a_narrower_glyph_is_centered() {
+        // An ideograph of 30 pixels in two cells of 18.
+        assert_eq!(ink(30.0, -1.0, 29.0).place(0.0, 36.0), Placement::At(3.0));
+    }
+
+    #[test]
+    fn a_wider_glyph_inside_its_advance_is_moved_in_not_scaled() {
+        // An arrow advancing 30, its ink 18 wide from 6: centered by its
+        // advance, the ink would start at the cell's edge already.
+        assert_eq!(ink(30.0, -6.0, 24.0).place(0.0, 18.0), Placement::At(-6.0));
+        // A vertical line advancing 21.25 keeps the place of its stroke.
+        let line = ink(21.25, -9.0, 12.0).place(0.0, 18.0);
+        assert_eq!(line, Placement::At((18.0 - 21.25) / 2.0));
+        // Ink further right is moved left into the cells.
+        assert_eq!(ink(30.0, -10.0, 26.0).place(0.0, 18.0), Placement::At(-8.0));
+        // Ink wider than the cells is condensed to fill them.
+        let wide = ink(40.0, -2.0, 38.0).place(0.0, 18.0);
+        assert_eq!(
+            wide,
+            Placement::Condensed {
+                x: -1.0,
+                scale: 0.5
+            }
+        );
+    }
+
+    #[test]
+    fn a_glyph_that_joins_its_neighbors_is_condensed_by_its_advance() {
+        // A horizontal line, its ink a little beyond its advance, and a
+        // junction whose arm reaches only the right edge.
+        for joining in [
+            ink(21.25, 1.0, 22.0),
+            ink(21.25, -9.0, 22.0),
+            ink(21.25, 0.0, 12.0),
+        ] {
+            let scale = 18.0 / 21.25;
+            assert_eq!(
+                joining.place(18.0, 18.0),
+                Placement::Condensed { x: 18.0, scale }
+            );
+        }
     }
 }

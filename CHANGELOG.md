@@ -45,6 +45,10 @@ a one-line summary.
   whatever the screen, and the metrics of `sans-serif`, `serif`, and
   `monospace`, measured with a 2D canvas. It sends them again when its
   window is resized, if they changed.
+- Fixed-pitch text in the web display: each grapheme cluster is drawn in
+  its cells with a `fillText` of its own, centered, or condensed if it is
+  wider, so that box drawing, block elements, arrows, and CJK from
+  fallback fonts stay on the grid.
 
 ## [0.5.0] - 2026-12-27
 
