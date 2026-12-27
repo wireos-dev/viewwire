@@ -1482,3 +1482,94 @@ started by the launcher
 | The display connects to each app and composites them | Application logic on the device, and the host can no longer see or check what its apps draw |
 | Forwarding the remote app's transactions unchanged, in a reserved range of IDs | The remote app would have to know its range, so it could not be an ordinary app, and a wrong ID would reach the host's layers |
 | Validation inside `RemoteApp` | Makes every app depend on the display's core |
+
+## 25. Keys are reported with their W3C names and their text, to the layer with the keyboard focus
+
+**Decided:** 2026-12-27
+
+### Context
+
+The protocol reported pointers and nothing of the keyboard. The first
+app that needs keys is a terminal emulator, a port of `st`, which needs
+what X11 gave it for each key press: which key, the modifiers, the text
+the press produced, and auto-repeat. A text field widget and ports of
+toolkits such as GTK follow. WireOS's launcher service composites several
+apps into one scene graph and forwards each app its input, so whatever
+names the target of a key must let it tell whose key it is, and an app in
+the background must never receive what the user types.
+
+### Decision
+
+- **Events.** The display sends a `KeyEvent` when a key goes down or up:
+  the physical key as a W3C UI Events `code`, its meaning as a W3C `key`,
+  the modifiers Shift, Control, Alt, and Meta, `repeat`, and on a down the
+  `text` the press enters, if any. Every string is bounded, the display
+  sends nothing beyond the bounds, and the app drops what breaks them
+  ([protocol](protocol.md#keys)).
+- **Focus.** The operation `SetKeyboardFocus` gives one layer the
+  keyboard focus, or none. The display sends key events only while a
+  layer has it, names that layer in each, and otherwise leaves every key
+  to its platform. Only the operation moves the focus: the display never
+  focuses what the user presses. Removing the layer removes the focus.
+- **Embedded apps ask, and their host decides.** When an app runs inside
+  another ([design decision 2](#2-apps-run-inside-other-apps-on-the-app-side)),
+  its `SetKeyboardFocus` does not reach the display. `Embedded` keeps it
+  as what the app asks for, and the host gives the focus to the app it
+  lets the user type into, with its own `set_keyboard_focus`. The host is
+  given every key event, and passes one on only to that app; `RemoteApp`
+  passes it to its process only if the focused layer is one that process
+  created. A host that does nothing gives no app any key.
+- **The web display** listens for keys on the page, and while a layer has
+  the focus it sends them and cancels the browser's default action for
+  each key it sends. It keeps a short list for the browser and sends
+  nothing of those ([protocol](protocol.md#the-web-displays-keys)).
+- **Keys are not logged.** Neither the display nor the SDK writes a key,
+  its text, or a key event to a log; an event that is dropped is reported
+  by the name of the field that was wrong.
+- **Input methods are left out**: composition, pasted text, and soft
+  keyboards
+  ([open question 11](open-questions.md#11-how-does-text-from-an-input-method-editor-reach-the-app)).
+  The web display sends nothing while an input method composes.
+
+### Rationale
+
+- The W3C names are the one list of keys that is platform-neutral,
+  maintained, and already produced by every browser. Other platforms'
+  key codes map onto it, and a new key needs no change to the protocol.
+- `text` travels with the key because only the display knows the layout,
+  dead keys, and Caps Lock, and because a terminal emulator decides per
+  key press: text if there is any, otherwise a sequence for the key and
+  its modifiers.
+- Sending keys only on request keeps keystrokes, the most sensitive
+  input, away from apps that never asked, and leaves the browser its
+  shortcuts on pages that take no text.
+- One focused layer, named in each event, is what a host needs to route a
+  key as it routes a pointer, by the part of its tree the layer is in,
+  and what a widget tree needs to find the widget.
+- The focus is asked for by apps and granted by hosts, because the
+  display cannot tell the layers of one embedded app from another's: if
+  an embedded app's operation went through, an app in the background
+  could take the focus, and the keys, from the app the user sees.
+
+### Alternatives considered
+
+| Alternative | Why not |
+|---|---|
+| Text as an event of its own, apart from the key | A terminal emulator would have to pair two events to tell Alt+a from a; text without a key (an input method, a paste) can become an event of its own later without changing this one |
+| Keys as an enum | A table in every display, and a protocol change for each new key; the strings are bounded and validated instead |
+| Platform key codes, such as X11 keysyms or the web's legacy `keyCode` | Tied to one platform, and `keyCode` is deprecated and differs between browsers |
+| A flag for the whole app, "send me keys" | Says nothing of whose keys they are once apps are composited into one scene graph, nor which widget of an app they are for |
+| A `focusable` layer property, with the display focusing what is pressed | Puts a policy in every display, needs a rule for layers that overlap, and gives an app no way to take keys before the first press, as a terminal emulator does when it opens |
+| The display always sends keys | Keystrokes reach apps that never asked, and the web display would have to swallow the browser's shortcuts on every page |
+| An embedded app's focus goes straight to the display, and the host only filters the events | An app in the background could not read the keys, but could take them from the app in front |
+
+### Consequences
+
+- An up may come without its down, and a down without its up; apps must
+  not depend on pairs.
+- A host of embedded apps has to grant the focus and forward the keys:
+  WireOS's launcher service does neither yet, so its apps receive no
+  keys until it does.
+- A text field is possible but poor: every character makes a round trip,
+  and there is no composition, selection by the platform, or clipboard
+  ([open question 6](open-questions.md#6-how-does-the-display-show-editable-text)).

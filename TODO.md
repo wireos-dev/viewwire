@@ -10,8 +10,10 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
 - [x] Dragging and scrolling, built on pointer movement (`Drag`,
   `ScrollView`). (P1)
 - [ ] Swipes and long presses. (P2)
-- [ ] Keyboard input: key down and up first; text input with an input
-  method editor later. (P1)
+- [x] Keyboard input: key down and up with the text a press enters, to
+  the layer with the keyboard focus (design decision 25). (P1)
+- [ ] Text from an input method editor, pasted text, copying, and soft
+  keyboards: decide open question 11 first. (P2)
 - [ ] Editable text fields: decide open question 6 first. (P2)
 - [x] Hover, reported as movement while no pointer is down. (P2)
 - [ ] Cursor shape. (P2)

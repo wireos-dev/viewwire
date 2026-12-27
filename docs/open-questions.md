@@ -378,8 +378,12 @@ start with option 1 and move to option 3 later without changing apps.
   single-line and plain multi-line fields?
 - Should other platform controls, such as video players or maps, be
   embedded the same way?
-- How do focus and keyboard input reach a text field, given that keyboard
-  input is not specified yet?
+- Keys reach the layer with the keyboard focus
+  ([design decision 25](design-decisions.md#25-keys-are-reported-with-their-w3c-names-and-their-text-to-the-layer-with-the-keyboard-focus)),
+  which is enough for a field that the app edits itself, a round trip for
+  each key. Does a field edited on the display take the same focus?
+- Text that is not a key press is
+  [open question 11](#11-how-does-text-from-an-input-method-editor-reach-the-app).
 
 ## 7. Should the web display keep drawing the same pixels with WebGL 2?
 
@@ -481,3 +485,61 @@ coarse should that knowledge be?
 
 It is too early to decide: the protocol still changes freely before the
 first public release.
+
+## 11. How does text from an input method editor reach the app?
+
+**Raised:** 2026-12-27
+
+### Question
+
+A `KeyEvent` carries the text of one key press
+([design decision 25](design-decisions.md#25-keys-are-reported-with-their-w3c-names-and-their-text-to-the-layer-with-the-keyboard-focus)).
+Much text is not a key press: Chinese, Japanese, and Korean are composed
+by an input method editor (IME) over several keys, with a candidate
+window; text is pasted from the clipboard; a phone's soft keyboard
+commits whole words, corrects them afterwards, and has no keys to report.
+How does such text reach the app, and how does an app copy text out?
+
+### Why this is hard
+
+- **Composition needs a place.** The platform draws the candidate window
+  next to the caret, and the text being composed inside the field, so the
+  display must know where the caret is, which today only the app knows.
+- **The web gives composition only to an editable element.** A canvas
+  receives `keydown`, and no `compositionstart` or `beforeinput`. The web
+  display would need a hidden `<textarea>` that holds the DOM focus, which
+  is also the only way to raise a soft keyboard, and the canvas has none.
+  Until then the web display sends nothing while an input method
+  composes, and nothing can be typed on a phone.
+- **A soft keyboard edits text it was shown.** Autocorrect replaces the
+  word before the caret, so the platform needs the surrounding text, as
+  `InputConnection` on Android and `UITextInput` on iOS ask for it.
+- **The clipboard is a permission.** A page may read it only in a user
+  gesture or with a prompt, and an app that can read the clipboard at any
+  time is a risk WireOS has to decide on.
+
+### Options
+
+1. **A text event next to the key event**: committed text, to the layer
+   with the keyboard focus, for an IME's result and for a paste, bounded
+   as `Text` is. Composition in progress is not shown, or shown by the
+   display in a platform control.
+2. **Composition events**: start, update with the composing text and its
+   caret, and end, so that the app draws the composing text itself, and
+   the app reports the caret's rectangle for the candidate window.
+3. **Editing on the display**
+   ([open question 6](#6-how-does-the-display-show-editable-text)): the
+   field is the display's, with the platform's input method, clipboard,
+   and soft keyboard, and the app hears the text and the selection. A
+   terminal emulator, which is no text field, still needs option 1 or 2.
+
+### Related questions
+
+- Does the app say what kind of text it expects, such as a number or a
+  password, so that the soft keyboard fits and a password is not learned
+  by autocorrect?
+- Is copying an operation the app sends with the text, which the display
+  performs only during a user gesture?
+- Key-ups on focus loss: should the display send an up for each key it
+  reported down when the focus moves or the window loses the keyboard,
+  instead of leaving downs unpaired?
