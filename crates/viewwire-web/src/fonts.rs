@@ -47,7 +47,7 @@ impl Fonts {
             features: [KEYS, FIXED_PITCH_TEXT, TEXT_SIZE_REPORTS]
                 .map(str::to_owned)
                 .to_vec(),
-            device_pixel_ratio: SCALE as f32,
+            screen_pixels_per_logical_pixel: SCALE as f32,
             screen_pixels_per_inch: None,
             fonts: FAMILIES
                 .iter()

@@ -289,7 +289,7 @@ function measuring(): [Session, string[]] {
       const monospace = told?.font("monospace")?.zeroAdvance;
       const density = told?.logicalPixelsPerInch;
       log.push(
-        `capabilities ${told?.features.join(",")} x${told?.devicePixelRatio} ${density} ${monospace}`,
+        `capabilities ${told?.features.join(",")} x${told?.screenPixelsPerLogicalPixel} ${density} ${monospace}`,
       );
     },
     textSize(_ui, { layer, width, height, baseline }) {
@@ -312,7 +312,7 @@ function capabilities(
   };
   const value = {
     features,
-    devicePixelRatio: 2,
+    screenPixelsPerLogicalPixel: 2,
     screenPixelsPerInch,
     fonts: [monospace],
   };
@@ -358,34 +358,46 @@ test("drops capabilities that break a limit", () => {
     [capabilities(["keys", "keys"]), "invalid capability features"],
     [capabilities([], 0), "invalid screen pixels per inch"],
     [
-      encode({ case: "capabilities", value: { devicePixelRatio: 0 } }),
-      "invalid device pixel ratio",
+      encode({
+        case: "capabilities",
+        value: { screenPixelsPerLogicalPixel: 0 },
+      }),
+      "invalid screen pixels per logical pixel",
     ],
     [
       encode({
         case: "capabilities",
-        value: { devicePixelRatio: 1, fonts: [font({}), font({})] },
+        value: { screenPixelsPerLogicalPixel: 1, fonts: [font({}), font({})] },
       }),
       "invalid capability fonts",
     ],
     [
       encode({
         case: "capabilities",
-        value: { devicePixelRatio: 1, fonts: [font({ family: "a;b" })] },
+        value: {
+          screenPixelsPerLogicalPixel: 1,
+          fonts: [font({ family: "a;b" })],
+        },
       }),
       "invalid font metrics family",
     ],
     [
       encode({
         case: "capabilities",
-        value: { devicePixelRatio: 1, fonts: [font({ ascent: 17 })] },
+        value: {
+          screenPixelsPerLogicalPixel: 1,
+          fonts: [font({ ascent: 17 })],
+        },
       }),
       "invalid font metrics",
     ],
     [
       encode({
         case: "capabilities",
-        value: { devicePixelRatio: 1, fonts: [font({ lineHeight: 1 })] },
+        value: {
+          screenPixelsPerLogicalPixel: 1,
+          fonts: [font({ lineHeight: 1 })],
+        },
       }),
       "invalid font metrics line height",
     ],

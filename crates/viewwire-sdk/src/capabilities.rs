@@ -23,7 +23,7 @@ pub struct Capabilities {
     pub features: Vec<String>,
     /// How many pixels of the screen a logical pixel covers along each
     /// axis.
-    pub device_pixel_ratio: f32,
+    pub screen_pixels_per_logical_pixel: f32,
     /// The physical density of the screen, in its pixels per inch, if the
     /// display knows it. A web display does not.
     pub screen_pixels_per_inch: Option<f32>,
@@ -47,13 +47,13 @@ impl Capabilities {
     /// Logical pixels per inch, if the display knows the screen's
     /// physical density.
     pub fn logical_pixels_per_inch(&self) -> Option<f32> {
-        Some(self.screen_pixels_per_inch? / self.device_pixel_ratio)
+        Some(self.screen_pixels_per_inch? / self.screen_pixels_per_logical_pixel)
     }
 
     pub(crate) fn from_message(message: v1::Capabilities) -> Capabilities {
         Capabilities {
             features: message.features,
-            device_pixel_ratio: message.device_pixel_ratio,
+            screen_pixels_per_logical_pixel: message.screen_pixels_per_logical_pixel,
             screen_pixels_per_inch: message.screen_pixels_per_inch,
             fonts: message.fonts,
         }
@@ -62,7 +62,7 @@ impl Capabilities {
     pub(crate) fn to_message(&self) -> v1::Capabilities {
         v1::Capabilities {
             features: self.features.clone(),
-            device_pixel_ratio: self.device_pixel_ratio,
+            screen_pixels_per_logical_pixel: self.screen_pixels_per_logical_pixel,
             screen_pixels_per_inch: self.screen_pixels_per_inch,
             fonts: self.fonts.clone(),
         }
@@ -77,7 +77,7 @@ mod tests {
     fn features_fonts_and_density_are_looked_up() {
         let capabilities = Capabilities {
             features: vec![feature::KEYS.into(), "from-a-newer-display".into()],
-            device_pixel_ratio: 2.0,
+            screen_pixels_per_logical_pixel: 2.0,
             screen_pixels_per_inch: Some(220.0),
             fonts: vec![FontMetrics {
                 family: "monospace".into(),

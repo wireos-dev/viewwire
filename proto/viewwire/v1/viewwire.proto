@@ -900,13 +900,13 @@ message Capabilities {
 
   // How many pixels of the screen a logical pixel covers along each axis.
   // Greater than 0 and at most 16.
-  float device_pixel_ratio = 2;
+  float screen_pixels_per_logical_pixel = 2;
 
   // The physical density of the screen, in pixels of the screen per inch.
   // Absent if the display does not know it, as a web display does not:
   // the display must leave it out rather than guess. Greater than 0 and
   // at most 10,000 if present. Logical pixels per inch are this divided
-  // by device_pixel_ratio.
+  // by screen_pixels_per_logical_pixel.
   optional float screen_pixels_per_inch = 3;
 
   // The metrics of the fonts the display uses for the generic families,

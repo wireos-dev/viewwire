@@ -1097,7 +1097,7 @@ the viewport by the time they arrive, and then hears them as a change.
 | Field | Meaning |
 |---|---|
 | `features` | The features of the protocol the display supports, by name; see below |
-| `device_pixel_ratio` | How many pixels of the screen a logical pixel covers along each axis |
+| `screen_pixels_per_logical_pixel` | How many pixels of the screen a logical pixel covers along each axis |
 | `screen_pixels_per_inch` | The physical density of the screen, in pixels of the screen per inch, or absent if the display does not know it |
 | `fonts` | For each generic family, the metrics of the font the display uses for it, per em: `zero_advance`, the advance of the digit zero (CSS's `1ch`), which for a monospace font is the advance of a cell; `ascent` and `descent`; and `line_height`, the line box the display gives a line of text |
 
@@ -1119,9 +1119,11 @@ features: the display ignores operations and fields it does not know
 ([Validation](#validation)), so there is nothing for it to adapt.
 
 **Density.** A logical pixel is the unit of every frame. How many pixels
-of the screen it covers is `device_pixel_ratio`, which a display always
-knows; how large it is physically is `screen_pixels_per_inch` divided by
-that ratio, which a display may not know, and then leaves out. A web
+of the screen it covers is `screen_pixels_per_logical_pixel`, which a
+display always knows; it is not a browser's `devicePixelRatio`, which
+counts pixels of the screen per CSS pixel. How large it is physically
+is `screen_pixels_per_inch` divided by that ratio, which a display may
+not know, and then leaves out. A web
 display cannot know it: the browser exposes no physical size of the
 screen, and a CSS inch is by definition 96 CSS pixels, whatever the
 screen. The web display therefore never sends the field, rather than a
@@ -1129,8 +1131,8 @@ guess that would be wrong on most screens. A native display, which can
 ask its platform for the screen's physical size, sends the real value.
 
 The web display draws two pixels of the screen for each logical pixel,
-whatever the screen and the browser's zoom, so its `device_pixel_ratio`
-is always 2. It measures its fonts with a 2D canvas for `sans-serif`,
+whatever the screen and the browser's zoom, so its
+`screen_pixels_per_logical_pixel` is always 2. It measures its fonts with a 2D canvas for `sans-serif`,
 `serif`, and `monospace`, the families it is sure to have; it does not
 say which named families it has, since a list of installed fonts helps
 fingerprint a device and a browser gives no reliable answer.

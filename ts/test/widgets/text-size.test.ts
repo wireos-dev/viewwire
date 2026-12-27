@@ -90,14 +90,14 @@ test("an app sees the display's capabilities, and hears when they change", () =>
       },
       update() {},
       capabilitiesChanged(cx) {
-        seen.push(`changed ${cx.capabilities?.devicePixelRatio}`);
+        seen.push(`changed ${cx.capabilities?.screenPixelsPerLogicalPixel}`);
       },
     }),
   );
-  bench.capabilities({ features: ["keys"], devicePixelRatio: 2 });
+  bench.capabilities({ features: ["keys"], screenPixelsPerLogicalPixel: 2 });
   expect(seen).toEqual(["start true", "changed 2"]);
   // A view app is reconciled, and its widgets laid out again.
-  new Bench(app).capabilities({ features: [], devicePixelRatio: 3 });
+  new Bench(app).capabilities({ features: [], screenPixelsPerLogicalPixel: 3 });
 });
 
 /** A widget ten monospace cells wide, at 20 pixels, as the display's
@@ -136,6 +136,6 @@ test("a change of capabilities has every widget measured again", () => {
     descent: 0.25,
     lineHeight: 1.2,
   };
-  bench.capabilities({ devicePixelRatio: 2, fonts: [monospace] });
+  bench.capabilities({ screenPixelsPerLogicalPixel: 2, fonts: [monospace] });
   expect(width()).toBe(120);
 });

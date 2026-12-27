@@ -25,7 +25,7 @@ export const MAX_FEATURES = 64;
 export const MAX_FEATURE_BYTES = 64;
 export const MAX_FONTS = 16;
 export const MAX_FAMILY_BYTES = 64;
-export const MAX_DEVICE_PIXEL_RATIO = 16;
+export const MAX_SCREEN_PIXELS_PER_LOGICAL_PIXEL = 16;
 export const MAX_PIXELS_PER_INCH = 10_000;
 /** The largest metric of a font, in ems. */
 export const MAX_EMS = 16;
@@ -58,7 +58,7 @@ export class Capabilities {
     readonly features: readonly string[],
     /** How many pixels of the screen a logical pixel covers along each
      * axis. */
-    readonly devicePixelRatio: number,
+    readonly screenPixelsPerLogicalPixel: number,
     /** The physical density of the screen, in its pixels per inch, if
      * the display knows it. A web display does not. */
     readonly screenPixelsPerInch: number | undefined,
@@ -82,7 +82,9 @@ export class Capabilities {
    * physical density. */
   get logicalPixelsPerInch(): number | undefined {
     const ppi = this.screenPixelsPerInch;
-    return ppi === undefined ? undefined : ppi / this.devicePixelRatio;
+    return ppi === undefined
+      ? undefined
+      : ppi / this.screenPixelsPerLogicalPixel;
   }
 
   /** Whether `other` says the same. */
@@ -105,7 +107,7 @@ export class Capabilities {
     );
     return new Capabilities(
       [...message.features],
-      message.devicePixelRatio,
+      message.screenPixelsPerLogicalPixel,
       message.screenPixelsPerInch,
       fonts,
     );
@@ -155,8 +157,13 @@ export function capabilitiesError(
   ) {
     return "capability features";
   }
-  if (!within(capabilities.devicePixelRatio, MAX_DEVICE_PIXEL_RATIO)) {
-    return "device pixel ratio";
+  if (
+    !within(
+      capabilities.screenPixelsPerLogicalPixel,
+      MAX_SCREEN_PIXELS_PER_LOGICAL_PIXEL,
+    )
+  ) {
+    return "screen pixels per logical pixel";
   }
   const ppi = capabilities.screenPixelsPerInch;
   if (ppi !== undefined && !within(ppi, MAX_PIXELS_PER_INCH)) {

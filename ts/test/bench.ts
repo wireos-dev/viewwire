@@ -51,12 +51,12 @@ const GESTURE_PHASES = {
 export type KeyOptions = Partial<Omit<KeyEvent, "key" | "layer">>;
 
 /** What the bench's display has, which it tells the app before it
- * starts: every feature it can show, a device pixel ratio of 1, no
- * physical density, and fonts that measure as `Display.measureTexts`
+ * starts: every feature it can show, one pixel of the screen for each
+ * logical pixel, no physical density, and fonts that measure as `Display.measureTexts`
  * says. */
 export const BENCH_CAPABILITIES: MessageInitShape<typeof CapabilitiesSchema> = {
   features: ["keys", "fixed-pitch-text", "text-size-reports"],
-  devicePixelRatio: 1,
+  screenPixelsPerLogicalPixel: 1,
   fonts: ["sans-serif", "serif", "monospace"].map((family) => ({
     family,
     zeroAdvance: 0.5,

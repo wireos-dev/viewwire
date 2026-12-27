@@ -15,7 +15,8 @@ a one-line summary.
   ([design decision 26](docs/design-decisions.md#26-the-display-sends-what-it-has-unasked-and-names-its-features)):
   right after the first `Viewport`, and again when any of it changes, the
   display sends `Capabilities`: the features it supports, by name, its
-  device pixel ratio, the physical density of its screen if it knows it,
+  pixels of the screen per logical pixel, the physical density of its
+  screen if it knows it,
   and the metrics of its fonts for the generic families. Named features
   are how the protocol is versioned, with no version number, which
   settles open question 10.
@@ -43,7 +44,8 @@ a one-line summary.
   fields, which an older display or app ignores; the feature
   `text-size-reports` says that a display has them.
 - Capabilities from the web display: the feature names it supports, a
-  device pixel ratio of 2, which it always draws at, no physical density,
+  ratio of 2 pixels of the screen to a logical pixel, which it always
+  draws at, whatever the browser's devicePixelRatio, no physical density,
   since a browser does not expose one and a CSS inch is 96 CSS pixels
   whatever the screen, and the metrics of `sans-serif`, `serif`, and
   `monospace`, measured with a 2D canvas. It sends them again when its

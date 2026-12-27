@@ -295,7 +295,7 @@ mod tests {
             let line = format!(
                 "capabilities {} x{} {:?} {monospace:?}",
                 capabilities.features.join(","),
-                capabilities.device_pixel_ratio,
+                capabilities.screen_pixels_per_logical_pixel,
                 capabilities.screen_pixels_per_inch,
             );
             self.0.line(line);
@@ -328,7 +328,7 @@ mod tests {
         };
         let capabilities = v1::Capabilities {
             features: features.iter().map(|&name| name.to_owned()).collect(),
-            device_pixel_ratio: 2.0,
+            screen_pixels_per_logical_pixel: 2.0,
             screen_pixels_per_inch: ppi,
             fonts: vec![monospace],
         };

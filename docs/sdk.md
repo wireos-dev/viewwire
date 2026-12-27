@@ -1259,7 +1259,7 @@ test("the count is drawn above the buttons, in the middle", () => {
 | `tick()` | Ticks the app once |
 | `expire()` | Fires the timers scheduled with `commands.after`, removes exiting widgets, and ticks |
 | `resize(width, height)` | Gives the display another viewport |
-| `capabilities(capabilities)` | Has the display say it is and has something else. By default it has every feature, a device pixel ratio of 1, and fonts in which a grapheme cluster advances half an em, a whole one if it is wide, and a line is 1.25 ems high; it reports text sizes in those fonts as it syncs |
+| `capabilities(capabilities)` | Has the display say it is and has something else. By default it has every feature, one pixel of the screen for each logical pixel, and fonts in which a grapheme cluster advances half an em, a whole one if it is wide, and a line is 1.25 ems high; it reports text sizes in those fonts as it syncs |
 | `display.layerCount` | How many layers the display holds: the same before and after means nothing leaked |
 | `operationCount` | How many operations the app has sent: the difference across an event is how much it changed |
 

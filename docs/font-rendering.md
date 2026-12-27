@@ -49,7 +49,7 @@ Four problems follow:
 The display sends a `Capabilities` message right after the first
 viewport, unasked, and again whenever any of it changes
 ([protocol](protocol.md#capabilities)): the features it supports, by
-name; its device pixel ratio; the physical density of the screen, if it
+name; how many pixels of the screen a logical pixel covers; the physical density of the screen, if it
 knows it; and, for each generic family, the advance of "0", the ascent,
 the descent, and the line height, per em.
 
@@ -77,7 +77,7 @@ The web display, in headless Chromium on Linux with Noto fonts, sends:
 | `monospace` | 0.600 | 0.93 | 0.24 | 1.17 |
 
 with the features `keys`, `fixed-pitch-text`, and `text-size-reports`,
-a device pixel ratio of 2, and no density. The ascent and descent move
+2 pixels of the screen for each logical pixel, and no density. The ascent and descent move
 by 0.01 em between page zooms, since a 2D canvas rounds them to device
 pixels.
 

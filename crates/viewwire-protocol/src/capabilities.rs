@@ -21,8 +21,8 @@ pub const MAX_FEATURE_BYTES: usize = 64;
 pub const MAX_FONTS: usize = 16;
 /// The most bytes of a family name, as in `Font.family`.
 pub const MAX_FAMILY_BYTES: usize = 64;
-/// The largest `device_pixel_ratio`.
-pub const MAX_DEVICE_PIXEL_RATIO: f32 = 16.0;
+/// The largest `screen_pixels_per_logical_pixel`.
+pub const MAX_SCREEN_PIXELS_PER_LOGICAL_PIXEL: f32 = 16.0;
 /// The largest `screen_pixels_per_inch`.
 pub const MAX_PIXELS_PER_INCH: f32 = 10_000.0;
 /// The largest metric of a font, in ems.
@@ -40,8 +40,11 @@ pub fn invalid(capabilities: &Capabilities) -> Option<&'static str> {
     {
         return Some("capability features");
     }
-    if !within(capabilities.device_pixel_ratio, MAX_DEVICE_PIXEL_RATIO) {
-        return Some("device pixel ratio");
+    if !within(
+        capabilities.screen_pixels_per_logical_pixel,
+        MAX_SCREEN_PIXELS_PER_LOGICAL_PIXEL,
+    ) {
+        return Some("screen pixels per logical pixel");
     }
     if let Some(ppi) = capabilities.screen_pixels_per_inch
         && !within(ppi, MAX_PIXELS_PER_INCH)
@@ -113,7 +116,7 @@ mod tests {
     fn capabilities() -> Capabilities {
         Capabilities {
             features: vec![KEYS.into(), "from-a-newer-display".into()],
-            device_pixel_ratio: 2.0,
+            screen_pixels_per_logical_pixel: 2.0,
             screen_pixels_per_inch: None,
             fonts: vec![
                 monospace(),
@@ -158,11 +161,14 @@ mod tests {
         let many = |c: &mut Capabilities| c.features = (0..65).map(|i| format!("f{i}")).collect();
         assert_eq!(with(&many), features);
 
-        let ratio = Some("device pixel ratio");
-        assert_eq!(with(&|c| c.device_pixel_ratio = 0.0), ratio);
-        assert_eq!(with(&|c| c.device_pixel_ratio = f32::NAN), ratio);
-        assert_eq!(with(&|c| c.device_pixel_ratio = 17.0), ratio);
-        assert_eq!(with(&|c| c.device_pixel_ratio = 16.0), None);
+        let ratio = Some("screen pixels per logical pixel");
+        assert_eq!(with(&|c| c.screen_pixels_per_logical_pixel = 0.0), ratio);
+        assert_eq!(
+            with(&|c| c.screen_pixels_per_logical_pixel = f32::NAN),
+            ratio
+        );
+        assert_eq!(with(&|c| c.screen_pixels_per_logical_pixel = 17.0), ratio);
+        assert_eq!(with(&|c| c.screen_pixels_per_logical_pixel = 16.0), None);
 
         let ppi = Some("screen pixels per inch");
         assert_eq!(with(&|c| c.screen_pixels_per_inch = Some(0.0)), ppi);

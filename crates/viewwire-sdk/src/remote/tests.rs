@@ -449,7 +449,7 @@ fn a_remote_app_that_is_not_embedded_has_the_focus_it_asks_for() {
 fn capabilities(features: &[&str]) -> Capabilities {
     Capabilities {
         features: features.iter().map(|&name| name.to_owned()).collect(),
-        device_pixel_ratio: 2.0,
+        screen_pixels_per_logical_pixel: 2.0,
         screen_pixels_per_inch: None,
         fonts: Vec::new(),
     }
