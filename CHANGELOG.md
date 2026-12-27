@@ -9,6 +9,11 @@ a one-line summary.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-27
+
+Apps get keyboard input: key events with W3C names and the text they
+enter, sent to the layer that has the keyboard focus.
+
 ### Added
 
 - Keyboard input in the protocol
@@ -40,6 +45,11 @@ a one-line summary.
   lets the user type into, and passes the keys on with `Embedded::key`;
   `RemoteApp` forwards both for an app in another process, for its own
   layers only.
+
+### Changed
+
+- Open question 1, on drawing inside a layer, leans to a shape layer,
+  with SVG parsed into shapes by the SDK.
 
 ## [0.4.0] - 2026-12-27
 
@@ -739,7 +749,8 @@ First version: the protocol, a viewer core, and a WebGL web viewer.
   WebSocket, reconnecting when the connection drops.
 - `viewwire-demo-server`: serves the viewer and runs an animation demo.
 
-[Unreleased]: https://github.com/wireos-dev/viewwire/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/wireos-dev/viewwire/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/wireos-dev/viewwire/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/wireos-dev/viewwire/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/wireos-dev/viewwire/compare/v0.2.3...v0.3.0
 [0.2.3]: https://github.com/wireos-dev/viewwire/compare/v0.2.2...v0.2.3

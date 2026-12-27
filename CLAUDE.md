@@ -68,8 +68,8 @@ backend. The hardware is a **screen**, never a display. To refer to the tree of 
 
 ## Repositories
 
-ViewWire is one of four repositories in the `wireos-dev` organization, all
-public and under the MIT license:
+ViewWire is one of five repositories in the `wireos-dev` organization
+that make up the system, all public and under the MIT license:
 
 | Repository | Contents |
 |---|---|
@@ -77,6 +77,7 @@ public and under the MIT license:
 | `wireos` | The server, the launcher, the documents about the whole system, and the main CI |
 | `builtin-apps` | Apps that come with the system: the calculator |
 | `demo-apps` | Apps that show what ViewWire can do: 3D cards, controls, list |
+| `linux-ports` | Ports of existing Linux software, such as the terminal `st`, which speak the protocol in C generated from the `.proto` file here |
 
 Documents about the library live here; documents about the launcher, the
 whole system, or its environment live in `wireos` and link here for
