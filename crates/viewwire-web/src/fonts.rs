@@ -1,13 +1,13 @@
 //! What the display tells the app of itself and its fonts: the
 //! capabilities it sends when a session opens, with the metrics of its
-//! generic families.
+//! generic families, and the size of text that asks for it.
 //!
-//! Fonts are measured with a 2D canvas of their own, in the font and at
+//! Both are measured with a 2D canvas of their own, in the font and at
 //! the scale the renderer rasterizes at, so that what the app hears is
 //! how the text is drawn.
 
-use viewwire_display::Font;
-use viewwire_protocol::capabilities::{FIXED_PITCH_TEXT, KEYS};
+use viewwire_display::{Font, Text, TextExtent};
+use viewwire_protocol::capabilities::{FIXED_PITCH_TEXT, KEYS, TEXT_SIZE_REPORTS};
 use viewwire_protocol::v1::{Capabilities, FontMetrics};
 use wasm_bindgen::JsValue;
 use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement};
@@ -44,7 +44,9 @@ impl Fonts {
     /// pixels whatever the screen.
     pub fn capabilities(&self) -> Capabilities {
         Capabilities {
-            features: [KEYS, FIXED_PITCH_TEXT].map(str::to_owned).to_vec(),
+            features: [KEYS, FIXED_PITCH_TEXT, TEXT_SIZE_REPORTS]
+                .map(str::to_owned)
+                .to_vec(),
             device_pixel_ratio: SCALE as f32,
             screen_pixels_per_inch: None,
             fonts: FAMILIES
@@ -70,6 +72,19 @@ impl Fonts {
             ascent,
             descent,
             line_height: ascent + descent,
+        })
+    }
+
+    /// The size of `text` as the renderer lays it out, in logical pixels:
+    /// the advance, the line box its texture has, and the baseline in it.
+    /// The scene makes fixed-pitch text as wide as its cells.
+    pub fn text(&self, text: &Text) -> Option<TextExtent> {
+        let scale = SCALE as f32;
+        let line = measure(&self.context, &text.content, &css_font(&text.font, scale))?;
+        Some(TextExtent {
+            width: line.advance / scale,
+            height: line.height() as f32 / scale,
+            baseline: line.ascent / scale,
         })
     }
 }

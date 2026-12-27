@@ -5,8 +5,8 @@
 //! into the canvas with ID `viewwire`, with WebGPU or WebGL 2, on every
 //! animation frame in which something changed, always at two device pixels
 //! per logical pixel (see [`scale`]), and keeps the browser from zooming the
-//! page (see [`zoom`]). Reports the canvas size, what the display has (see
-//! [`fonts`]), and
+//! page (see [`zoom`]). Reports the canvas size, what the display has and
+//! the size of text that asks for it (see [`fonts`]), and
 //! pointer presses and movement back to the app, movement at most once per
 //! pointer for each frame, and keys while a layer has the keyboard focus
 //! (see [`keys`]). The page's query string is passed on to
@@ -239,6 +239,19 @@ impl WebDisplay {
         true
     }
 
+    /// Measures the text whose size the app asked for and that changed,
+    /// and reports the sizes that differ from those last reported.
+    fn send_text_sizes(&mut self) {
+        for (layer, text) in self.scene.texts_to_measure() {
+            let Some(size) = self.fonts.text(&text) else {
+                continue;
+            };
+            if let Some(event) = self.scene.text_measured(layer, size) {
+                self.send(display_to_app::Body::TextSize(event));
+            }
+        }
+    }
+
     /// Reports a press or a pointer leaving, after any movement of the same
     /// pointer that has not been reported yet.
     fn pointer(&mut self, phase: Phase, event: &PointerEvent) {
@@ -407,10 +420,14 @@ impl WebDisplay {
         let resized = self.renderer.resize(window.device_pixel_ratio());
         if resized {
             self.send_viewport();
-            // The window may have moved to another screen.
-            self.send_capabilities();
+            // The window may have moved to another screen, whose fonts
+            // may differ.
+            if self.send_capabilities() {
+                self.scene.measure_texts_again();
+            }
         }
         self.send_moves();
+        self.send_text_sizes();
         let now = now();
         // A picture that has loaded is drawn as soon as it is uploaded, and
         // one that failed is downloaded again when its retry is due.

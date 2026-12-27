@@ -49,6 +49,10 @@ a one-line summary.
   its cells with a `fillText` of its own, centered, or condensed if it is
   wider, so that box drawing, block elements, arrows, and CJK from
   fallback fonts stay on the grid.
+- Text size reports from the web display: in each frame it measures the
+  text that asks and changed with a 2D canvas, as it rasterizes it, and
+  reports the sizes that differ; after a change of capabilities it
+  measures all of it again.
 
 ## [0.5.0] - 2026-12-27
 
