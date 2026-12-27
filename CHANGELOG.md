@@ -26,6 +26,23 @@ a one-line summary.
   (`viewwire_display::box_drawing`) for every display to share, follows
   Ghostty's. An older display draws the font's glyphs, as before. The web
   display names the feature `box-drawing`.
+- Pointer buttons, modifiers, and the wheel in the protocol. A
+  `PointerEvent` now carries `button`, the button that went down or up,
+  numbered as the W3C numbers them; `buttons`, those held; and `shift`,
+  `control`, `alt`, and `meta`. The primary button still goes down and
+  up with `PHASE_DOWN` and `PHASE_UP`; any other button with the new
+  phases `PHASE_BUTTON_DOWN` and `PHASE_BUTTON_UP`, so that an app built
+  before them, which ignores phases it does not know, does not take a
+  right click for a press. A layer that sets `wheel_events` is sent
+  `WheelEvent`s, a new message of the `oneof`, with the deltas, their
+  unit, and the modifiers, instead of the display moving gesture values
+  with the wheel; one that sets `suppress_context_menu` keeps the
+  display's platform from showing its context menu over it. An older
+  display ignores both properties and sends none of the new fields; an
+  older app ignores the fields and the message. The features are
+  `pointer-buttons` and `wheel-events`. `Props::suppress_context_menu`
+  and `Props::wheel_events` in the Rust SDK and `suppressContextMenu`
+  and `wheelEvents` in the TypeScript library set the properties.
 
 ## [0.5.1] - 2026-12-28
 

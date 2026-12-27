@@ -94,6 +94,8 @@ impl Session {
                     Phase::Cancel => PointerPhase::Cancel,
                     Phase::Move => PointerPhase::Move,
                     Phase::Leave => PointerPhase::Leave,
+                    // Not passed on yet.
+                    Phase::ButtonDown | Phase::ButtonUp => return Ok(()),
                     // Unknown phases come from a newer display.
                     Phase::Unspecified => return Ok(()),
                 };
@@ -190,6 +192,8 @@ impl Session {
                     self.app.text_size(&mut self.ui, &event);
                 }
             }
+            // Not passed on yet.
+            Some(display_to_app::Body::Wheel(_)) => {}
             // A message from a newer display.
             None => {}
         }
@@ -444,6 +448,7 @@ mod tests {
                 x,
                 y: 0.0,
                 layer_id,
+                ..Default::default()
             })),
         }
         .encode_to_vec()

@@ -67,6 +67,15 @@ export interface Props {
    * rounded corners, which flattens them into its plane. Cannot be
    * animated. */
   readonly clipsChildren?: boolean;
+  /** Whether the secondary button is the app's over the layer and its
+   * descendants, so that the display shows no context menu of its own
+   * there. Cannot be animated. */
+  readonly suppressContextMenu?: boolean;
+  /** Whether the display reports a wheel over the layer and its
+   * descendants to the app, to `SceneGraphApp.wheel` and the widget that
+   * owns the layer, instead of moving gesture values with it. Cannot be
+   * animated. */
+  readonly wheelEvents?: boolean;
 }
 
 /** Every property, in the order of the protocol's fields. */
@@ -88,6 +97,8 @@ const KEYS = [
   "backgroundImage",
   "pointerTransparent",
   "clipsChildren",
+  "suppressContextMenu",
+  "wheelEvents",
 ] as const satisfies readonly (keyof Props)[];
 
 /** What a look or a gesture binding may set. */
@@ -148,6 +159,8 @@ export function propsMessage(props: Props): LayerProperties {
       backgroundImage === undefined ? undefined : { url: backgroundImage },
     pointerTransparent: props.pointerTransparent,
     clipsChildren: props.clipsChildren,
+    suppressContextMenu: props.suppressContextMenu,
+    wheelEvents: props.wheelEvents,
   });
   checkProps(message);
   return message;

@@ -267,6 +267,7 @@ impl SceneGraphApp for RemoteApp {
                 x: event.x,
                 y: event.y,
                 layer_id: layer.copied().unwrap_or(0),
+                ..Default::default()
             },
         ));
         self.receive(ui);

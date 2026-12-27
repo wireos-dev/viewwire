@@ -72,6 +72,16 @@ pub struct Props {
     /// rounded corners, which flattens them into its plane. Cannot be
     /// animated.
     pub clips_children: Option<bool>,
+    /// Whether the secondary button is the app's over the layer and its
+    /// descendants, so that the display shows no context menu of its own
+    /// there. Cannot be animated.
+    pub suppress_context_menu: Option<bool>,
+    /// Whether the display reports a wheel over the layer and its
+    /// descendants to the app, to [`SceneGraphApp::wheel`], instead of
+    /// moving gesture values with it. Cannot be animated.
+    ///
+    /// [`SceneGraphApp::wheel`]: crate::SceneGraphApp::wheel
+    pub wheel_events: Option<bool>,
 }
 
 impl Props {
@@ -181,6 +191,16 @@ impl Props {
         self
     }
 
+    pub fn suppress_context_menu(mut self, suppress: bool) -> Self {
+        self.suppress_context_menu = Some(suppress);
+        self
+    }
+
+    pub fn wheel_events(mut self, wheel_events: bool) -> Self {
+        self.wheel_events = Some(wheel_events);
+        self
+    }
+
     fn into_message(self) -> LayerProperties {
         let message = LayerProperties {
             frame: self.frame,
@@ -200,6 +220,8 @@ impl Props {
             background_image: self.background_image.map(|url| v1::Image { url }),
             pointer_transparent: self.pointer_transparent,
             clips_children: self.clips_children,
+            suppress_context_menu: self.suppress_context_menu,
+            wheel_events: self.wheel_events,
         };
         crate::checks::props(&message);
         message
@@ -575,10 +597,18 @@ fn assert_animatable(props: &Props) {
         props.clips_children.is_none(),
         "clipping cannot be animated"
     );
+    assert!(
+        props.suppress_context_menu.is_none(),
+        "suppressing the context menu cannot be animated"
+    );
+    assert!(
+        props.wheel_events.is_none(),
+        "wheel events cannot be animated"
+    );
 }
 
 /// Which properties a message sets.
-fn present(props: &LayerProperties) -> [bool; 17] {
+fn present(props: &LayerProperties) -> [bool; 19] {
     [
         props.frame.is_some(),
         props.opacity.is_some(),
@@ -597,6 +627,8 @@ fn present(props: &LayerProperties) -> [bool; 17] {
         props.background_image.is_some(),
         props.pointer_transparent.is_some(),
         props.clips_children.is_some(),
+        props.suppress_context_menu.is_some(),
+        props.wheel_events.is_some(),
     ]
 }
 

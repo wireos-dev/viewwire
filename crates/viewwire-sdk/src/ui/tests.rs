@@ -410,6 +410,37 @@ fn rejects_animated_clipping() {
 }
 
 #[test]
+#[should_panic(expected = "wheel events cannot be animated")]
+fn rejects_animated_wheel_events() {
+    let mut ui = SceneProxy::new();
+    let layer = ui.create_layer(Props::new());
+    ui.animate(
+        layer,
+        Props::new().wheel_events(true),
+        Transition::new(100, crate::easing::LINEAR),
+    );
+}
+
+#[test]
+fn input_properties_reach_the_display() {
+    let mut ui = SceneProxy::new();
+    let mut scene = Scene::new();
+    let root = ui.create_layer(
+        Props::new()
+            .frame(rect(0.0, 0.0, 400.0, 300.0))
+            .suppress_context_menu(true)
+            .wheel_events(true),
+    );
+    ui.set_root(root);
+    apply(&mut ui, &mut scene);
+    assert!(scene.context_menu_suppressed(Some(root.get())));
+    assert_eq!(
+        scene.wheel_events_layer(Some(root.get()), false),
+        Some(root.get())
+    );
+}
+
+#[test]
 #[should_panic(expected = "blend mode cannot be animated")]
 fn rejects_animated_blend_mode() {
     let mut ui = SceneProxy::new();

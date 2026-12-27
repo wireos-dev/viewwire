@@ -91,6 +91,12 @@ export declare type DisplayToApp = Message<"viewwire.v1.DisplayToApp"> & {
      */
     value: TextSizeEvent;
     case: "textSize";
+  } | {
+    /**
+     * @generated from field: viewwire.v1.WheelEvent wheel = 7;
+     */
+    value: WheelEvent;
+    case: "wheel";
   } | { case: undefined; value?: undefined };
 };
 
@@ -400,6 +406,34 @@ export declare type LayerProperties = Message<"viewwire.v1.LayerProperties"> & {
    * @generated from field: optional bool clips_children = 17;
    */
   clipsChildren?: boolean | undefined;
+
+  /**
+   * Whether the secondary button is the app's over this layer and its
+   * descendants: while the pointer is over them, the display keeps its
+   * platform's own response to the secondary button, such as a web
+   * browser's context menu, from happening. Pointer events report the
+   * button either way. Cannot be animated: an Animate whose `to` or
+   * `from` contains it is invalid.
+   * Default: false.
+   *
+   * @generated from field: optional bool suppress_context_menu = 18;
+   */
+  suppressContextMenu?: boolean | undefined;
+
+  /**
+   * Whether the display reports a wheel over this layer and its
+   * descendants to the app, with WheelEvent, instead of handling it
+   * itself. Of the layers under the pointer, the innermost that asks for
+   * wheel events, or is the handle of a gesture value that takes the
+   * wheel (SetGestureValue.wheel), gets it: a gesture value inside a
+   * layer that asks still scrolls by itself, and a layer that asks
+   * inside a scrolling handle gets the wheel instead of it. Cannot be
+   * animated: an Animate whose `to` or `from` contains it is invalid.
+   * Default: false.
+   *
+   * @generated from field: optional bool wheel_events = 19;
+   */
+  wheelEvents?: boolean | undefined;
 };
 
 /**
@@ -2104,7 +2138,15 @@ export declare const KeyEvent_PhaseSchema: GenEnum<KeyEvent_Phase>;
 
 /**
  * A pointer (mouse, touch, or pen) went down, went up, was cancelled, moved,
- * or left the drawing area.
+ * or left the drawing area, or one of its other buttons went down or up.
+ *
+ * The primary button (the left mouse button, a touch, a pen's contact)
+ * goes down and up with PHASE_DOWN and PHASE_UP, which the display's looks
+ * and gesture values follow. Any other button, such as the secondary
+ * (right) or the middle button, goes down and up with PHASE_BUTTON_DOWN
+ * and PHASE_BUTTON_UP, which an app built before them ignores, and which
+ * nothing on the display follows. A pointer is down from the first
+ * button that goes down to the last that goes up.
  *
  * After a pointer goes down, the display reports it moving and going up or
  * being cancelled even if that happens outside the drawing area.
@@ -2163,6 +2205,51 @@ export declare type PointerEvent = Message<"viewwire.v1.PointerEvent"> & {
    * @generated from field: uint32 layer_id = 5;
    */
   layerId: number;
+
+  /**
+   * The button that went down or up, numbered as the W3C Pointer Events
+   * specification numbers PointerEvent.button: 0 the primary, 1 the
+   * middle (auxiliary), 2 the secondary, 3 back, 4 forward, 5 a pen's
+   * eraser, and higher numbers other buttons. 0 with PHASE_DOWN and
+   * PHASE_UP, above 0 with PHASE_BUTTON_DOWN and PHASE_BUTTON_UP, and 0
+   * with any other phase. At most 31.
+   *
+   * @generated from field: uint32 button = 6;
+   */
+  button: number;
+
+  /**
+   * The buttons held after the event: bit n (1 << n) for button n as
+   * `button` numbers them, so 1 is the primary, 2 the middle, and 4 the
+   * secondary button. A display that does not send it, being older,
+   * sends 0.
+   *
+   * @generated from field: uint32 buttons = 7;
+   */
+  buttons: number;
+
+  /**
+   * The modifier keys held during the event, as in KeyEvent. A display
+   * older than them sends false.
+   *
+   * @generated from field: bool shift = 8;
+   */
+  shift: boolean;
+
+  /**
+   * @generated from field: bool control = 9;
+   */
+  control: boolean;
+
+  /**
+   * @generated from field: bool alt = 10;
+   */
+  alt: boolean;
+
+  /**
+   * @generated from field: bool meta = 11;
+   */
+  meta: boolean;
 };
 
 /**
@@ -2213,12 +2300,151 @@ export enum PointerEvent_Phase {
    * @generated from enum value: PHASE_LEAVE = 5;
    */
   LEAVE = 5,
+
+  /**
+   * A button other than the primary went down or up; `button` says
+   * which. The app must not rely on an up for every down: a platform may
+   * take the pointer, as a browser's context menu does.
+   *
+   * @generated from enum value: PHASE_BUTTON_DOWN = 6;
+   */
+  BUTTON_DOWN = 6,
+
+  /**
+   * @generated from enum value: PHASE_BUTTON_UP = 7;
+   */
+  BUTTON_UP = 7,
 }
 
 /**
  * Describes the enum viewwire.v1.PointerEvent.Phase.
  */
 export declare const PointerEvent_PhaseSchema: GenEnum<PointerEvent_Phase>;
+
+/**
+ * A wheel, or a trackpad's scrolling, turned over a layer that asks for
+ * wheel events (LayerProperties.wheel_events). The display sends one only
+ * to the innermost layer under the pointer that asks, and only if no
+ * handle of a gesture value that takes the wheel is closer to the pointer.
+ *
+ * The display adds up the turns of a wheel and sends at most one event
+ * for each frame it shows, and holds them back while earlier messages are
+ * still waiting to be sent, so a fast wheel does not flood the
+ * connection. Turns that differ in layer, delta mode, or modifiers are
+ * not added up: the display sends what it has added before the next. A
+ * wheel event is never reordered with presses: turns before a down, up,
+ * or cancel are sent before it.
+ *
+ * A trackpad's pinch comes, as browsers report it, as a vertical wheel
+ * with `control` set. The display passes deltas as its platform gives
+ * them, and does not turn a vertical wheel with Shift into a horizontal
+ * one; some platforms do that themselves.
+ *
+ * The display must not send, and the app must drop, an event that breaks
+ * a limit given below.
+ *
+ * @generated from message viewwire.v1.WheelEvent
+ */
+export declare type WheelEvent = Message<"viewwire.v1.WheelEvent"> & {
+  /**
+   * The layer that asked for wheel events. Never 0. The app must not
+   * trust it: it can name a layer that was just removed.
+   *
+   * @generated from field: uint32 layer_id = 1;
+   */
+  layerId: number;
+
+  /**
+   * Position of the pointer in logical pixels relative to the top-left
+   * corner of the drawing area, when the last of the turns added up came.
+   *
+   * @generated from field: float x = 2;
+   */
+  x: number;
+
+  /**
+   * @generated from field: float y = 3;
+   */
+  y: number;
+
+  /**
+   * How far the wheel turned, along x (positive to scroll right) and y
+   * (positive to scroll down), in the unit `delta_mode` names. Each is
+   * finite and at most 1,000,000 in magnitude.
+   *
+   * @generated from field: float delta_x = 4;
+   */
+  deltaX: number;
+
+  /**
+   * @generated from field: float delta_y = 5;
+   */
+  deltaY: number;
+
+  /**
+   * @generated from field: viewwire.v1.WheelEvent.DeltaMode delta_mode = 6;
+   */
+  deltaMode: WheelEvent_DeltaMode;
+
+  /**
+   * The modifier keys held during the turns, as in KeyEvent.
+   *
+   * @generated from field: bool shift = 7;
+   */
+  shift: boolean;
+
+  /**
+   * @generated from field: bool control = 8;
+   */
+  control: boolean;
+
+  /**
+   * @generated from field: bool alt = 9;
+   */
+  alt: boolean;
+
+  /**
+   * @generated from field: bool meta = 10;
+   */
+  meta: boolean;
+};
+
+/**
+ * Describes the message viewwire.v1.WheelEvent.
+ * Use `create(WheelEventSchema)` to create a new message.
+ */
+export declare const WheelEventSchema: GenMessage<WheelEvent>;
+
+/**
+ * @generated from enum viewwire.v1.WheelEvent.DeltaMode
+ */
+export enum WheelEvent_DeltaMode {
+  /**
+   * Logical pixels, as a trackpad and most wheels report.
+   *
+   * @generated from enum value: DELTA_MODE_PIXEL = 0;
+   */
+  PIXEL = 0,
+
+  /**
+   * Lines, of a size the app chooses, as some wheels report.
+   *
+   * @generated from enum value: DELTA_MODE_LINE = 1;
+   */
+  LINE = 1,
+
+  /**
+   * Pages, of a size the app chooses.
+   *
+   * @generated from enum value: DELTA_MODE_PAGE = 2;
+   */
+  PAGE = 2,
+}
+
+/**
+ * Describes the enum viewwire.v1.WheelEvent.DeltaMode.
+ */
+export declare const WheelEvent_DeltaModeSchema: GenEnum<WheelEvent_DeltaMode>;
 
 /**
  * A rectangle. Units are logical pixels: the display scales them by the pixel

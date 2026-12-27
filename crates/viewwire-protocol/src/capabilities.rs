@@ -16,6 +16,13 @@ pub const TEXT_SIZE_REPORTS: &str = "text-size-reports";
 /// fixed-pitch text as shapes that fill the cell, and honors
 /// `Text.cell_height`.
 pub const BOX_DRAWING: &str = "box-drawing";
+/// The display reports which button of a pointer went down or up, other
+/// buttons than the primary with their own phases, the buttons held,
+/// and the modifier keys, and honors `suppress_context_menu`.
+pub const POINTER_BUTTONS: &str = "pointer-buttons";
+/// The display sends wheel events to layers that ask for them with
+/// `wheel_events`.
+pub const WHEEL_EVENTS: &str = "wheel-events";
 
 /// The most feature names in `Capabilities.features`.
 pub const MAX_FEATURES: usize = 64;

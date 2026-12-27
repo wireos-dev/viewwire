@@ -8,7 +8,7 @@ pub use viewwire_protocol::v1::FontMetrics;
 /// [`Capabilities::has`].
 pub mod feature {
     pub use viewwire_protocol::capabilities::{
-        BOX_DRAWING, FIXED_PITCH_TEXT, KEYS, TEXT_SIZE_REPORTS,
+        BOX_DRAWING, FIXED_PITCH_TEXT, KEYS, POINTER_BUTTONS, TEXT_SIZE_REPORTS, WHEEL_EVENTS,
     };
 }
 

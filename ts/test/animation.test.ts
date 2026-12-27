@@ -94,6 +94,15 @@ test("rejects animated clipping", () => {
   );
 });
 
+test("rejects animated input properties", () => {
+  expect(animating({ suppressContextMenu: true })).toThrow(
+    "suppressing the context menu cannot be animated",
+  );
+  expect(animating({ wheelEvents: true })).toThrow(
+    "wheel events cannot be animated",
+  );
+});
+
 test("rejects animated blend mode", () => {
   expect(animating({ blendMode: BlendMode.ADD })).toThrow(
     "blend mode cannot be animated",

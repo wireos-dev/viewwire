@@ -53,6 +53,8 @@ function assertAnimatable(props: Props): void {
     [props.backgroundImage, "background image"],
     [props.pointerTransparent, "pointer transparency"],
     [props.clipsChildren, "clipping"],
+    [props.suppressContextMenu, "suppressing the context menu"],
+    [props.wheelEvents, "wheel events"],
   ];
   for (const [value, what] of fixed) {
     if (value !== undefined) {

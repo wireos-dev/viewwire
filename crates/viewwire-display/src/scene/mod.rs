@@ -19,6 +19,7 @@ mod draw;
 mod gestures;
 mod keys;
 mod looks;
+mod pointer;
 mod text_sizes;
 mod transaction;
 
@@ -62,6 +63,12 @@ struct Layer {
     /// Whether presses pass through the layer itself.
     pointer_transparent: bool,
     clips_children: bool,
+    /// Whether the secondary button is the app's over the layer and its
+    /// descendants.
+    suppress_context_menu: bool,
+    /// Whether the app hears the wheel over the layer and its
+    /// descendants.
+    wheel_events: bool,
     frame_animation: Option<Animation<Rect>>,
     opacity_animation: Option<Animation<f32>>,
     background_color_animation: Option<Animation<Color>>,
@@ -103,6 +110,8 @@ impl Default for Layer {
             background_image: None,
             pointer_transparent: false,
             clips_children: false,
+            suppress_context_menu: false,
+            wheel_events: false,
             frame_animation: None,
             opacity_animation: None,
             background_color_animation: None,
@@ -165,6 +174,12 @@ impl Layer {
         }
         if let Some(clips) = properties.clips_children {
             self.clips_children = clips;
+        }
+        if let Some(suppress) = properties.suppress_context_menu {
+            self.suppress_context_menu = suppress;
+        }
+        if let Some(wheel) = properties.wheel_events {
+            self.wheel_events = wheel;
         }
         if let Some(shadow) = properties.shadow {
             self.shadow = shadow;

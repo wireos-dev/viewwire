@@ -54,9 +54,11 @@ test("every property reaches the wire", () => {
     backgroundImage: "/a.png",
     pointerTransparent: true,
     clipsChildren: true,
+    suppressContextMenu: true,
+    wheelEvents: true,
   };
   expect(present(everything).every(Boolean)).toBe(true);
-  expect(present(everything).length).toBe(17);
+  expect(present(everything).length).toBe(19);
   const message = sent(everything);
   expect(message.frame).toMatchObject(rect(1, 2, 3, 4));
   expect(message.text?.content).toBe("Hi");
@@ -69,6 +71,8 @@ test("every property reaches the wire", () => {
   expect(message.subtreeEffect?.kind.case).toBe("lens");
   expect(message.backgroundImage?.url).toBe("/a.png");
   expect(message.clipsChildren).toBe(true);
+  expect(message.suppressContextMenu).toBe(true);
+  expect(message.wheelEvents).toBe(true);
 });
 
 test("what properties are set can be compared", () => {

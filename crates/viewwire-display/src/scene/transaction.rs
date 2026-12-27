@@ -323,6 +323,12 @@ impl Txn<'_> {
         if to.clips_children.is_some() || from.clips_children.is_some() {
             return Err(Error::NotAnimatable(op.layer_id, "clips_children"));
         }
+        if to.suppress_context_menu.is_some() || from.suppress_context_menu.is_some() {
+            return Err(Error::NotAnimatable(op.layer_id, "suppress_context_menu"));
+        }
+        if to.wheel_events.is_some() || from.wheel_events.is_some() {
+            return Err(Error::NotAnimatable(op.layer_id, "wheel_events"));
+        }
         if to.blend_mode.is_some() || from.blend_mode.is_some() {
             return Err(Error::NotAnimatable(op.layer_id, "blend_mode"));
         }

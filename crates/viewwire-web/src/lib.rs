@@ -377,7 +377,7 @@ impl WebDisplay {
             Phase::Up => Some(PointerPhase::Up),
             Phase::Cancel => Some(PointerPhase::Cancel),
             Phase::Leave => Some(PointerPhase::Leave),
-            Phase::Unspecified => None,
+            Phase::ButtonDown | Phase::ButtonUp | Phase::Unspecified => None,
         };
         let layer = (layer_id != 0).then_some(layer_id);
         if let Some(looks_phase) = looks_phase
@@ -393,6 +393,7 @@ impl WebDisplay {
             x,
             y,
             layer_id,
+            ..Default::default()
         }));
         self.send_gestures();
     }

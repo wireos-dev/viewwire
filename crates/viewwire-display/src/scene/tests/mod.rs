@@ -11,6 +11,7 @@ mod effects;
 mod gestures;
 mod keys;
 mod looks;
+mod pointer;
 mod space;
 mod text_sizes;
 mod tree;

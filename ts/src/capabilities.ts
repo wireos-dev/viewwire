@@ -23,6 +23,12 @@ export const Feature = {
    * fixed-pitch text as shapes that fill the cell, and honors
    * `cellHeight`. */
   BOX_DRAWING: "box-drawing",
+  /** The display reports which button of a pointer went down or up, the
+   * buttons held, and the modifiers, and honors `suppressContextMenu`. */
+  POINTER_BUTTONS: "pointer-buttons",
+  /** The display sends wheel events to layers that ask with
+   * `wheelEvents`. */
+  WHEEL_EVENTS: "wheel-events",
 } as const;
 
 export const MAX_FEATURES = 64;

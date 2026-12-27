@@ -238,6 +238,8 @@ pub(crate) struct Properties {
     pub background_image: Option<Option<Arc<str>>>,
     pub pointer_transparent: Option<bool>,
     pub clips_children: Option<bool>,
+    pub suppress_context_menu: Option<bool>,
+    pub wheel_events: Option<bool>,
 }
 
 impl Properties {
@@ -302,13 +304,15 @@ impl Properties {
                 .transpose()?,
             pointer_transparent: message.pointer_transparent,
             clips_children: message.clips_children,
+            suppress_context_menu: message.suppress_context_menu,
+            wheel_events: message.wheel_events,
         })
     }
 
     /// The name of the first property that is set, in the order of
     /// [`Properties::present`], or an empty string if none is.
     pub fn first_name(&self) -> &'static str {
-        const NAMES: [&str; 17] = [
+        const NAMES: [&str; 19] = [
             "frame",
             "opacity",
             "background_color",
@@ -326,6 +330,8 @@ impl Properties {
             "background_image",
             "pointer_transparent",
             "clips_children",
+            "suppress_context_menu",
+            "wheel_events",
         ];
         self.present()
             .iter()
@@ -335,7 +341,7 @@ impl Properties {
 
     /// Which properties are set, one flag each, for comparing the sets of
     /// properties that two messages set.
-    pub fn present(&self) -> [bool; 17] {
+    pub fn present(&self) -> [bool; 19] {
         [
             self.frame.is_some(),
             self.opacity.is_some(),
@@ -354,6 +360,8 @@ impl Properties {
             self.background_image.is_some(),
             self.pointer_transparent.is_some(),
             self.clips_children.is_some(),
+            self.suppress_context_menu.is_some(),
+            self.wheel_events.is_some(),
         ]
     }
 
@@ -375,6 +383,8 @@ impl Properties {
             && self.background_image.is_none()
             && self.pointer_transparent.is_none()
             && self.clips_children.is_none()
+            && self.suppress_context_menu.is_none()
+            && self.wheel_events.is_none()
     }
 }
 
