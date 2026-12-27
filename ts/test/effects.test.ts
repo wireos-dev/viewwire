@@ -116,6 +116,7 @@ test("text is left-aligned, centered, and in the default font", () => {
     horizontalAlignment: HorizontalAlignment.RIGHT,
     verticalAlignment: VerticalAlignment.TOP,
     cellWidth: 0,
+    reportSize: false,
   });
 });
 
@@ -123,4 +124,9 @@ test("text with a cell width is fixed-pitch", () => {
   const grid = textMessage({ content: "ls", cellWidth: 9 });
   expect(grid.cellWidth).toBe(9);
   expect(textMessage({ content: "ls" }).cellWidth).toBe(0);
+});
+
+test("text asks for its size only if it says so", () => {
+  expect(textMessage({ content: "a", reportSize: true }).reportSize).toBe(true);
+  expect(textMessage({ content: "a" }).reportSize).toBe(false);
 });

@@ -29,8 +29,11 @@ impl Scene {
                 return Err(error);
             }
         }
+        let touched: Vec<u32> = txn.journal.layers.into_keys().collect();
         // Layers may have moved under the pointers, or gained or lost looks.
         self.update_looks(now);
+        // Text whose size the app asked for may have changed.
+        self.note_text_changes(touched);
         Ok(())
     }
 }

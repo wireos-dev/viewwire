@@ -162,7 +162,7 @@ impl Session {
                 }
             }
             // Not dispatched yet.
-            Some(display_to_app::Body::Capabilities(_)) => {}
+            Some(display_to_app::Body::Capabilities(_) | display_to_app::Body::TextSize(_)) => {}
             // A message from a newer display.
             None => {}
         }

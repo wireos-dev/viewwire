@@ -33,6 +33,7 @@ message DisplayToApp {
     GestureEvent gesture = 3;
     KeyEvent key = 4;
     Capabilities capabilities = 5;
+    TextSizeEvent text_size = 6;
   }
 }
 
@@ -471,6 +472,11 @@ message Text {
   // the text out with the font's own advances. Negative or above 1024 is
   // invalid.
   float cell_width = 5;
+
+  // Whether the display reports the size this text takes, with
+  // TextSizeEvent. Without it, it reports nothing, so text costs no
+  // traffic back unless the app asks.
+  bool report_size = 6;
 }
 
 // A font request. The display uses the closest font it has: if it does not
@@ -924,8 +930,8 @@ message FontMetrics {
   float descent = 4;
 
   // The height of the line box that the display gives a line of text in
-  // this font, which VerticalAlignment places. At least ascent plus
-  // descent.
+  // this font, which VerticalAlignment places and TextSizeEvent reports
+  // as the height. At least ascent plus descent.
   float line_height = 5;
 }
 
@@ -954,6 +960,46 @@ message GestureEvent {
   // measures the old one, so `value * span`, how far the value is from its
   // start, is what stays true across such a change.
   float span = 4;
+}
+
+// The size that the text of a layer takes, laid out by the display, for
+// text that asks with Text.report_size. The display sends it once it has
+// laid the text out, whether or not the layer is displayed, and again
+// whenever the size differs from the last it reported for the layer: when
+// the content, the font, or the cell width changes it, when a font
+// finishes loading, or when the display's fonts change (Capabilities). It
+// sends at most one for each layer for each frame. Text that stops
+// asking, is removed, or whose layer is removed is forgotten: asking
+// again reports again.
+//
+// Reports come asynchronously, after the transaction that set the text,
+// so one can describe text that the app has since replaced; a report for
+// the new text follows if its size differs. The last report the app has
+// for a layer is the size of the text the display shows, once the
+// display has applied what the app sent.
+//
+// The display must not send, and the app must drop, an event that breaks
+// a limit given below.
+message TextSizeEvent {
+  // The layer. Never 0. The app must not trust it: it can name a layer
+  // that was just removed.
+  uint32 layer_id = 1;
+
+  // How wide the text is, in logical pixels: its advance, which the
+  // horizontal alignment places, or for fixed-pitch text the width of its
+  // cells.
+  float width = 2;
+
+  // How high its line box is, in logical pixels, which the vertical
+  // alignment places.
+  float height = 3;
+
+  // The distance from the top of the line box down to the baseline, in
+  // logical pixels.
+  float baseline = 4;
+
+  // Each of width, height, and baseline is finite, from 0 to 1,000,000,
+  // and baseline is at most height.
 }
 
 // A key of a keyboard went down or up while a layer had the keyboard focus

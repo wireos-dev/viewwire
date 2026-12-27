@@ -85,6 +85,12 @@ export declare type DisplayToApp = Message<"viewwire.v1.DisplayToApp"> & {
      */
     value: Capabilities;
     case: "capabilities";
+  } | {
+    /**
+     * @generated from field: viewwire.v1.TextSizeEvent text_size = 6;
+     */
+    value: TextSizeEvent;
+    case: "textSize";
   } | { case: undefined; value?: undefined };
 };
 
@@ -925,6 +931,15 @@ export declare type Text = Message<"viewwire.v1.Text"> & {
    * @generated from field: float cell_width = 5;
    */
   cellWidth: number;
+
+  /**
+   * Whether the display reports the size this text takes, with
+   * TextSizeEvent. Without it, it reports nothing, so text costs no
+   * traffic back unless the app asks.
+   *
+   * @generated from field: bool report_size = 6;
+   */
+  reportSize: boolean;
 };
 
 /**
@@ -1778,8 +1793,8 @@ export declare type FontMetrics = Message<"viewwire.v1.FontMetrics"> & {
 
   /**
    * The height of the line box that the display gives a line of text in
-   * this font, which VerticalAlignment places. At least ascent plus
-   * descent.
+   * this font, which VerticalAlignment places and TextSizeEvent reports
+   * as the height. At least ascent plus descent.
    *
    * @generated from field: float line_height = 5;
    */
@@ -1868,6 +1883,69 @@ export enum GestureEvent_Phase {
  * Describes the enum viewwire.v1.GestureEvent.Phase.
  */
 export declare const GestureEvent_PhaseSchema: GenEnum<GestureEvent_Phase>;
+
+/**
+ * The size that the text of a layer takes, laid out by the display, for
+ * text that asks with Text.report_size. The display sends it once it has
+ * laid the text out, whether or not the layer is displayed, and again
+ * whenever the size differs from the last it reported for the layer: when
+ * the content, the font, or the cell width changes it, when a font
+ * finishes loading, or when the display's fonts change (Capabilities). It
+ * sends at most one for each layer for each frame. Text that stops
+ * asking, is removed, or whose layer is removed is forgotten: asking
+ * again reports again.
+ *
+ * Reports come asynchronously, after the transaction that set the text,
+ * so one can describe text that the app has since replaced; a report for
+ * the new text follows if its size differs. The last report the app has
+ * for a layer is the size of the text the display shows, once the
+ * display has applied what the app sent.
+ *
+ * The display must not send, and the app must drop, an event that breaks
+ * a limit given below.
+ *
+ * @generated from message viewwire.v1.TextSizeEvent
+ */
+export declare type TextSizeEvent = Message<"viewwire.v1.TextSizeEvent"> & {
+  /**
+   * The layer. Never 0. The app must not trust it: it can name a layer
+   * that was just removed.
+   *
+   * @generated from field: uint32 layer_id = 1;
+   */
+  layerId: number;
+
+  /**
+   * How wide the text is, in logical pixels: its advance, which the
+   * horizontal alignment places, or for fixed-pitch text the width of its
+   * cells.
+   *
+   * @generated from field: float width = 2;
+   */
+  width: number;
+
+  /**
+   * How high its line box is, in logical pixels, which the vertical
+   * alignment places.
+   *
+   * @generated from field: float height = 3;
+   */
+  height: number;
+
+  /**
+   * The distance from the top of the line box down to the baseline, in
+   * logical pixels.
+   *
+   * @generated from field: float baseline = 4;
+   */
+  baseline: number;
+};
+
+/**
+ * Describes the message viewwire.v1.TextSizeEvent.
+ * Use `create(TextSizeEventSchema)` to create a new message.
+ */
+export declare const TextSizeEventSchema: GenMessage<TextSizeEvent>;
 
 /**
  * A key of a keyboard went down or up while a layer had the keyboard focus

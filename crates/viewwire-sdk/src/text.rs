@@ -62,6 +62,9 @@ pub struct Text {
     /// each glyph comes from. 0, the default, lays the text out with the
     /// font's own advances. At most 1024.
     pub cell_width: f32,
+    /// Whether the display reports the size the text takes, in a
+    /// `TextSizeEvent`.
+    pub report_size: bool,
 }
 
 impl Text {
@@ -94,6 +97,13 @@ impl Text {
         self
     }
 
+    /// Asks the display to report the size the text takes; see
+    /// [`Text::report_size`].
+    pub fn report_size(mut self) -> Text {
+        self.report_size = true;
+        self
+    }
+
     pub(crate) fn into_message(self) -> v1::Text {
         v1::Text {
             content: self.content,
@@ -106,6 +116,7 @@ impl Text {
             horizontal_alignment: self.horizontal_alignment.into(),
             vertical_alignment: self.vertical_alignment.into(),
             cell_width: self.cell_width,
+            report_size: self.report_size,
         }
     }
 }

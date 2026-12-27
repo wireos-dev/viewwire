@@ -1,7 +1,8 @@
 //! The scene graph, a tree of layers, as the display knows it: [`Scene`]
 //! holds the layers, `transaction` applies what the app sends, `looks`
-//! follows the pointers to show hover and pressed looks, and `draw`
-//! turns what is displayed into draw commands and hit tests presses.
+//! follows the pointers to show hover and pressed looks, `draw` turns
+//! what is displayed into draw commands and hit tests presses, and
+//! `text_sizes` says which text to measure for the app.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -18,6 +19,7 @@ mod draw;
 mod gestures;
 mod keys;
 mod looks;
+mod text_sizes;
 mod transaction;
 
 #[cfg(test)]
@@ -26,6 +28,8 @@ mod tests;
 pub use draw::{Clip, DrawCommand, Eye, Highlight, MAX_CLIPS, Quad};
 pub use gestures::{GestureEvent, GesturePhase, MAX_BINDINGS, MAX_SNAP_POINTS};
 pub use looks::PointerPhase;
+pub use text_sizes::TextExtent;
+use text_sizes::TextSizes;
 
 /// The default text color: opaque black.
 const BLACK: Color = Color {
@@ -275,6 +279,8 @@ pub struct Scene {
     wheeled: Option<u32>,
     /// The layer that has the keyboard focus, if any.
     keyboard_focus: Option<u32>,
+    /// Text whose size the app asked for.
+    text_sizes: TextSizes,
 }
 
 /// The most layers a scene holds, which bounds the memory an app can make

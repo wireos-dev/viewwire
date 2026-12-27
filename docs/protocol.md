@@ -147,6 +147,10 @@ The text is as wide as its cells, and the horizontal alignment places
 that width. Without a cell width, or with 0, text is laid out with the
 font's own advances.
 
+**Size reports.** Text that sets `report_size` asks the display for the
+size it takes: see [Text sizes](#text-sizes). Other text costs no
+traffic back.
+
 #### Design notes
 
 - **The display shapes and rasterizes text.** Text stays sharp at any pixel
@@ -176,6 +180,12 @@ font's own advances.
   box-drawing lines, whose glyphs span their advance, still meet at the
   cell's edges. A narrower glyph is centered, as terminals center an
   ideograph in its two cells.
+- **Sizes are reported, not asked for.** The app does not ask the
+  display to measure a string and wait for the answer: that is a round
+  trip for every layout, and the answer would be stale whenever a font
+  loads. Text that asks is measured whenever it is laid out, and its
+  size comes back when it changes. See
+  [font-rendering.md](font-rendering.md) for the options weighed.
 - **Text is not animated, its color is.** Interpolating between strings or
   fonts has no useful meaning. Keeping the color separate from `Text` lets
   `Animate` reuse `LayerProperties` unchanged, and a display can draw text as a
@@ -879,7 +889,7 @@ display, at the cost of features the display does not have.
 
 ## Input
 
-The display reports five things to the app.
+The display reports six things to the app.
 
 **`Viewport`** is the size of the drawing area in logical pixels. The display
 sends it as the first message on every connection, so the app can lay out
@@ -908,6 +918,9 @@ its start, is what the app can rely on.
 
 **`KeyEvent`** reports a key going down or up while a layer has the
 keyboard focus; see [Keys](#keys).
+
+**`TextSizeEvent`** reports the size that the text of a layer takes, for
+text that asks for it; see [Text sizes](#text-sizes).
 
 Movement is reported while a pointer is down, for dragging, and while it is
 not, for hovering with a mouse or a pen. A pointer that is not down and
@@ -1086,6 +1099,7 @@ supports it:
 |---|---|
 | `keys` | Sends key events while a layer has the keyboard focus ([Keys](#keys)) |
 | `fixed-pitch-text` | Places text that has a cell width on a grid of cells ([Text](#text)) |
+| `text-size-reports` | Reports the size of text that asks for it ([Text sizes](#text-sizes)) |
 
 A name the app does not know comes from a newer display, and is
 ignored. A display that sends no `Capabilities` is older than them, and
@@ -1133,6 +1147,35 @@ app drops a message that breaks one.
   in millimeters must know when it cannot; an explicit "unknown" says so,
   where a default of 96 would silently be wrong.
 
+### Text sizes
+
+The display lays text out with its own fonts, so only it knows how large
+the text is. For a layer whose text sets `report_size`, it sends a
+`TextSizeEvent` with the text's `width`, its advance, or for fixed-pitch
+text the width of its cells; its `height`, the line box; and its
+`baseline`, from the top of the line box, all in logical pixels. It
+sends one once it has laid the text out, whether or not the layer is
+displayed, and another whenever the size differs from the last one it
+reported for that layer: when the content, the font, or the cell width
+changes it, when a font finishes loading, or when its fonts change. At
+most one goes for each layer in each frame. Text that stops asking, or
+is removed with its layer, is forgotten, and asking again reports again.
+
+A report comes after the transaction that set the text, so it can
+describe text the app has replaced in the meantime; if the new text's
+size differs, its own report follows. So the last report the app holds
+for a layer is the size of the text the display shows, once the display
+has applied what the app sent. Each value is finite, from 0 to
+1,000,000, with the baseline at most the height; the display sends no
+report that breaks this, and the app drops one that does. The
+`layer_id` is never 0, and the app must not trust it, as for any event.
+
+A host that shows other apps passes each report on to the app whose
+layer it names, as it does a key, and to no other.
+
+The web display measures text with the same 2D canvas it draws text
+with, at the size it draws it, in the frame after the transaction.
+
 ### The app validates input
 
 The trust boundary runs both ways (philosophy, principle 6). The app must
@@ -1152,7 +1195,7 @@ The following are deliberately left out of this first version:
 - Images other than backgrounds, video, notification to the app when an
   image loads, custom drawing (see [open-questions.md](open-questions.md)),
   and multi-line or rich text
-- Text measurement reported to the app, and font files sent by the app
+- Font files sent by the app ([font-rendering.md](font-rendering.md))
 - Notification to the app when an animation finishes
 - Text from an input method editor, pasted text, and raising a soft
   keyboard (see [open-questions.md](open-questions.md))

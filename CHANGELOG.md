@@ -31,6 +31,14 @@ a one-line summary.
   ignores it and lays the text out with the font's own advances; the
   feature `fixed-pitch-text` says that a display has it. `Text::cell_width`
   in the Rust SDK and `cellWidth` in the TypeScript library set it.
+- Text size reports
+  ([design decision 28](docs/design-decisions.md#28-the-display-reports-the-size-of-text-that-asks-for-it)):
+  text that sets `report_size` asks the display for the size it takes,
+  and the display sends a `TextSizeEvent` with the width, the height, and
+  the baseline once it has laid the text out and again whenever that size
+  changes. Other text costs no traffic back. Both additions are new
+  fields, which an older display or app ignores; the feature
+  `text-size-reports` says that a display has them.
 
 ## [0.5.0] - 2026-12-27
 

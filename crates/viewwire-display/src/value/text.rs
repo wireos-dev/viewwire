@@ -100,6 +100,9 @@ pub struct Text {
     /// the display places on a grid of cells; see [`cells`]. `None` lays
     /// the text out with the font's own advances. Never 0.
     pub cell_width: Option<f32>,
+    /// Whether the app asked the display to report the size of the text;
+    /// see [`Scene::texts_to_measure`](crate::Scene::texts_to_measure).
+    pub report_size: bool,
 }
 
 impl Text {
@@ -173,5 +176,6 @@ pub(crate) fn text_from_message(text: &v1::Text) -> Result<Option<Arc<Text>>, Er
         horizontal_alignment,
         vertical_alignment,
         cell_width: (cell_width > 0.0).then_some(cell_width),
+        report_size: text.report_size,
     })))
 }

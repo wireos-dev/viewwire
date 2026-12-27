@@ -12,6 +12,7 @@ mod gestures;
 mod keys;
 mod looks;
 mod space;
+mod text_sizes;
 mod tree;
 
 fn rect(x: f32, y: f32, width: f32, height: f32) -> v1::Rect {

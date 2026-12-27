@@ -10,6 +10,8 @@ use crate::v1::{Capabilities, FontMetrics};
 pub const KEYS: &str = "keys";
 /// The display places text with a cell width on a grid of cells.
 pub const FIXED_PITCH_TEXT: &str = "fixed-pitch-text";
+/// The display reports the size of text that asks for it.
+pub const TEXT_SIZE_REPORTS: &str = "text-size-reports";
 
 /// The most feature names in `Capabilities.features`.
 pub const MAX_FEATURES: usize = 64;
