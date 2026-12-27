@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import type { PointerPhase } from "../../src/index.ts";
 import { Drag } from "../../src/widgets/drag.ts";
 import type { WidgetPointer } from "../../src/widgets/widget.ts";
+import { PLAIN } from "../helpers.ts";
 
 function event(
   phase: PointerPhase,
@@ -9,7 +10,7 @@ function event(
   [x, y]: [number, number],
   inside = true,
 ): WidgetPointer {
-  return { phase, pointerId, x, y, inside, layer: undefined };
+  return { phase, pointerId, x, y, inside, layer: undefined, ...PLAIN };
 }
 
 test("small movements are not a drag", () => {

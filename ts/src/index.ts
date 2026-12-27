@@ -177,6 +177,7 @@ export {
   type WidgetId,
   WidgetMut,
   type WidgetPointer,
+  type WidgetWheel,
   type WidgetRef,
   type WidgetView,
 } from "./widgets/widget.ts";

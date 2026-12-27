@@ -121,6 +121,19 @@ export class Display {
     return this.scene.wheel(layer, x, y, now);
   }
 
+  /** The layer a wheel over `layer`, or over none if it is 0, is sent
+   * to as wheel events, or 0 if the display moves gesture values with it
+   * instead. */
+  wheelEventsLayer(layer: number, control: boolean): number {
+    return this.scene.wheelEventsLayer(layer, control);
+  }
+
+  /** Whether the display keeps the platform's context menu away over a
+   * layer, or over none if it is 0. */
+  contextMenuSuppressed(layer: number): boolean {
+    return this.scene.contextMenuSuppressed(layer);
+  }
+
   /** Follows a pointer event at `now`, as the display does before it
    * reports the event to the app: looks begin and end, and gesture
    * values are dragged. `layer` is the layer under the pointer, or 0.

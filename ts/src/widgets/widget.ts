@@ -4,8 +4,10 @@ import type { Transition } from "../animation.ts";
 import type {
   GestureEvent,
   KeyEvent,
+  Modifiers,
   PointerPhase,
   TextSizeEvent,
+  WheelEvent,
 } from "../app.ts";
 import type { LayerId } from "../layer-id.ts";
 import type { SceneProxy } from "../scene-proxy.ts";
@@ -64,6 +66,15 @@ export interface Widget<Msg> {
    * `SceneGraphApp.textSize`. A widget that lays itself out by it calls
    * `cx.requestLayout`; the tree is laid out after the call. */
   textSize?: (cx: EventCx<Msg>, event: TextSizeEvent) => void;
+
+  /** Called for a wheel over one of the widget's layers that asks for
+   * wheel events with `wheelEvents`, or over a layer within one, as the
+   * display adds them up between frames; see `SceneGraphApp.wheel`. A
+   * widget that wants the wheel raw sets `wheelEvents` on one of its
+   * layers, and over that layer the display sends the wheel here instead
+   * of moving the gesture values that take it, such as a scroll view's.
+   */
+  wheel?: (cx: EventCx<Msg>, event: WidgetWheel) => void;
 
   /** Called when a pointer that is not down enters or leaves the widget,
    * or one of its descendants. */
@@ -146,9 +157,10 @@ export type WidgetId = number & { readonly [brand]: "WidgetId" };
 export type WidgetRef<T> = WidgetId & { readonly [kind]: () => T };
 
 /** A pointer event as a widget sees it. */
-export interface WidgetPointer {
-  /** `"down"`, `"move"`, `"up"`, or `"cancel"`; leaving is reported
-   * through `Widget.hover`. */
+export interface WidgetPointer extends Modifiers {
+  /** `"down"`, `"move"`, `"up"`, or `"cancel"`, of the primary button;
+   * leaving is reported through `Widget.hover`, and the other buttons
+   * are not reported to widgets yet. */
   readonly phase: PointerPhase;
   readonly pointerId: number;
   /** Position in the widget's coordinates, through frames only: a widget
@@ -160,6 +172,15 @@ export interface WidgetPointer {
   /** The layer the display found under the pointer, which may be one the
    * widget made itself, or a descendant's; `undefined` over nothing. */
   readonly layer: LayerId | undefined;
+  /** The buttons held after the event, as `PointerEvent.buttons`. */
+  readonly buttons: number;
+}
+
+/** A wheel event, in the widget's coordinates; see `Widget.wheel`. */
+export interface WidgetWheel extends Omit<WheelEvent, "x" | "y"> {
+  /** Position in the widget's coordinates, through frames only. */
+  readonly x: number;
+  readonly y: number;
 }
 
 /**

@@ -17,11 +17,14 @@ import {
   GestureEvent_Phase,
   KeyEvent_Phase,
   PointerEvent_Phase,
+  WheelEvent_DeltaMode,
 } from "../gen/viewwire/v1/viewwire_pb.js";
 import {
+  type DeltaMode,
   ImperativeAdapter,
   type IntoSceneGraphApp,
   type KeyEvent,
+  type Modifiers,
   type SceneGraphApp,
   Session,
   ViewAdapter,
@@ -45,6 +48,33 @@ const GESTURE_PHASES = {
   ended: GestureEvent_Phase.ENDED,
 } as const;
 
+const DELTA_MODES = {
+  pixel: WheelEvent_DeltaMode.PIXEL,
+  line: WheelEvent_DeltaMode.LINE,
+  page: WheelEvent_DeltaMode.PAGE,
+} as const;
+
+/** How far the web display scrolls a gesture value for a line and for a
+ * page of a wheel, in logical pixels. */
+const WHEEL_LINE = 40;
+const WHEEL_PAGE = 800;
+
+/** The modifiers `Bench.pointer`, `Bench.button`, and `Bench.wheel` say
+ * are held; what is left out is not. */
+export type ModifierOptions = Partial<Modifiers>;
+
+/** What `Bench.wheel` says of a turn besides its deltas: in logical
+ * pixels unless `deltaMode` says otherwise, with no modifier unless
+ * given. */
+export interface WheelOptions extends ModifierOptions {
+  readonly deltaMode?: DeltaMode;
+}
+
+function modifiers(options: ModifierOptions): Modifiers {
+  const { shift = false, control = false, alt = false, meta = false } = options;
+  return { shift, control, alt, meta };
+}
+
 /** What `Bench.key` says of a key besides its `key` value; what is left
  * out is a down, of an unknown physical key, with no modifier, that
  * does not repeat and enters no text. */
@@ -55,7 +85,13 @@ export type KeyOptions = Partial<Omit<KeyEvent, "key" | "layer">>;
  * logical pixel, no physical density, and fonts that measure as `Display.measureTexts`
  * says. */
 export const BENCH_CAPABILITIES: MessageInitShape<typeof CapabilitiesSchema> = {
-  features: ["keys", "fixed-pitch-text", "text-size-reports"],
+  features: [
+    "keys",
+    "fixed-pitch-text",
+    "text-size-reports",
+    "pointer-buttons",
+    "wheel-events",
+  ],
   screenPixelsPerLogicalPixel: 1,
   fonts: ["sans-serif", "serif", "monospace"].map((family) => ({
     family,
@@ -77,6 +113,8 @@ export class Bench {
    * giving it something already. */
   private woken = false;
   private busy = false;
+  /** The buttons each pointer holds, as `PointerEvent.buttons`. */
+  private readonly held = new Map<number, number>();
 
   /** Starts `app` on a display with a viewport of this size. */
   constructor(app: IntoSceneGraphApp, width = 800, height = 600) {
@@ -188,20 +226,142 @@ export class Bench {
    * first, so looks begin and end and gesture values are dragged, and
    * then reports it to the app, with the gesture values it changed.
    * `"cancel"` takes a pressed pointer away, and `"leave"` one that is
-   * not down. Another `pointerId` is another finger. */
+   * not down. Another `pointerId` is another finger. `"down"` and `"up"`
+   * are of the primary button; `button` presses the others. */
   pointer(
     phase: keyof typeof PHASES,
     x: number,
     y: number,
     pointerId = 1,
+    options: ModifierOptions = {},
   ): void {
+    const held = this.held.get(pointerId) ?? 0;
+    const buttons =
+      phase === "down"
+        ? held | 1
+        : phase === "up" || phase === "cancel"
+          ? held & ~1
+          : held;
+    this.sendPointer(PHASES[phase], 0, buttons, x, y, pointerId, options);
+  }
+
+  /**
+   * Presses a button of the pointer, or releases it with the phase
+   * `"up"`, numbered as `PointerButton` numbers them: the primary
+   * presses as `pointer` does, and the others with the phases
+   * `"buttonDown"` and `"buttonUp"`, which change nothing on the
+   * display. The display reports which buttons are held with each
+   * event.
+   */
+  button(
+    phase: "down" | "up",
+    button: number,
+    x: number,
+    y: number,
+    options: ModifierOptions = {},
+  ): void {
+    if (button === 0) {
+      this.pointer(phase, x, y, 1, options);
+      return;
+    }
+    const held = this.held.get(1) ?? 0;
+    const down = phase === "down";
+    const buttons = down ? held | (1 << button) : held & ~(1 << button);
+    const named = down
+      ? PointerEvent_Phase.BUTTON_DOWN
+      : PointerEvent_Phase.BUTTON_UP;
+    this.sendPointer(named, button, buttons, x, y, 1, options);
+  }
+
+  /**
+   * Turns a wheel at a point, as the display does: over a layer that
+   * asks for wheel events, or within one, it sends the app a wheel
+   * event, and elsewhere it moves the gesture values that take the wheel
+   * and reports them, unless Control is held, which zooms the page.
+   * Returns what happened.
+   */
+  wheel(
+    x: number,
+    y: number,
+    deltaX: number,
+    deltaY: number,
+    options: WheelOptions = {},
+  ): "sent" | "scrolled" | "nothing" {
+    const { deltaMode = "pixel" } = options;
+    const held = modifiers(options);
+    const hit = this.display.hitTest(x, y, this.now);
+    const layerId = this.display.wheelEventsLayer(hit, held.control);
+    if (layerId !== 0) {
+      const value = {
+        ...{ layerId, x, y, deltaX, deltaY },
+        deltaMode: DELTA_MODES[deltaMode],
+        ...held,
+      };
+      this.send(create(DisplayToAppSchema, { body: { case: "wheel", value } }));
+      this.sync();
+      return "sent";
+    }
+    if (held.control) {
+      return "nothing";
+    }
+    const unit =
+      deltaMode === "line" ? WHEEL_LINE : deltaMode === "page" ? WHEEL_PAGE : 1;
+    const moved = this.display.wheel(
+      hit,
+      deltaX * unit,
+      deltaY * unit,
+      this.now,
+    );
+    this.sendGestures();
+    this.sync();
+    return moved ? "scrolled" : "nothing";
+  }
+
+  /** Whether the display keeps the platform's context menu away at a
+   * point: over a layer that suppresses it, or within one. */
+  contextMenuSuppressed(x: number, y: number): boolean {
+    return this.display.contextMenuSuppressed(
+      this.display.hitTest(x, y, this.now),
+    );
+  }
+
+  private sendPointer(
+    phase: PointerEvent_Phase,
+    button: number,
+    buttons: number,
+    x: number,
+    y: number,
+    pointerId: number,
+    options: ModifierOptions,
+  ): void {
+    const named = (Object.keys(PHASES) as (keyof typeof PHASES)[]).find(
+      (key) => PHASES[key] === phase,
+    );
     const layerId =
-      phase === "leave" ? 0 : this.display.hitTest(x, y, this.now);
-    this.display.pointer(phase, pointerId, layerId, x, y, this.now);
-    const pointer = { phase: PHASES[phase], pointerId, x, y, layerId };
+      phase === PointerEvent_Phase.LEAVE
+        ? 0
+        : this.display.hitTest(x, y, this.now);
+    if (named !== undefined) {
+      this.display.pointer(named, pointerId, layerId, x, y, this.now);
+    }
+    if (buttons === 0) {
+      this.held.delete(pointerId);
+    } else {
+      this.held.set(pointerId, buttons);
+    }
+    const pointer = {
+      ...{ phase, pointerId, x, y, layerId, button, buttons },
+      ...modifiers(options),
+    };
     this.send(
       create(DisplayToAppSchema, { body: { case: "pointer", value: pointer } }),
     );
+    this.sendGestures();
+    this.sync();
+  }
+
+  /** Sends the app the gesture values the display changed. */
+  private sendGestures(): void {
     for (const event of this.display.takeGestureEvents()) {
       const { layer: layerId, value, span } = event;
       const gesture = {
@@ -216,7 +376,6 @@ export class Bench {
         }),
       );
     }
-    this.sync();
   }
 
   /** Presses at one point, moves through `steps` points on the way to

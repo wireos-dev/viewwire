@@ -7,6 +7,7 @@ import type {
   KeyEvent,
   PointerEvent,
   TextSizeEvent,
+  WheelEvent,
 } from "../app.ts";
 import { shortestInterval } from "../interval.ts";
 import type { Props } from "../props.ts";
@@ -678,6 +679,13 @@ export class Widgets<Msg> {
    * layer, and returns the messages it sent. */
   textSize(ui: SceneProxy, event: TextSizeEvent): Msg[] {
     this.input.textSize(ui, event);
+    return this.takeMessages();
+  }
+
+  /** Passes a wheel event from the display to the widget that owns the
+   * layer that asked for it, and returns the messages it sent. */
+  wheel(ui: SceneProxy, event: WheelEvent): Msg[] {
+    this.input.wheel(ui, event);
     return this.takeMessages();
   }
 

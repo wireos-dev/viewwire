@@ -60,10 +60,16 @@ a one-line summary.
   `PointerEvent` itself can use `PointerEvent::new`.
 - The TypeScript library passes on pointer buttons, modifiers, and
   wheels. A `PointerEvent` has `button`, `buttons`, and the modifiers,
-  and the phases `"buttonDown"` and `"buttonUp"`, which widgets do not
-  hear; `PointerButton` names the buttons. `SceneGraphApp.wheel`
-  receives a `WheelEvent`. Code that builds a `PointerEvent` itself must
-  now give the new fields.
+  and the phases `"buttonDown"` and `"buttonUp"`; `PointerButton` names
+  the buttons. `SceneGraphApp.wheel` receives a `WheelEvent`, and a
+  widget's `wheel` method one over its layers that set `wheelEvents`, in
+  its own coordinates. A `WidgetPointer` has `buttons` and the
+  modifiers; widgets hear the primary button only, as before. Code that
+  builds a `PointerEvent` itself must now give the new fields.
+  `Bench.button` presses other buttons, `Bench.wheel` turns a wheel as
+  the display does, sending it to a layer that asks or moving gesture
+  values, and `Bench.contextMenuSuppressed` says where the menu is the
+  app's; `Bench.pointer` takes the modifiers.
 - A pointer event's button is checked against its phase only for the
   phases the receiver knows, so a newer display may give a button to a
   phase it adds.

@@ -5,6 +5,7 @@ import type {
   KeyEvent,
   PointerEvent,
   TextSizeEvent,
+  WheelEvent,
 } from "../app.ts";
 import type { LayerId } from "../layer-id.ts";
 import type { SceneProxy } from "../scene-proxy.ts";
@@ -89,6 +90,17 @@ export class Input<Msg> {
     const id = this.widgetAt(ui, event.layer);
     if (id !== undefined) {
       this.call(ui, id, (widget, cx) => widget.textSize?.(cx, event));
+    }
+  }
+
+  /** Passes a wheel event from the display to the widget that owns the
+   * layer that asked for it, in that widget's coordinates. */
+  wheel(ui: SceneProxy, event: WheelEvent): void {
+    const id = this.widgetAt(ui, event.layer);
+    if (id !== undefined) {
+      const [x, y] = this.toWidget(id, event.x, event.y);
+      const local = { ...event, x, y };
+      this.call(ui, id, (widget, cx) => widget.wheel?.(cx, local));
     }
   }
 
@@ -233,15 +245,22 @@ export class Input<Msg> {
     event: PointerEvent,
     hit: WidgetId | undefined,
   ): WidgetPointer {
-    let { x, y } = event;
+    const [x, y] = this.toWidget(id, event.x, event.y);
+    const inside = hit !== undefined && this.ancestors(hit).includes(id);
+    const { phase, pointerId, layer, buttons } = event;
+    const { shift, control, alt, meta } = event;
+    const modifiers = { shift, control, alt, meta };
+    return { phase, pointerId, x, y, inside, layer, buttons, ...modifiers };
+  }
+
+  /** A point of the drawing area in the coordinates of widget `id`. */
+  private toWidget(id: WidgetId, x: number, y: number): [number, number] {
     for (const ancestor of this.ancestors(id)) {
       const frame = this.host.node(ancestor).frame;
       x -= frame.x;
       y -= frame.y;
     }
-    const inside = hit !== undefined && this.ancestors(hit).includes(id);
-    const { phase, pointerId, layer } = event;
-    return { phase, pointerId, x, y, inside, layer };
+    return [x, y];
   }
 
   /** The widget that owns `layer`: the nearest whose root layer contains

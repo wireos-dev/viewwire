@@ -7,6 +7,7 @@ import type {
   PointerEvent,
   SceneGraphApp,
   TextSizeEvent,
+  WheelEvent,
 } from "../app.ts";
 import type { Capabilities } from "../capabilities.ts";
 import { shortestInterval } from "../interval.ts";
@@ -188,6 +189,11 @@ export class ImperativeAdapter<
 
   pointer(ui: SceneProxy, event: PointerEvent): void {
     this.update(ui, this.widgets.pointer(ui, event));
+    this.widgets.layout(ui);
+  }
+
+  wheel(ui: SceneProxy, event: WheelEvent): void {
+    this.update(ui, this.widgets.wheel(ui, event));
     this.widgets.layout(ui);
   }
 

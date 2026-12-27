@@ -2,13 +2,14 @@ import { expect, test } from "bun:test";
 import type { PointerPhase } from "../../src/index.ts";
 import { Press } from "../../src/widgets/press.ts";
 import type { WidgetPointer } from "../../src/widgets/widget.ts";
+import { PLAIN } from "../helpers.ts";
 
 function event(
   phase: PointerPhase,
   pointerId: number,
   inside: boolean,
 ): WidgetPointer {
-  return { phase, pointerId, x: 0, y: 0, inside, layer: undefined };
+  return { phase, pointerId, x: 0, y: 0, inside, layer: undefined, ...PLAIN };
 }
 
 test("a release inside taps", () => {

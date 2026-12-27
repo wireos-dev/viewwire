@@ -90,6 +90,24 @@ impl TestScene {
         self.scene.wheel((layer != 0).then_some(layer), (x, y), now)
     }
 
+    /// The layer a wheel over `layer`, or over no layer if it is 0, is
+    /// sent to as wheel events, or 0 if the display moves gesture values
+    /// with it instead; `control` is whether Control is held.
+    #[wasm_bindgen(js_name = wheelEventsLayer)]
+    pub fn wheel_events_layer(&self, layer: u32, control: bool) -> u32 {
+        self.scene
+            .wheel_events_layer((layer != 0).then_some(layer), control)
+            .unwrap_or(0)
+    }
+
+    /// Whether the display keeps the platform's context menu away over
+    /// `layer`, or over no layer if it is 0.
+    #[wasm_bindgen(js_name = contextMenuSuppressed)]
+    pub fn context_menu_suppressed(&self, layer: u32) -> bool {
+        self.scene
+            .context_menu_suppressed((layer != 0).then_some(layer))
+    }
+
     /// Follows a pointer event at `now`, as the display does before it
     /// reports the event to the app: looks begin and end, and gesture
     /// values are dragged. `phase` is `down`, `move`, `up`, `cancel`, or
