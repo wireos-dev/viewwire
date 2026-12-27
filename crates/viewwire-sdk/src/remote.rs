@@ -6,12 +6,13 @@ use std::time::Duration;
 
 use prost::Message;
 use viewwire_protocol::v1::{
-    AppToDisplay, DisplayToApp, Viewport, app_to_display, display_to_app, gesture_event,
+    AppToDisplay, DisplayToApp, Viewport, app_to_display, display_to_app, gesture_event, key_event,
     operation::Kind, pointer_event,
 };
 
 use crate::{
-    GestureEvent, GesturePhase, LayerId, PointerEvent, PointerPhase, SceneGraphApp, SceneProxy,
+    GestureEvent, GesturePhase, KeyEvent, KeyPhase, LayerId, PointerEvent, PointerPhase,
+    SceneGraphApp, SceneProxy,
 };
 
 /// How often a [`RemoteApp`] looks for messages from its app.
@@ -192,8 +193,13 @@ impl RemoteApp {
                     }
                     ui.push_operation(Kind::SetGestureValue(gesture));
                 }
-                // Not passed on yet: no key reaches a remote app.
-                Some(Kind::SetKeyboardFocus(_)) => {}
+                // Embedded, the app only asks its host for the focus.
+                Some(Kind::SetKeyboardFocus(focus)) if focus.layer_id == 0 => {
+                    ui.set_keyboard_focus(None);
+                }
+                Some(Kind::SetKeyboardFocus(focus)) => {
+                    ui.set_keyboard_focus(Some(self.layer(focus.layer_id)?));
+                }
                 // An operation from a newer app.
                 None => {}
             }
@@ -252,6 +258,30 @@ impl SceneGraphApp for RemoteApp {
                 span: event.span,
             },
         ));
+        self.receive(ui);
+    }
+
+    fn key(&mut self, ui: &mut SceneProxy, event: &KeyEvent) {
+        // A key for a layer of the host's is none of the app's business.
+        let Some(&layer_id) = self.there.get(&event.layer) else {
+            return;
+        };
+        let phase = match event.phase {
+            KeyPhase::Down => key_event::Phase::Down,
+            KeyPhase::Up => key_event::Phase::Up,
+        };
+        self.send(display_to_app::Body::Key(viewwire_protocol::v1::KeyEvent {
+            phase: phase as i32,
+            layer_id,
+            code: event.code.clone(),
+            key: event.key.clone(),
+            shift: event.shift,
+            control: event.control,
+            alt: event.alt,
+            meta: event.meta,
+            repeat: event.repeat,
+            text: event.text.clone(),
+        }));
         self.receive(ui);
     }
 

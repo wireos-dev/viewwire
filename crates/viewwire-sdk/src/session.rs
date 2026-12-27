@@ -2,19 +2,24 @@ use std::fmt;
 use std::time::Duration;
 
 use prost::Message;
+use viewwire_protocol::keys;
 use viewwire_protocol::v1::{
-    AppToDisplay, DisplayToApp, app_to_display, display_to_app, gesture_event, pointer_event::Phase,
+    AppToDisplay, DisplayToApp, app_to_display, display_to_app, gesture_event, key_event,
+    pointer_event::Phase,
 };
 
 use crate::{
-    GestureEvent, GesturePhase, LayerId, PointerEvent, PointerPhase, SceneGraphApp, SceneProxy,
+    GestureEvent, GesturePhase, KeyEvent, KeyPhase, LayerId, PointerEvent, PointerPhase,
+    SceneGraphApp, SceneProxy,
 };
 
 /// Why a message from the display was dropped. The session stays usable.
 #[derive(Debug)]
 pub enum InputError {
     Decode(prost::DecodeError),
-    /// A position or size is NaN, infinite, or negative where it must not be.
+    /// A position or size is NaN, infinite, or negative where it must not
+    /// be, or a key event breaks a limit of the protocol. What is named is
+    /// the field, never its value.
     InvalidValue(&'static str),
 }
 
@@ -127,8 +132,35 @@ impl Session {
                     self.app.gesture(&mut self.ui, &event);
                 }
             }
-            // Not dispatched yet.
-            Some(display_to_app::Body::Key(_)) => {}
+            Some(display_to_app::Body::Key(key)) => {
+                if let Some(what) = keys::invalid(&key) {
+                    return Err(InputError::InvalidValue(what));
+                }
+                let phase = match key.phase() {
+                    key_event::Phase::Down => KeyPhase::Down,
+                    key_event::Phase::Up => KeyPhase::Up,
+                    // Unknown phases come from a newer display.
+                    key_event::Phase::Unspecified => return Ok(()),
+                };
+                let Some(layer) = LayerId::from_wire(key.layer_id) else {
+                    return Err(InputError::InvalidValue("key layer"));
+                };
+                if self.started {
+                    let event = KeyEvent {
+                        phase,
+                        layer,
+                        code: key.code,
+                        key: key.key,
+                        shift: key.shift,
+                        control: key.control,
+                        alt: key.alt,
+                        meta: key.meta,
+                        repeat: key.repeat,
+                        text: key.text,
+                    };
+                    self.app.key(&mut self.ui, &event);
+                }
+            }
             // A message from a newer display.
             None => {}
         }
@@ -191,6 +223,26 @@ mod tests {
                 "{:?} {:?} {}",
                 event.phase, event.layer, event.value
             ));
+        }
+        fn key(&mut self, _ui: &mut SceneProxy, event: &KeyEvent) {
+            let KeyEvent {
+                phase,
+                layer,
+                code,
+                key,
+                text,
+                ..
+            } = event;
+            let flags = [
+                event.shift,
+                event.control,
+                event.alt,
+                event.meta,
+                event.repeat,
+            ];
+            let flags = flags.map(|flag| if flag { "1" } else { "0" }).concat();
+            let line = format!("{phase:?} {layer:?} {code} {key} {flags} [{text}]");
+            self.0.lock().unwrap().push(line);
         }
     }
 
@@ -332,6 +384,99 @@ mod tests {
         assert_eq!(
             log.lock().unwrap()[1..],
             ["Began LayerId(1) 0.25", "Ended LayerId(1) 1"]
+        );
+    }
+
+    fn key(phase: key_event::Phase, key: &str, text: &str) -> v1::KeyEvent {
+        v1::KeyEvent {
+            phase: phase.into(),
+            layer_id: 3,
+            code: "KeyA".into(),
+            key: key.into(),
+            text: text.into(),
+            ..Default::default()
+        }
+    }
+
+    fn key_message(event: v1::KeyEvent) -> Vec<u8> {
+        DisplayToApp {
+            body: Some(display_to_app::Body::Key(event)),
+        }
+        .encode_to_vec()
+    }
+
+    #[test]
+    fn dispatches_keys_as_they_were_sent() {
+        use key_event::Phase as K;
+        let (mut session, log) = session();
+        // Before the app has started, a key is dropped.
+        session
+            .handle_message(&key_message(key(K::Down, "a", "a")))
+            .unwrap();
+        session.start();
+        let mut held = key(K::Down, "A", "A");
+        (held.shift, held.repeat) = (true, true);
+        let mut chord = key(K::Down, "c", "");
+        (chord.control, chord.alt, chord.meta) = (true, true, true);
+        for event in [held, chord, key(K::Up, "ArrowUp", "")] {
+            session.handle_message(&key_message(event)).unwrap();
+        }
+        // A phase from a newer display is ignored.
+        session
+            .handle_message(&key_message(key(K::Unspecified, "a", "")))
+            .unwrap();
+        assert_eq!(
+            log.lock().unwrap()[1..],
+            [
+                "Down LayerId(3) KeyA A 10001 [A]",
+                "Down LayerId(3) KeyA c 01110 []",
+                "Up LayerId(3) KeyA ArrowUp 00000 []",
+            ]
+        );
+    }
+
+    #[test]
+    fn drops_keys_that_break_a_limit_without_quoting_them() {
+        use key_event::Phase as K;
+        let (mut session, log) = session();
+        session.start();
+        let mut no_layer = key(K::Down, "a", "a");
+        no_layer.layer_id = 0;
+        let mut odd_code = key(K::Down, "a", "a");
+        odd_code.code = "Key A".into();
+        for (invalid, what) in [
+            (no_layer, "invalid key layer"),
+            (odd_code, "invalid key code"),
+            (key(K::Down, "", ""), "invalid key value"),
+            (key(K::Down, &"k".repeat(65), ""), "invalid key value"),
+            (key(K::Down, "Enter", "\r"), "invalid key text"),
+            (key(K::Down, "s", &"secret".repeat(11)), "invalid key text"),
+            (key(K::Up, "a", "a"), "invalid key up with text or repeat"),
+        ] {
+            let error = session.handle_message(&key_message(invalid)).unwrap_err();
+            assert_eq!(error.to_string(), what);
+            assert!(!format!("{error:?}").contains("secret"));
+        }
+        assert_eq!(log.lock().unwrap().len(), 1, "only the start");
+    }
+
+    #[test]
+    fn a_key_event_is_debug_printed_without_what_was_typed() {
+        let event = KeyEvent {
+            phase: KeyPhase::Down,
+            layer: LayerId::from_wire(3).unwrap(),
+            code: "KeyS".into(),
+            key: "s".into(),
+            shift: false,
+            control: false,
+            alt: false,
+            meta: false,
+            repeat: false,
+            text: "s".into(),
+        };
+        assert_eq!(
+            format!("{event:?}"),
+            "KeyEvent { phase: Down, layer: LayerId(3), .. }"
         );
     }
 

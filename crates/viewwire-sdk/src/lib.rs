@@ -59,6 +59,11 @@ pub trait SceneGraphApp: Send {
     /// [`SceneProxy::set_gesture_value`].
     fn gesture(&mut self, _ui: &mut SceneProxy, _event: &GestureEvent) {}
 
+    /// Called for each validated key event, which the display sends only
+    /// while a layer has the keyboard focus; see
+    /// [`SceneProxy::set_keyboard_focus`].
+    fn key(&mut self, _ui: &mut SceneProxy, _event: &KeyEvent) {}
+
     /// How often [`SceneGraphApp::tick`] should be called, if at all.
     fn tick_interval(&self) -> Option<Duration> {
         None
@@ -130,6 +135,56 @@ pub enum GesturePhase {
     Changed,
     /// The pointer went up or was cancelled, leaving the value where it is.
     Ended,
+}
+
+/// What a key did.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum KeyPhase {
+    Down,
+    Up,
+}
+
+/// A validated key event from the display.
+///
+/// Keys are named as in the W3C UI Events specification. An up may come
+/// without its down and a down without its up, since the focus can move
+/// while a key is held.
+///
+/// What the user types is not for logs: `Debug` shows the phase and the
+/// layer only.
+#[derive(Clone, PartialEq, Eq)]
+pub struct KeyEvent {
+    pub phase: KeyPhase,
+    /// The layer that had the keyboard focus. It may name a layer that no
+    /// longer exists, or one that never had the focus.
+    pub layer: LayerId,
+    /// The physical key, whatever the layout, such as `KeyA` or `Enter`:
+    /// at most 32 bytes of ASCII letters and digits, empty if unknown.
+    pub code: String,
+    /// What the key means with the layout and the modifiers held: a name
+    /// such as `Enter` or `ArrowUp`, or the characters produced, such as
+    /// `a` or `A`. From 1 to 64 bytes, without control characters.
+    pub key: String,
+    pub shift: bool,
+    pub control: bool,
+    pub alt: bool,
+    /// Command on a Mac, the Windows key elsewhere.
+    pub meta: bool,
+    /// Whether this down repeats a key that is held.
+    pub repeat: bool,
+    /// The text the press enters, if any: empty for a key that produces
+    /// no character, on an up, and while Control or Meta is held. At most
+    /// 64 bytes, without control characters.
+    pub text: String,
+}
+
+impl std::fmt::Debug for KeyEvent {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("KeyEvent")
+            .field("phase", &self.phase)
+            .field("layer", &self.layer)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Builds an opaque color from a `0xRRGGBB` value.

@@ -21,6 +21,14 @@ a one-line summary.
   both additions are new fields of a `oneof`, which an older display or
   app ignores, so an app that asks for the focus gets no keys from an
   older display, and an older app never asks.
+- Keys at the layer level, in `viewwire-sdk`:
+  `SceneProxy::set_keyboard_focus`, `SceneGraphApp::key`, and `KeyEvent`,
+  which a `Session` validates and whose `Debug` output leaves out what
+  was typed. An app embedded in another only asks for the focus: its
+  host reads `Embedded::keyboard_focus`, gives the focus to the app it
+  lets the user type into, and passes the keys on with `Embedded::key`;
+  `RemoteApp` forwards both for an app in another process, for its own
+  layers only.
 
 ## [0.4.0] - 2026-12-27
 

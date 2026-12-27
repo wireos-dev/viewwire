@@ -18,7 +18,7 @@ pub const MAX_TEXT_BYTES: usize = 64;
 pub fn invalid(event: &KeyEvent) -> Option<&'static str> {
     let code = &event.code;
     if event.layer_id == 0 {
-        Some("key event without a layer")
+        Some("key layer")
     } else if code.len() > MAX_CODE_BYTES || !code.bytes().all(|b| b.is_ascii_alphanumeric()) {
         Some("key code")
     } else if event.key.is_empty() || !is_text(&event.key, MAX_KEY_BYTES) {
@@ -26,7 +26,7 @@ pub fn invalid(event: &KeyEvent) -> Option<&'static str> {
     } else if !is_text(&event.text, MAX_TEXT_BYTES) {
         Some("key text")
     } else if event.phase() == Phase::Up && (event.repeat || !event.text.is_empty()) {
-        Some("key up that repeats or enters text")
+        Some("key up with text or repeat")
     } else {
         None
     }
@@ -87,7 +87,7 @@ mod tests {
             change(&mut event);
             invalid(&event)
         };
-        assert_eq!(with(|e| e.layer_id = 0), Some("key event without a layer"));
+        assert_eq!(with(|e| e.layer_id = 0), Some("key layer"));
         assert_eq!(with(|e| e.code = "Key A".into()), Some("key code"));
         assert_eq!(with(|e| e.code = "A".repeat(33)), Some("key code"));
         assert_eq!(with(|e| e.code = "A".repeat(32)), None);

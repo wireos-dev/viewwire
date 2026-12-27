@@ -714,3 +714,79 @@ fn a_look_fades_once_without_a_delay() {
     let quick = Transition::new(50, crate::easing::EASE_OUT);
     Look::new(Props::new().opacity(0.5), quick.delay(10), quick);
 }
+
+/// The layers that the pending transaction gives the keyboard focus, 0
+/// for none, in order.
+fn focused(transaction: &v1::Transaction) -> Vec<u32> {
+    let focus = |operation: &Operation| match &operation.kind {
+        Some(Kind::SetKeyboardFocus(op)) => Some(op.layer_id),
+        _ => None,
+    };
+    transaction.operations.iter().filter_map(focus).collect()
+}
+
+#[test]
+fn the_keyboard_focus_is_sent_when_it_changes() {
+    let mut ui = SceneProxy::new();
+    let mut scene = Scene::new();
+    let field = ui.create_layer(Props::new());
+    let other = ui.create_layer(Props::new());
+    ui.set_keyboard_focus(None);
+    ui.set_keyboard_focus(Some(field));
+    ui.set_keyboard_focus(Some(field));
+    ui.set_keyboard_focus(Some(other));
+    assert_eq!(ui.keyboard_focus(), Some(other));
+    let transaction = ui.take_transaction().unwrap();
+    assert_eq!(focused(&transaction), [field.get(), other.get()]);
+    scene.apply(&transaction, 0.0).expect("display rejected");
+    assert_eq!(scene.keyboard_focus(), Some(other.get()));
+
+    ui.set_keyboard_focus(None);
+    let transaction = ui.take_transaction().unwrap();
+    assert_eq!(focused(&transaction), [0]);
+    scene.apply(&transaction, 0.0).expect("display rejected");
+    assert_eq!(scene.keyboard_focus(), None);
+}
+
+#[test]
+fn removing_the_focused_layer_removes_the_focus() {
+    let mut ui = SceneProxy::new();
+    let mut scene = Scene::new();
+    let parent = ui.create_layer(Props::new());
+    let field = ui.create_layer(Props::new());
+    ui.set_children(parent, &[field]);
+    ui.set_keyboard_focus(Some(field));
+    ui.remove(parent);
+    assert_eq!(ui.keyboard_focus(), None);
+    // The display knows already, so it is not told again.
+    ui.set_keyboard_focus(None);
+    let transaction = ui.take_transaction().unwrap();
+    assert_eq!(focused(&transaction), [field.get()]);
+    scene.apply(&transaction, 0.0).expect("display rejected");
+    assert_eq!(scene.keyboard_focus(), None);
+}
+
+#[test]
+#[should_panic(expected = "does not exist")]
+fn focusing_a_layer_that_does_not_exist_panics() {
+    SceneProxy::new().set_keyboard_focus(Some(LayerId(9)));
+}
+
+#[test]
+fn an_embedded_app_only_asks_for_the_keyboard_focus() {
+    let mut ui = SceneProxy::new();
+    let slot = ui.create_layer(Props::new());
+    let (field, ran) = ui.embedded(slot, (10.0, 10.0), |ui| {
+        let field = ui.create_layer(Props::new());
+        ui.set_keyboard_focus(Some(field));
+        field
+    });
+    assert_eq!(ran.keyboard_focus, Some(Some(field)));
+    assert_eq!(ui.keyboard_focus(), None);
+    assert_eq!(focused(&ui.take_transaction().unwrap()), [0u32; 0]);
+    // An app that says nothing asks for nothing, and one can ask for none.
+    let ((), ran) = ui.embedded(slot, (10.0, 10.0), |_| {});
+    assert_eq!(ran.keyboard_focus, None);
+    let ((), ran) = ui.embedded(slot, (10.0, 10.0), |ui| ui.set_keyboard_focus(None));
+    assert_eq!(ran.keyboard_focus, Some(None));
+}

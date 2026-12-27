@@ -1,7 +1,8 @@
 use std::collections::HashMap;
 
 use viewwire_protocol::v1::{
-    self, LayerList, LayerProperties, Operation, RemoveLayer, SetLayer, SetRoot, operation::Kind,
+    self, LayerList, LayerProperties, Operation, RemoveLayer, SetKeyboardFocus, SetLayer, SetRoot,
+    operation::Kind,
 };
 
 use crate::{
@@ -621,6 +622,8 @@ pub struct SceneProxy {
     viewport: (f32, f32),
     /// Set while an embedded app is running in a layer of its host.
     embedding: Option<Embedding>,
+    /// The layer the display was last told has the keyboard focus.
+    keyboard_focus: Option<LayerId>,
 }
 
 /// What an embedded app sees in place of the whole display.
@@ -632,6 +635,9 @@ pub(crate) struct Embedding {
     pub(crate) viewport: (f32, f32),
     /// Every layer the app created while embedded.
     pub(crate) created: Vec<LayerId>,
+    /// What the app last asked the keyboard focus for while embedded, if
+    /// it asked: a layer, or none.
+    pub(crate) keyboard_focus: Option<Option<LayerId>>,
 }
 
 impl Default for SceneProxy {
@@ -651,6 +657,7 @@ impl SceneProxy {
             operations: Vec::new(),
             viewport: Self::DEFAULT_VIEWPORT,
             embedding: None,
+            keyboard_focus: None,
         }
     }
 
@@ -664,18 +671,20 @@ impl SceneProxy {
     }
 
     /// Runs `f` as an embedded app would see the UI, then restores the
-    /// previous view. Returns what `f` returned, and the layers it created.
+    /// previous view. Returns what `f` returned, and the embedding, with
+    /// the layers it created and the keyboard focus it asked for.
     pub(crate) fn embedded<R>(
         &mut self,
         slot: LayerId,
         viewport: (f32, f32),
         f: impl FnOnce(&mut SceneProxy) -> R,
-    ) -> (R, Vec<LayerId>) {
+    ) -> (R, Embedding) {
         self.node(slot);
         let outer = self.embedding.replace(Embedding {
             slot,
             viewport,
             created: Vec::new(),
+            keyboard_focus: None,
         });
         let result = f(self);
         let inner = std::mem::replace(&mut self.embedding, outer).expect("set above");
@@ -683,7 +692,7 @@ impl SceneProxy {
             // Layers of a nested app belong to the app around it too.
             outer.created.extend(&inner.created);
         }
-        (result, inner.created)
+        (result, inner)
     }
 
     /// Sets the size of the viewport. A [`Session`](crate::Session) sets it
@@ -978,7 +987,37 @@ impl SceneProxy {
                 pending.extend(node.children);
             }
         }
+        // The display takes the focus from a layer that is removed.
+        self.keyboard_focus = self.keyboard_focus.filter(|&layer| self.exists(layer));
         self.push(Kind::RemoveLayer(RemoveLayer { id: id.0 }));
+    }
+
+    /// Gives `layer` the keyboard focus, or takes it from every layer with
+    /// `None`. While a layer has it, the display reports keys, to
+    /// [`SceneGraphApp::key`](crate::SceneGraphApp::key), naming the
+    /// layer; while none has it, the display sends no key and leaves
+    /// them all to its platform. Removing the layer removes the focus.
+    ///
+    /// An embedded app only asks: its host hears what it asked for, from
+    /// [`Embedded::keyboard_focus`](crate::Embedded::keyboard_focus), and
+    /// decides whether the display is told.
+    pub fn set_keyboard_focus(&mut self, layer: Option<LayerId>) {
+        if let Some(layer) = layer {
+            self.node(layer);
+        }
+        if let Some(embedding) = &mut self.embedding {
+            embedding.keyboard_focus = Some(layer);
+        } else if self.keyboard_focus != layer {
+            self.keyboard_focus = layer;
+            let layer_id = layer.map_or(0, LayerId::get);
+            self.push(Kind::SetKeyboardFocus(SetKeyboardFocus { layer_id }));
+        }
+    }
+
+    /// The layer the display was last told has the keyboard focus, by
+    /// the app that is not embedded in another.
+    pub fn keyboard_focus(&self) -> Option<LayerId> {
+        self.keyboard_focus
     }
 
     /// Makes `id` the root of the displayed tree. For an embedded app, it

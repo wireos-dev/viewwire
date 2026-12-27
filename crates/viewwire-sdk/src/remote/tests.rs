@@ -43,7 +43,8 @@ impl SceneGraphApp for Panel {
         ui.set(self.root.unwrap(), Props::new().frame(frame));
     }
 
-    fn pointer(&mut self, _ui: &mut SceneProxy, event: &PointerEvent) {
+    fn pointer(&mut self, ui: &mut SceneProxy, event: &PointerEvent) {
+        ui.set_keyboard_focus(self.root);
         let layer = event.layer.map(LayerId::get);
         let line = format!("pointer {},{} on {layer:?}", event.x, event.y);
         self.log.lock().unwrap().push(line);
@@ -52,6 +53,23 @@ impl SceneGraphApp for Panel {
     fn gesture(&mut self, _ui: &mut SceneProxy, event: &GestureEvent) {
         let line = format!("gesture {} on {}", event.value, event.layer.get());
         self.log.lock().unwrap().push(line);
+    }
+
+    /// Takes the keyboard focus on its root when it is pressed, and gives
+    /// it up on Escape.
+    fn key(&mut self, ui: &mut SceneProxy, event: &KeyEvent) {
+        let KeyEvent {
+            phase, key, text, ..
+        } = event;
+        let flags = [event.shift, event.control, event.alt, event.meta];
+        let flags = flags.map(|flag| if flag { "1" } else { "0" }).concat();
+        let repeat = if event.repeat { " repeat" } else { "" };
+        let layer = event.layer.get();
+        let line = format!("key {phase:?} {key} {flags} [{text}]{repeat} on {layer}");
+        self.log.lock().unwrap().push(line);
+        if key == "Escape" {
+            ui.set_keyboard_focus(None);
+        }
     }
 }
 
@@ -287,4 +305,111 @@ fn an_app_that_clears_its_root_leaves_the_slot_empty() {
     // The app's layers are still there, for it to show again.
     assert_eq!(host.ui.layer_count(), 4);
     assert!(host.failure.lock().unwrap().is_empty());
+}
+
+fn key(layer: LayerId, key: &str, text: &str) -> KeyEvent {
+    KeyEvent {
+        phase: KeyPhase::Down,
+        layer,
+        code: "KeyA".into(),
+        key: key.into(),
+        shift: false,
+        control: false,
+        alt: false,
+        meta: false,
+        repeat: false,
+        text: text.into(),
+    }
+}
+
+fn press(host: &mut Host) {
+    let event = PointerEvent {
+        phase: PointerPhase::Down,
+        pointer_id: 1,
+        x: 100.0,
+        y: 140.0,
+        layer: host.hit(400.0, 300.0),
+    };
+    host.app.pointer(&mut host.ui, &event);
+    host.log();
+}
+
+#[test]
+fn a_remote_app_asks_its_host_for_the_keyboard_focus() {
+    let mut host = Host::new(Vec::new());
+    assert_eq!(host.app.keyboard_focus(&host.ui), None);
+    press(&mut host);
+    // The app asked for its root, the host's third layer, and nothing
+    // reaches the display until the host passes it on.
+    let root = host.app.keyboard_focus(&host.ui).expect("asked");
+    assert_eq!(root.get(), 3);
+    host.sync();
+    assert_eq!(host.scene.keyboard_focus(), None);
+    host.ui.set_keyboard_focus(Some(root));
+    host.sync();
+    assert_eq!(host.scene.keyboard_focus(), Some(3));
+
+    // Keys reach the app as they were sent, with its own ID for the layer.
+    let mut held = key(root, "A", "A");
+    (held.shift, held.repeat) = (true, true);
+    let mut chord = key(root, "c", "");
+    (chord.control, chord.alt, chord.meta) = (true, true, true);
+    let mut up = key(root, "ArrowUp", "");
+    up.phase = KeyPhase::Up;
+    for event in [held, chord, up] {
+        assert!(host.app.key(&mut host.ui, &event));
+    }
+    // A key for a layer of the host's is not the app's.
+    assert!(!host.app.key(&mut host.ui, &key(host.slot, "x", "x")));
+    assert_eq!(
+        host.log(),
+        [
+            "key Down A 1000 [A] repeat on 1",
+            "key Down c 0111 [] on 1",
+            "key Up ArrowUp 0000 [] on 1",
+        ]
+    );
+
+    // The app gives the focus up, and the host hears that too.
+    assert!(host.app.key(&mut host.ui, &key(root, "Escape", "")));
+    assert_eq!(host.app.keyboard_focus(&host.ui), None);
+    assert!(host.failure.lock().unwrap().is_empty());
+}
+
+#[test]
+fn a_remote_app_cannot_focus_its_hosts_layers() {
+    // The slot is the host's layer 2, which the app has not created.
+    let focus = |layer_id| operation(Kind::SetKeyboardFocus(v1::SetKeyboardFocus { layer_id }));
+    let host = Host::new(vec![vec![focus(2)]]);
+    assert_eq!(*host.failure.lock().unwrap(), ["layer 2 does not exist"]);
+    assert_eq!(host.app.keyboard_focus(&host.ui), None);
+
+    // Asking for none is always allowed.
+    let host = Host::new(vec![vec![focus(0)]]);
+    assert!(host.failure.lock().unwrap().is_empty());
+}
+
+#[test]
+fn a_remote_app_that_is_not_embedded_has_the_focus_it_asks_for() {
+    let mut ui = SceneProxy::new();
+    let panel: Box<dyn SceneGraphApp> = Box::new(Panel {
+        root: None,
+        log: Log::default(),
+    });
+    let link = Loopback {
+        session: Session::new(panel),
+        written: Written::default(),
+        failure: Log::default(),
+    };
+    let mut remote = RemoteApp::new(link);
+    remote.start(&mut ui);
+    let event = PointerEvent {
+        phase: PointerPhase::Down,
+        pointer_id: 1,
+        x: 0.0,
+        y: 0.0,
+        layer: None,
+    };
+    remote.pointer(&mut ui, &event);
+    assert_eq!(ui.keyboard_focus().map(LayerId::get), Some(1));
 }

@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use crate::{GestureEvent, LayerId, PointerEvent, Rect, SceneGraphApp, SceneProxy};
+use crate::{GestureEvent, KeyEvent, LayerId, PointerEvent, Rect, SceneGraphApp, SceneProxy};
 
 /// An app running inside a layer of its host, the slot.
 ///
@@ -10,6 +10,12 @@ use crate::{GestureEvent, LayerId, PointerEvent, Rect, SceneGraphApp, SceneProxy
 /// becomes the slot's only child, and its viewport is the slot's size. The
 /// host passes on the events it wants the app to have, and [`Embedded::stop`]
 /// removes everything the app created.
+///
+/// The app cannot take the keyboard focus, only ask for it: the host
+/// gives the focus to the app it lets the user type into, with
+/// `ui.set_keyboard_focus(embedded.keyboard_focus(ui))`, and passes that
+/// app the key events with [`Embedded::key`]. An app whose host does
+/// neither receives no key.
 ///
 /// The host must call [`Embedded::stop`] before it removes the slot or one
 /// of its ancestors: once the slot is gone, every other call panics.
@@ -27,6 +33,8 @@ pub struct Embedded {
     frame: Rect,
     /// Every layer the app created.
     layers: Vec<LayerId>,
+    /// The layer the app last asked the keyboard focus for.
+    keyboard_focus: Option<LayerId>,
 }
 
 impl Embedded {
@@ -38,12 +46,13 @@ impl Embedded {
         slot: LayerId,
         frame: Rect,
     ) -> Embedded {
-        let ((), layers) = ui.embedded(slot, (frame.width, frame.height), |ui| app.start(ui));
+        let ((), ran) = ui.embedded(slot, (frame.width, frame.height), |ui| app.start(ui));
         Embedded {
             app,
             slot,
             frame,
-            layers,
+            layers: ran.created,
+            keyboard_focus: ran.keyboard_focus.flatten(),
         }
     }
 
@@ -74,6 +83,23 @@ impl Embedded {
         }
         self.run(ui, |app, ui| app.gesture(ui, event));
         true
+    }
+
+    /// Passes a key event to the app, if the layer with the keyboard
+    /// focus is one of the app's layers. Returns whether it was.
+    pub fn key(&mut self, ui: &mut SceneProxy, event: &KeyEvent) -> bool {
+        if !self.layers.contains(&event.layer) {
+            return false;
+        }
+        self.run(ui, |app, ui| app.key(ui, event));
+        true
+    }
+
+    /// The layer the app asks the keyboard focus for, if it asks and the
+    /// layer still exists. The display is told only if the host passes
+    /// it on, with [`SceneProxy::set_keyboard_focus`].
+    pub fn keyboard_focus(&self, ui: &SceneProxy) -> Option<LayerId> {
+        self.keyboard_focus.filter(|&layer| ui.exists(layer))
     }
 
     /// Whether the app has ended by itself; see
@@ -108,8 +134,11 @@ impl Embedded {
     ) {
         let viewport = (self.frame.width, self.frame.height);
         let app = &mut *self.app;
-        let ((), created) = ui.embedded(self.slot, viewport, |ui| f(app, ui));
-        self.layers.extend(created);
+        let ((), ran) = ui.embedded(self.slot, viewport, |ui| f(app, ui));
+        self.layers.extend(ran.created);
+        if let Some(asked) = ran.keyboard_focus {
+            self.keyboard_focus = asked;
+        }
         // Forget layers the app removed, so the list does not grow forever.
         self.layers.retain(|&id| ui.exists(id));
     }
@@ -260,6 +289,96 @@ mod tests {
         assert_eq!(*seen.lock().unwrap(), [(-1.0, 0.5)]);
     }
 
+    /// Asks for the keyboard focus on its only layer, and records the
+    /// keys it is given.
+    #[derive(Default)]
+    struct Typist {
+        typed: std::sync::Arc<std::sync::Mutex<String>>,
+    }
+
+    impl SceneGraphApp for Typist {
+        fn start(&mut self, ui: &mut SceneProxy) {
+            let field = ui.create_layer(Props::new());
+            ui.set_root(field);
+            ui.set_keyboard_focus(Some(field));
+        }
+
+        fn key(&mut self, ui: &mut SceneProxy, event: &KeyEvent) {
+            self.typed.lock().unwrap().push_str(&event.text);
+            if event.key == "Escape" {
+                ui.set_keyboard_focus(None);
+            }
+        }
+    }
+
+    fn key(layer: LayerId, key: &str, text: &str) -> KeyEvent {
+        KeyEvent {
+            phase: crate::KeyPhase::Down,
+            layer,
+            code: String::new(),
+            key: key.into(),
+            shift: false,
+            control: false,
+            alt: false,
+            meta: false,
+            repeat: false,
+            text: text.into(),
+        }
+    }
+
+    #[test]
+    fn the_host_gives_the_keyboard_focus_and_the_keys() {
+        let mut host = Host::new();
+        let other_slot = host.ui.create_layer(Props::new());
+        let slot_frame = rect(0.0, 40.0, 800.0, 560.0);
+        let start = |host: &mut Host, slot| {
+            let typist = Typist::default();
+            let typed = typist.typed.clone();
+            let app: Box<dyn SceneGraphApp> = Box::new(typist);
+            (Embedded::start(app, &mut host.ui, slot, slot_frame), typed)
+        };
+        let front_slot = host.slot;
+        let (mut front, front_typed) = start(&mut host, front_slot);
+        let (mut back, back_typed) = start(&mut host, other_slot);
+        // Both asked, and neither has the focus: the display sends no key.
+        host.sync();
+        assert_eq!(host.scene.keyboard_focus(), None);
+        let (front_field, back_field) = (
+            front.keyboard_focus(&host.ui).expect("asked"),
+            back.keyboard_focus(&host.ui).expect("asked"),
+        );
+        assert_ne!(front_field, back_field);
+
+        // The host lets the user type into the app in front.
+        host.ui.set_keyboard_focus(front.keyboard_focus(&host.ui));
+        host.sync();
+        assert_eq!(host.scene.keyboard_focus(), Some(front_field.get()));
+        let event = key(front_field, "a", "a");
+        assert!(front.key(&mut host.ui, &event));
+        // The other app is not given a key for a layer that is not its own.
+        assert!(!back.key(&mut host.ui, &event));
+        assert_eq!(
+            (
+                &**front_typed.lock().unwrap(),
+                &**back_typed.lock().unwrap()
+            ),
+            ("a", "")
+        );
+
+        // An app that gives the focus up no longer asks for it.
+        assert!(front.key(&mut host.ui, &key(front_field, "Escape", "")));
+        assert_eq!(front.keyboard_focus(&host.ui), None);
+        // Nor does one whose layer is gone.
+        host.ui.remove(back_field);
+        assert_eq!(back.keyboard_focus(&host.ui), None);
+        // The display is told only what the host passes on.
+        host.sync();
+        assert_eq!(host.scene.keyboard_focus(), Some(front_field.get()));
+        host.ui.set_keyboard_focus(front.keyboard_focus(&host.ui));
+        host.sync();
+        assert_eq!(host.scene.keyboard_focus(), None);
+    }
+
     #[test]
     #[should_panic(expected = "does not exist")]
     fn a_call_after_the_slot_is_removed_panics() {
@@ -285,10 +404,10 @@ mod tests {
                 assert_eq!(ui.viewport(), (5.0, 5.0));
                 ui.create_layer(Props::new());
             });
-            assert_eq!(nested.len(), 1);
+            assert_eq!(nested.created.len(), 1);
             assert_eq!(ui.viewport(), (10.0, 10.0));
         });
-        assert_eq!(created.len(), 2);
+        assert_eq!(created.created.len(), 2);
         assert_eq!(ui.viewport(), SceneProxy::DEFAULT_VIEWPORT);
     }
 }
