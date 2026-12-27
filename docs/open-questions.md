@@ -82,18 +82,35 @@ Properties any answer needs:
    messages. A display list that the display keeps and redraws, option
    1, is the retained form of the same idea.
 
-**Leaning (2026-12-28), not decided:** option 1, as a shape layer in
-the manner of Core Animation's `CAShapeLayer`: a path of move, line,
-quadratic and cubic curve, arc, and close, with a fill, a stroke, and
-a gradient, as properties of a layer, so that the display can animate
-the stroke's end and interpolate between two paths of the same
-structure. SVG is then an import format: the SDK parses the subset it
-supports into shape layers in the app, where a parser's defects cost
-the app and not the display. The protocol stays small, every display
-draws the same pixels, and the content is animatable, which an opaque
-SVG document is not. An image layer from bytes, option 4, is needed
-anyway, for ports of software that draws pixels and for a web
-browser, and covers what neither path can express.
+**Tentative decision (2026-12-28):** option 1, as a shape layer: a path
+of move, line, quadratic and cubic curve, arc, and close, with a fill, a
+stroke, and a gradient, as properties of a layer. SVG becomes an import
+format: the SDK parses the subset it supports into shape layers in the
+app. The reasons:
+
+- **The content stays data.** A path is a list of points and verbs, with
+  no styles, scripts, references, or fonts, which keeps the display on
+  the right side of principle 6 and its evaluator small.
+- **Bounded cost.** The display can bound the number of segments of a
+  path and of the layers that hold them, as it bounds layers today.
+- **Animatable.** The display can animate the end of a stroke and
+  interpolate between two paths of the same structure on its own clock,
+  as it animates every other property. An SVG document is opaque to the
+  display and could only be replaced whole.
+- **The same pixels on every display.** The shape is drawn by the
+  display's own renderer, not by a browser's SVG engine on one display
+  and a library such as resvg on another.
+- **A parser's defects stay in the app.** An SVG parser in the SDK runs
+  in the app's sandbox; a defect there costs the app, not the display,
+  which is trusted code on the user's device.
+- **SVG is still welcome.** Design tools and models keep producing SVG,
+  and the SDK turns what it supports into shapes; what it does not
+  support is reported to the app's developer at build time, not
+  ignored on the user's screen.
+
+An image layer from bytes, option 4, is needed anyway, for ports of
+software that draws pixels and for a web browser, and covers what
+neither a path nor its import can express.
 
 ### Related questions
 
