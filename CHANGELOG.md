@@ -58,6 +58,15 @@ a one-line summary.
   asked is the app's, and `RemoteApp` passes buttons, modifiers, and
   wheels over its app's layers on to its process. Code that builds a
   `PointerEvent` itself can use `PointerEvent::new`.
+- The TypeScript library passes on pointer buttons, modifiers, and
+  wheels. A `PointerEvent` has `button`, `buttons`, and the modifiers,
+  and the phases `"buttonDown"` and `"buttonUp"`, which widgets do not
+  hear; `PointerButton` names the buttons. `SceneGraphApp.wheel`
+  receives a `WheelEvent`. Code that builds a `PointerEvent` itself must
+  now give the new fields.
+- A pointer event's button is checked against its phase only for the
+  phases the receiver knows, so a newer display may give a button to a
+  phase it adds.
 
 ## [0.5.1] - 2026-12-28
 

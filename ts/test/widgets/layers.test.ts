@@ -6,7 +6,7 @@ import { Widgets } from "../../src/widgets/tree.ts";
 import type { App } from "../../src/widgets/view-adapter.ts";
 import { type View, element } from "../../src/widgets/view.ts";
 import { Display } from "../display.ts";
-import { apply } from "../helpers.ts";
+import { PLAIN, apply } from "../helpers.ts";
 import { A_SECOND } from "./harness.ts";
 import { Running } from "./model.ts";
 
@@ -36,7 +36,14 @@ test("the app draws with its own layers", () => {
   // A press on one of its layers reaches the widget, which ignores it.
   const layer = LayerId.fromWire(display.hitTest(11, 21, 0));
   expect(layer).toBe(dot);
-  const press = { phase: "down", pointerId: 1, x: 11, y: 21, layer } as const;
+  const press = {
+    phase: "down",
+    pointerId: 1,
+    x: 11,
+    y: 21,
+    layer,
+    ...PLAIN,
+  } as const;
   expect(widgets.pointer(ui, press)).toEqual([]);
 
   // Layout leaves the layers alone.

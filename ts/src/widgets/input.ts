@@ -44,6 +44,10 @@ export class Input<Msg> {
     const { layer, pointerId } = event;
     const hit = layer === undefined ? undefined : this.widgetAt(ui, layer);
     const captor = this.captures.get(pointerId);
+    if (event.phase === "buttonDown" || event.phase === "buttonUp") {
+      // Widgets hear the primary button only, for now.
+      return;
+    }
     if (event.phase === "down") {
       this.press(ui, event, hit);
     } else if (captor !== undefined && event.phase === "move") {

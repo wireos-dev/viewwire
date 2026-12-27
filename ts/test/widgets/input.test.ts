@@ -14,7 +14,7 @@ import type {
   WidgetPointer,
 } from "../../src/widgets/widget.ts";
 import { Display } from "../display.ts";
-import { apply } from "../helpers.ts";
+import { PLAIN, apply } from "../helpers.ts";
 import { ProbeHarness } from "./probe.ts";
 
 test("a captured pointer stays with its widget wherever it goes", () => {
@@ -154,7 +154,14 @@ test("a widget sees which of its layers was hit", () => {
     ["up", 50],
   ] as const) {
     const layer = LayerId.fromWire(display.hitTest(x, 5, 0));
-    const event: PointerEvent = { phase, pointerId: 1, x, y: 5, layer };
+    const event: PointerEvent = {
+      phase,
+      pointerId: 1,
+      x,
+      y: 5,
+      layer,
+      ...PLAIN,
+    };
     widgets.pointer(ui, event);
   }
   const root = widgets.layer(widget);

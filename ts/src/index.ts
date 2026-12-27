@@ -1,15 +1,24 @@
 // The library ViewWire apps are written with.
 
 export type {
+  DeltaMode,
   GestureEvent,
   GesturePhase,
   KeyEvent,
   KeyPhase,
+  Modifiers,
   PointerEvent,
   PointerPhase,
   SceneGraphApp,
   TextSizeEvent,
+  WheelEvent,
 } from "./app.ts";
+export {
+  PointerButton,
+  MAX_BUTTON,
+  pointerButtonError,
+  wheelError,
+} from "./pointer.ts";
 export {
   Capabilities,
   Feature,

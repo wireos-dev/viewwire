@@ -9,6 +9,18 @@ import {
 import type { SceneProxy } from "../src/scene-proxy.ts";
 import type { Display } from "./display.ts";
 
+/** What a pointer event carries beyond its phase, place, and layer when
+ * no button but the primary goes down or up, none is held after it, and
+ * no modifier is held. */
+export const PLAIN = {
+  button: 0,
+  buttons: 0,
+  shift: false,
+  control: false,
+  alt: false,
+  meta: false,
+} as const;
+
 /** A transaction as the message that carries it to the display. */
 export function encode(transaction: Transaction): Uint8Array {
   const body = { case: "transaction" as const, value: transaction };

@@ -11,6 +11,7 @@ import {
   GestureEvent_Phase,
   KeyEvent_Phase,
   PointerEvent_Phase,
+  WheelEvent_DeltaMode,
 } from "../gen/viewwire/v1/viewwire_pb.js";
 import type { SceneGraphApp } from "../src/app.ts";
 import { InputError, Session } from "../src/session.ts";
@@ -422,4 +423,99 @@ test("dispatches text sizes after start and drops invalid ones", () => {
     expect(refused(session, bytes).message).toBe(message);
   }
   expect(log).toEqual(["start undefined", "text 3 120.5x18 14.5"]);
+});
+
+/** A session whose app records the buttons, modifiers, and wheels it
+ * hears. */
+function pressing(): [Session, string[]] {
+  const log: string[] = [];
+  const app: SceneGraphApp = {
+    start() {},
+    pointer(_ui, event) {
+      const { phase, button, buttons, shift, control, alt, meta } = event;
+      const flags = [shift, control, alt, meta].map(Number).join("");
+      log.push(`${phase} ${button} ${buttons} ${flags}`);
+    },
+    wheel(_ui, event) {
+      const { layer, x, y, deltaX, deltaY, deltaMode, control } = event;
+      log.push(`wheel ${layer} ${x},${y} ${deltaX},${deltaY} ${deltaMode}`);
+      if (control) {
+        log.push("pinch");
+      }
+    },
+  };
+  return [new Session(app), log];
+}
+
+/** A phase that only a newer display sends. */
+const NEWER = 99 as PointerEvent_Phase;
+
+function button(
+  phase: PointerEvent_Phase,
+  button: number,
+  buttons: number,
+): Uint8Array {
+  const value = { phase, pointerId: 1, layerId: 3, button, buttons };
+  return encode({ case: "pointer", value: { ...value, shift: true } });
+}
+
+function wheel(
+  layerId: number,
+  deltaY: number,
+  deltaMode: WheelEvent_DeltaMode,
+  control = false,
+): Uint8Array {
+  const value = { layerId, x: 10, y: 20, deltaX: 1, deltaY, deltaMode };
+  return encode({ case: "wheel", value: { ...value, control } });
+}
+
+test("dispatches buttons with the modifiers and drops invalid ones", () => {
+  const [session, log] = pressing();
+  session.start();
+  const { DOWN, MOVE, BUTTON_DOWN, BUTTON_UP } = PointerEvent_Phase;
+  session.handleMessage(button(DOWN, 0, 1));
+  session.handleMessage(button(BUTTON_DOWN, 2, 5));
+  session.handleMessage(button(BUTTON_UP, 2, 1));
+  // A phase from a newer display may have any button.
+  session.handleMessage(button(NEWER, 7, 0));
+  const cases: [Uint8Array, string][] = [
+    [button(MOVE, 2, 0), "invalid pointer button"],
+    [button(BUTTON_DOWN, 0, 1), "invalid pointer button"],
+    [button(BUTTON_DOWN, 32, 0), "invalid pointer button"],
+    [button(NEWER, 32, 0), "invalid pointer button"],
+  ];
+  for (const [bytes, message] of cases) {
+    expect(refused(session, bytes).message).toBe(message);
+  }
+  expect(log).toEqual([
+    "down 0 1 1000",
+    "buttonDown 2 5 1000",
+    "buttonUp 2 1 1000",
+  ]);
+});
+
+test("dispatches wheels after start and drops invalid ones", () => {
+  const [session, log] = pressing();
+  const { PIXEL, LINE, PAGE } = WheelEvent_DeltaMode;
+  session.handleMessage(wheel(3, 1, PIXEL));
+  session.start();
+  session.handleMessage(wheel(3, -12.5, PIXEL));
+  session.handleMessage(wheel(4, 3, LINE, true));
+  session.handleMessage(wheel(4, 1, PAGE));
+  // A unit from a newer display, which no app can scroll by.
+  session.handleMessage(wheel(4, 1, 9 as WheelEvent_DeltaMode));
+  const cases: [Uint8Array, string][] = [
+    [wheel(0, 1, PIXEL), "invalid wheel without a layer"],
+    [wheel(3, Number.NaN, PIXEL), "invalid wheel delta"],
+    [wheel(3, 2e6, PIXEL), "invalid wheel delta"],
+  ];
+  for (const [bytes, message] of cases) {
+    expect(refused(session, bytes).message).toBe(message);
+  }
+  expect(log).toEqual([
+    "wheel 3 10,20 1,-12.5 pixel",
+    "wheel 4 10,20 1,3 line",
+    "pinch",
+    "wheel 4 10,20 1,1 page",
+  ]);
 });

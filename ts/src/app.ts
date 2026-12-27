@@ -41,6 +41,10 @@ export interface SceneGraphApp {
    * the size changes. */
   textSize?(ui: SceneProxy, event: TextSizeEvent): void;
 
+  /** Called for each validated wheel event, which the display sends only
+   * over layers that ask with `wheelEvents`. */
+  wheel?(ui: SceneProxy, event: WheelEvent): void;
+
   /** How often `tick` should be called, in milliseconds, if at all: a
    * finite number, zero or more. Anything else is an error, which ends
    * an app that is served. */
@@ -67,7 +71,12 @@ export interface SceneGraphApp {
 /**
  * What a pointer did.
  *
- * - `"down"` and `"up"`: the pointer was pressed and released.
+ * - `"down"` and `"up"`: the primary button, the left mouse button or a
+ *   touch or a pen's contact, was pressed and released.
+ * - `"buttonDown"` and `"buttonUp"`: another button was pressed and
+ *   released; `PointerEvent.button` says which. Only from a display with
+ *   `Feature.POINTER_BUTTONS`. A platform may take the pointer, as a
+ *   browser's context menu does, so the up need not come.
  * - `"cancel"`: the pointer was taken away without being released; undo
  *   whatever the press started.
  * - `"move"`: the pointer moved, whether or not it is down. The display
@@ -76,10 +85,20 @@ export interface SceneGraphApp {
  * - `"leave"`: a pointer that is not down left the drawing area; end
  *   whatever hovering started.
  */
-export type PointerPhase = "down" | "up" | "cancel" | "move" | "leave";
+export type PointerPhase =
+  "down" | "up" | "cancel" | "move" | "leave" | "buttonDown" | "buttonUp";
+
+/** The modifier keys held during an event. */
+export interface Modifiers {
+  readonly shift: boolean;
+  readonly control: boolean;
+  readonly alt: boolean;
+  /** Command on a Mac, the Windows key elsewhere. */
+  readonly meta: boolean;
+}
 
 /** A validated pointer event from the display. */
-export interface PointerEvent {
+export interface PointerEvent extends Modifiers {
   readonly phase: PointerPhase;
   readonly pointerId: number;
   /** Position in logical pixels relative to the drawing area. */
@@ -89,6 +108,34 @@ export interface PointerEvent {
    * may name a layer that no longer exists; use `SceneProxy.isWithin` to
    * test it. */
   readonly layer: LayerId | undefined;
+  /** The button that went down or up, numbered as `PointerButton` numbers them:
+   * 0, the primary, with `"down"` and `"up"`, the button with
+   * `"buttonDown"` and `"buttonUp"`, and 0 otherwise. At most 31. */
+  readonly button: number;
+  /** The buttons held after the event: bit n for button n. 0 from a
+   * display without `Feature.POINTER_BUTTONS`. */
+  readonly buttons: number;
+}
+
+/** How a wheel's deltas are measured: in logical pixels, or in lines or
+ * pages of a size the app chooses. */
+export type DeltaMode = "pixel" | "line" | "page";
+
+/** A validated wheel event from the display: a wheel, or a trackpad's
+ * scrolling, over a layer that asked with `wheelEvents`. The display adds
+ * up the turns between frames. A trackpad's pinch comes with `control`. */
+export interface WheelEvent extends Modifiers {
+  /** The layer that asked. It may name a layer that no longer exists. */
+  readonly layer: LayerId;
+  /** Position of the pointer in logical pixels relative to the drawing
+   * area. */
+  readonly x: number;
+  readonly y: number;
+  /** How far the wheel turned, in `deltaMode`'s unit: positive to scroll
+   * right and down. */
+  readonly deltaX: number;
+  readonly deltaY: number;
+  readonly deltaMode: DeltaMode;
 }
 
 /**
@@ -131,7 +178,7 @@ export type KeyPhase = "down" | "up";
  *
  * What the user types is not for logs: do not print a key event.
  */
-export interface KeyEvent {
+export interface KeyEvent extends Modifiers {
   readonly phase: KeyPhase;
   /** The layer that had the keyboard focus. It may name a layer that no
    * longer exists, or one that never had the focus. */
@@ -144,11 +191,6 @@ export interface KeyEvent {
    * such as `"Enter"` or `"ArrowUp"`, or the characters produced, such
    * as `"a"` or `"A"`. From 1 to 64 bytes, without control characters. */
   readonly key: string;
-  readonly shift: boolean;
-  readonly control: boolean;
-  readonly alt: boolean;
-  /** Command on a Mac, the Windows key elsewhere. */
-  readonly meta: boolean;
   /** Whether this down repeats a key that is held. */
   readonly repeat: boolean;
   /** The text the press enters, if any: empty for a key that produces

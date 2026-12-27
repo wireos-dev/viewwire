@@ -19,7 +19,7 @@ import { Stack } from "../../src/widgets/stack.ts";
 import { Widgets } from "../../src/widgets/tree.ts";
 import type { WidgetId, WidgetRef } from "../../src/widgets/widget.ts";
 import { Display } from "../display.ts";
-import { apply } from "../helpers.ts";
+import { PLAIN, apply } from "../helpers.ts";
 
 /** Counts taps on a button, and shows the count. */
 class Counter implements ImperativeApp<"tap"> {
@@ -71,7 +71,7 @@ test("an app of widgets runs as an app", () => {
   const [x, y] = [frame.x + 2, frame.y + frame.height / 2];
   for (const phase of ["down", "up"] as const) {
     const layer = LayerId.fromWire(display.hitTest(x, y, 0));
-    const event: PointerEvent = { phase, pointerId: 1, x, y, layer };
+    const event: PointerEvent = { phase, pointerId: 1, x, y, layer, ...PLAIN };
     app.pointer(ui, event);
   }
   expect(app.app.count).toBe(1);

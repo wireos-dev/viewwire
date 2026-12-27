@@ -12,7 +12,7 @@ import { Insets } from "../../src/widgets/layout.ts";
 import { Stack } from "../../src/widgets/stack.ts";
 import { Widgets } from "../../src/widgets/tree.ts";
 import { Display } from "../display.ts";
-import { apply } from "../helpers.ts";
+import { PLAIN, apply } from "../helpers.ts";
 
 const STYLE: ButtonStyle = {
   background: hex(0x333333),
@@ -49,7 +49,7 @@ class Harness {
     const [x, y] = at;
     const hit = this.display.hitTest(x, y, this.now);
     const layer = LayerId.fromWire(hit);
-    const event: PointerEvent = { phase, pointerId, x, y, layer };
+    const event: PointerEvent = { phase, pointerId, x, y, layer, ...PLAIN };
     // The display reports each event to its scene too, which shows
     // looks.
     this.display.pointer(phase, pointerId, hit, x, y, this.now);

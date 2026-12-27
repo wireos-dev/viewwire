@@ -18,7 +18,7 @@ import type {
   WidgetRef,
 } from "../../src/widgets/widget.ts";
 import { Display } from "../display.ts";
-import { apply } from "../helpers.ts";
+import { PLAIN, apply } from "../helpers.ts";
 
 /** Logs what it receives, and places its children at (`offset`,
  * `offset`). */
@@ -110,7 +110,7 @@ export class ProbeHarness {
   pointer(phase: PointerPhase, x: number, y: number): string[] {
     const hit = phase === "leave" ? 0 : this.display.hitTest(x, y, 0);
     const layer = LayerId.fromWire(hit);
-    const event: PointerEvent = { phase, pointerId: 1, x, y, layer };
+    const event: PointerEvent = { phase, pointerId: 1, x, y, layer, ...PLAIN };
     return this.widgets.pointer(this.ui, event);
   }
 

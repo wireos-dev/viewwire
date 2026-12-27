@@ -2,6 +2,7 @@
 // ../scripts/build-test-scene.sh: what a test sends is applied by the
 // code the display runs, and the test reads back what would be drawn.
 
+import type { PointerPhase } from "../src/app.ts";
 import { TestScene } from "./scene/viewwire_test_scene.js";
 
 /** One thing the display draws, where it ends up on the screen. */
@@ -123,15 +124,19 @@ export class Display {
   /** Follows a pointer event at `now`, as the display does before it
    * reports the event to the app: looks begin and end, and gesture
    * values are dragged. `layer` is the layer under the pointer, or 0.
-   * Returns whether anything displayed changed. */
+   * Buttons other than the primary change nothing. Returns whether
+   * anything displayed changed. */
   pointer(
-    phase: "down" | "move" | "up" | "cancel" | "leave",
+    phase: PointerPhase,
     pointerId: number,
     layer: number,
     x: number,
     y: number,
     now: number,
   ): boolean {
+    if (phase === "buttonDown" || phase === "buttonUp") {
+      return false;
+    }
     return this.scene.pointer(phase, pointerId, layer, x, y, now);
   }
 

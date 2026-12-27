@@ -7,7 +7,7 @@ import { Sizing } from "../../src/widgets/layout.ts";
 import { Row, Spacer } from "../../src/widgets/linear.ts";
 import { ViewAdapter } from "../../src/widgets/view-adapter.ts";
 import { Display } from "../display.ts";
-import { apply } from "../helpers.ts";
+import { PLAIN, apply } from "../helpers.ts";
 import { Harness, Model, type Msg } from "./model.ts";
 
 const model = () => new Harness<Msg, Model>(new Model());
@@ -122,7 +122,7 @@ test("a tap reaches update and the view follows", () => {
   const [x, y] = [frame.x + frame.width / 2, frame.y + frame.height / 2];
   for (const phase of ["down", "up"] as const) {
     const layer = LayerId.fromWire(display.hitTest(x, y, 0));
-    const event: PointerEvent = { phase, pointerId: 1, x, y, layer };
+    const event: PointerEvent = { phase, pointerId: 1, x, y, layer, ...PLAIN };
     app.pointer(ui, event);
   }
   expect(app.app.app.count).toBe(1);

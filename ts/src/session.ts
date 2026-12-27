@@ -8,8 +8,10 @@ import {
   GestureEvent_Phase,
   KeyEvent_Phase,
   PointerEvent_Phase,
+  WheelEvent_DeltaMode,
 } from "../gen/viewwire/v1/viewwire_pb.js";
 import type {
+  DeltaMode,
   GesturePhase,
   KeyPhase,
   PointerPhase,
@@ -24,6 +26,7 @@ import { shortestInterval } from "./interval.ts";
 import { keyError } from "./key.ts";
 import { type IntoSceneGraphApp, intoSceneGraphApp } from "./into.ts";
 import { LayerId } from "./layer-id.ts";
+import { pointerButtonError, wheelError } from "./pointer.ts";
 import { SceneProxy } from "./scene-proxy.ts";
 import { wireError } from "./wire-check.ts";
 
@@ -53,6 +56,14 @@ const POINTER_PHASES: Partial<Record<PointerEvent_Phase, PointerPhase>> = {
   [PointerEvent_Phase.CANCEL]: "cancel",
   [PointerEvent_Phase.MOVE]: "move",
   [PointerEvent_Phase.LEAVE]: "leave",
+  [PointerEvent_Phase.BUTTON_DOWN]: "buttonDown",
+  [PointerEvent_Phase.BUTTON_UP]: "buttonUp",
+};
+
+const DELTA_MODES: Partial<Record<WheelEvent_DeltaMode, DeltaMode>> = {
+  [WheelEvent_DeltaMode.PIXEL]: "pixel",
+  [WheelEvent_DeltaMode.LINE]: "line",
+  [WheelEvent_DeltaMode.PAGE]: "page",
 };
 
 const GESTURE_PHASES: Partial<Record<GestureEvent_Phase, GesturePhase>> = {
@@ -145,17 +156,21 @@ export class Session {
         if (!Number.isFinite(pointer.x) || !Number.isFinite(pointer.y)) {
           throw new InputError("invalidValue", "pointer position");
         }
+        const invalidButton = pointerButtonError(pointer);
+        if (invalidButton !== undefined) {
+          throw new InputError("invalidValue", invalidButton);
+        }
         const phase = POINTER_PHASES[pointer.phase];
         if (phase === undefined) {
           // Unknown phases come from a newer display.
           return;
         }
         if (this.started) {
+          const { pointerId, x, y, button, buttons } = pointer;
+          const { shift, control, alt, meta } = pointer;
           this.app.pointer?.(this.ui, {
-            phase,
-            pointerId: pointer.pointerId,
-            x: pointer.x,
-            y: pointer.y,
+            ...{ phase, pointerId, x, y, button, buttons },
+            ...{ shift, control, alt, meta },
             layer: LayerId.fromWire(pointer.layerId),
           });
         }
@@ -226,6 +241,27 @@ export class Session {
         if (this.started && layer !== undefined) {
           const { width, height, baseline } = size;
           this.app.textSize?.(this.ui, { layer, width, height, baseline });
+        }
+        break;
+      }
+      case "wheel": {
+        const wheel = body.value;
+        const invalid = wheelError(wheel);
+        if (invalid !== undefined) {
+          throw new InputError("invalidValue", invalid);
+        }
+        const deltaMode = DELTA_MODES[wheel.deltaMode];
+        const layer = LayerId.fromWire(wheel.layerId);
+        if (deltaMode === undefined || layer === undefined) {
+          // A unit from a newer display, which no app can scroll by.
+          return;
+        }
+        if (this.started) {
+          const { x, y, deltaX, deltaY, shift, control, alt, meta } = wheel;
+          this.app.wheel?.(this.ui, {
+            ...{ layer, x, y, deltaX, deltaY, deltaMode },
+            ...{ shift, control, alt, meta },
+          });
         }
         break;
       }

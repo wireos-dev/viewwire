@@ -6,6 +6,7 @@ import { SceneProxy } from "../../src/index.ts";
 import { type Size, size } from "../../src/widgets/layout.ts";
 import { Widgets } from "../../src/widgets/tree.ts";
 import type { Response, Widget } from "../../src/widgets/widget.ts";
+import { PLAIN } from "../helpers.ts";
 
 /** A widget that does to its own tree, once, from inside the method
  * `inside`, what `again` does. */
@@ -32,7 +33,7 @@ class Reentrant implements Widget<never> {
   /** A press on the widget. */
   press(): void {
     const layer = this.widgets.layer(this.id);
-    const at = { pointerId: 1, x: 0, y: 0, layer };
+    const at = { pointerId: 1, x: 0, y: 0, layer, ...PLAIN };
     this.widgets.pointer(this.ui, { phase: "down", ...at });
   }
 

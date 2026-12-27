@@ -28,11 +28,14 @@ pub const MAX_MAGNITUDE: f32 = 1e6;
 /// What is wrong with `event`'s button, if it breaks a limit of the
 /// protocol: above [`MAX_BUTTON`], or a number other than 0 with any
 /// phase but `PHASE_BUTTON_DOWN` and `PHASE_BUTTON_UP`, or 0 with them.
-/// Its position, checked elsewhere, is not looked at. The answer names
-/// the field, so that it can be logged.
+/// A phase this version does not know, from a newer display, may have
+/// any button up to the highest. Its position, checked elsewhere, is not
+/// looked at. The answer names the field, so that it can be logged.
 pub fn invalid_button(event: &PointerEvent) -> Option<&'static str> {
+    let known = Phase::try_from(event.phase).is_ok_and(|phase| phase != Phase::Unspecified);
     let other = matches!(event.phase(), Phase::ButtonDown | Phase::ButtonUp);
-    if event.button > MAX_BUTTON || other != (event.button != PRIMARY) {
+    let mismatched = known && other != (event.button != PRIMARY);
+    if event.button > MAX_BUTTON || mismatched {
         Some("pointer button")
     } else {
         None
@@ -114,5 +117,13 @@ mod tests {
         assert_eq!(with(Phase::Down, SECONDARY), Some("pointer button"));
         assert_eq!(with(Phase::ButtonDown, PRIMARY), Some("pointer button"));
         assert_eq!(with(Phase::ButtonUp, 32), Some("pointer button"));
+        // A phase from a newer display.
+        let newer = |button| PointerEvent {
+            phase: 99,
+            button,
+            ..Default::default()
+        };
+        assert_eq!(invalid_button(&newer(SECONDARY)), None);
+        assert_eq!(invalid_button(&newer(32)), Some("pointer button"));
     }
 }

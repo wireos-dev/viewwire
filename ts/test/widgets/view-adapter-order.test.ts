@@ -14,6 +14,7 @@ import { Widgets } from "../../src/widgets/tree.ts";
 import { type App, ViewAdapter } from "../../src/widgets/view-adapter.ts";
 import { type View, element } from "../../src/widgets/view.ts";
 import { STYLE } from "./model.ts";
+import { PLAIN } from "../helpers.ts";
 
 /** Records what it hears. A "scroll" scrolls its view to 120, and a
  * button fills its viewport and sends "tap". */
@@ -71,7 +72,7 @@ function started(app: Recorder, wakes = true) {
   const tap = () => {
     const button = widgets.find(Button<string>, () => true);
     const layer = button === undefined ? undefined : widgets.layer(button);
-    const at = { pointerId: 1, x: 5, y: 5, layer };
+    const at = { pointerId: 1, x: 5, y: 5, layer, ...PLAIN };
     adapter.pointer(ui, { phase: "down", ...at });
     adapter.pointer(ui, { phase: "up", ...at });
   };

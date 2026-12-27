@@ -11,7 +11,7 @@ import {
 } from "../../src/index.ts";
 import { Widgets } from "../../src/widgets/tree.ts";
 import { Display } from "../display.ts";
-import { apply } from "../helpers.ts";
+import { PLAIN, apply } from "../helpers.ts";
 
 export type Point = readonly [x: number, y: number];
 
@@ -37,7 +37,7 @@ export class Gestures<Msg> {
   /** The event as the display reports it to the app at `now`. */
   event(phase: PointerPhase, [x, y]: Point, now = 0): PointerEvent {
     const layer = LayerId.fromWire(this.display.hitTest(x, y, now));
-    return { phase, pointerId: 1, x, y, layer };
+    return { phase, pointerId: 1, x, y, layer, ...PLAIN };
   }
 
   /** Tells the widgets the gesture values the display changed, and
