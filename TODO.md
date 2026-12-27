@@ -17,6 +17,13 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
 - [ ] Editable text fields: decide open question 6 first. (P2)
 - [x] Hover, reported as movement while no pointer is down. (P2)
 - [ ] Cursor shape. (P2)
+- [x] Every pointer button, the buttons held, and the modifiers on
+  pointer events; wheel events to layers that ask; the context menu
+  suppressed over layers that ask (design decision 30). (P1)
+- [ ] Let widgets hear buttons other than the primary, for context
+  menus in widgets. (P3)
+- [ ] Pinching with two fingers on a touch screen, as a gesture event
+  apart from Control with the wheel. (P3)
 - [x] Hover and pressed looks that the display shows by itself
   (`SetLooks`), used by `Button`. (P1)
 - [x] Gesture values that the display drags by itself

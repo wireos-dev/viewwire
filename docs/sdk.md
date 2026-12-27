@@ -403,6 +403,8 @@ layer that neither layout nor the widget owns. All are optional:
 | `subtreeEffect` | Renders the widget and its subtree offscreen as one image, through an effect, such as `lens(0.5)`; see [offscreen subtrees](offscreen-subtrees.md). `SUBTREE_EFFECT_NONE` removes it |
 | `pointerTransparent` | Presses pass through the widget's own layer to what lies beneath; its children are still hit-tested |
 | `clipsChildren` | The layer clips its descendants to its frame and corners |
+| `suppressContextMenu` | The display's platform shows no context menu over the widget, so that it can handle the secondary button itself |
+| `wheelEvents` | A wheel over the widget goes to its `wheel` method instead of moving gesture values; a scroll view within it still scrolls |
 
 ```ts
 const card = element(new Stack({ padding: Insets.all(16) }), {
@@ -858,11 +860,12 @@ required:
 | `mount(ui, layer)` | Once, when the widget joins the tree, with its root layer: the time to create its own layers under it |
 | `measure(cx, constraints)` | To get the widget's size within `constraints`; it measures its children with `cx.measure(child, constraints)` |
 | `place(cx, size)` | With the size `measure` gave, to place its children with `cx.place(child, x, y)` and its own layers with `cx.setFrame(layer, frame)` |
-| `pointer(cx, event)` | For a press or a movement over the widget, and every event of a pointer it captured. It returns `"ignored"`, to offer the event to the parent, `"handled"`, or `"capture"`, for a press, to get the pointer's later events wherever they happen |
+| `pointer(cx, event)` | For a press or a movement over the widget, and every event of a pointer it captured, of the primary button, with `buttons` held and the modifiers. It returns `"ignored"`, to offer the event to the parent, `"handled"`, or `"capture"`, for a press, to get the pointer's later events wherever they happen |
 | `intercept(cx, event)` | Before a descendant sees a press, or a movement of a pointer it captured; returning true takes the pointer, as a scroll view does |
 | `hover(cx, inside)` | When a pointer that is not down enters or leaves |
 | `gesture(cx, event)` | When the display changed a gesture value on one of the widget's layers |
 | `key(cx, event)` | For a key that went down or up while one of the widget's layers had the keyboard focus, or a descendant's that takes no keys; see [Keys](#keys) |
+| `wheel(cx, event)` | For a wheel over one of the widget's layers that sets `wheelEvents`, or within one: the deltas, `deltaMode` (`"pixel"`, `"line"`, or `"page"`), the modifiers, and the position in the widget's coordinates. A pinch on a trackpad comes with `control` |
 | `textSize(cx, event)` | With the size the display laid out the text of one of the widget's layers at, for text set with `reportSize: true`: once it is laid out and whenever the size changes. A widget that lays itself out by it calls `cx.requestLayout()`. See [fonts and text measurement](font-rendering.md) |
 | `tickInterval()`, `tick(cx)` | Periodically, while `tickInterval` returns an interval |
 | `unmount(ui)` | When the widget is removed, before its layers are |
@@ -1134,7 +1137,8 @@ transaction.
 |---|---|
 | `start(ui)` | Once, to build the UI. Required |
 | `viewportChanged(ui)` | When the drawing area changed size |
-| `pointer(ui, event)` | For each pointer event: its `phase`, `"down"`, `"move"`, `"up"`, `"cancel"`, or `"leave"`, its position, and the deepest `layer` under it |
+| `pointer(ui, event)` | For each pointer event: its `phase`, `"down"`, `"move"`, `"up"`, `"cancel"`, or `"leave"`, or `"buttonDown"` and `"buttonUp"` for buttons other than the primary, its position, the deepest `layer` under it, `button`, numbered as `PointerButton` numbers them, `buttons` held, and the modifiers |
+| `wheel(ui, event)` | For a wheel over a layer that sets `wheelEvents`, or within one |
 | `gesture(ui, event)` | When a pointer changed a gesture value |
 | `tickInterval()`, `tick(ui)` | Periodically |
 | `onWake(wake)` | Once, before `start`, with a callback the app calls to be ticked immediately |
@@ -1251,7 +1255,10 @@ test("the count is drawn above the buttons, in the middle", () => {
 | `draw()` | Everything drawn, in order: each a `Drawn` with a `kind`, `"fill"`, `"gradient"`, `"text"`, `"image"`, `"shadow"`, and its `rect`, `color`, `text`, `opacity`, and more |
 | `tapText(text)`, `tap(x, y)` | Presses and releases |
 | `drag(from, to)` | Presses, moves, and releases, slowly enough that nothing is flung |
-| `pointer(phase, x, y, pointerId)` | One pointer event |
+| `pointer(phase, x, y, pointerId, modifiers)` | One pointer event, of the primary button, with the modifiers in `modifiers` held |
+| `button(phase, button, x, y, modifiers)` | Presses, or with `"up"` releases, a button numbered as `PointerButton` numbers them |
+| `wheel(x, y, deltaX, deltaY, options)` | Turns a wheel as the display does: returns `"sent"` if a layer that asks got it, `"scrolled"` if it moved gesture values, and `"nothing"` otherwise. `options` has `deltaMode` and the modifiers |
+| `contextMenuSuppressed(x, y)` | Whether the display keeps the platform's context menu away there |
 | `key(key, options)` | One key event, a down unless `options.phase` is `"up"`, with `code`, `text`, `repeat`, and the modifiers from `options`. As the display does, it sends the key only while a layer has the keyboard focus, and returns whether it did |
 | `type(text)` | A down that enters it and an up, for each character |
 | `display.keyboardFocus` | The ID of the layer with the keyboard focus, or 0 |

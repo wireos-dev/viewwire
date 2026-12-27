@@ -70,6 +70,9 @@ a one-line summary.
   the display does, sending it to a layer that asks or moving gesture
   values, and `Bench.contextMenuSuppressed` says where the menu is the
   app's; `Bench.pointer` takes the modifiers.
+- [Design decision 30](docs/design-decisions.md#30-pointer-events-carry-every-button-and-the-modifiers-and-a-layer-may-take-the-wheel)
+  records how buttons, modifiers, the wheel, and the context menu reach
+  the app, and why.
 - A pointer event's button is checked against its phase only for the
   phases the receiver knows, so a newer display may give a button to a
   phase it adds.

@@ -1866,3 +1866,116 @@ line box is the font's.
 - Characters drawn as shapes ignore the font: an app cannot have a
   font's own box drawing in fixed-pitch text.
 
+
+## 30. Pointer events carry every button and the modifiers, and a layer may take the wheel
+
+**Decided:** 2026-12-28
+
+### Context
+
+A `PointerEvent` reported the primary button only, with no modifier,
+and the display kept the wheel for gesture values
+([decision 15](#15-momentum-is-an-exponential-decay-known-at-release-and-wheels-drag)). WireOS's port of
+Ghostty needs more of a mouse than that: a terminal selects with Shift
+held, pastes with the middle button, opens its menu with the secondary
+one, reports buttons and the wheel to programs such as `vim` and
+`htop` that ask for mouse reporting, and scrolls its scrollback with
+the wheel by lines it counts itself. A browser also shows its own
+context menu on a right click, over the terminal as over anything.
+
+### Decision
+
+- **Buttons.** A `PointerEvent` has `button`, the button that went
+  down or up, numbered as the W3C Pointer Events specification numbers
+  them (0 primary, 1 middle, 2 secondary, 3 back, 4 forward, 5 eraser,
+  up to 31), and `buttons`, those held after the event, bit n for
+  button n. The primary button keeps `PHASE_DOWN` and `PHASE_UP`, which
+  looks and gesture values follow; any other goes down and up with the
+  new phases `PHASE_BUTTON_DOWN` and `PHASE_BUTTON_UP`, which move no
+  look and no gesture value and capture nothing. `button` is 0 except
+  with those, and both ends reject an event that breaks this, for the
+  phases they know.
+- **Modifiers.** Every `PointerEvent` has `shift`, `control`, `alt`,
+  and `meta`, as a `KeyEvent` has
+  ([decision 25](#25-keys-are-reported-with-their-w3c-names-and-their-text-to-the-layer-with-the-keyboard-focus)).
+- **The wheel.** A layer that sets `wheel_events` asks for the wheel:
+  over it or a layer within it, the display sends a `WheelEvent` to the
+  innermost such layer, with the pointer's position, the deltas in
+  logical pixels, lines, or pages (`delta_mode`, raw as the platform
+  gives them), and the modifiers, and moves no gesture value. A handle
+  that takes the wheel and lies within it, closer to the pointer, still
+  scrolls, so a scroll view inside a terminal scrolls by itself; one
+  that a pointer drags does not count.
+- **Pinch and horizontal wheels are not special.** A trackpad's pinch
+  comes as Control with the wheel, as browsers give it, and goes to a
+  layer that asks, where it would otherwise zoom the page; the display
+  does not turn Shift with a vertical wheel into a horizontal one, and
+  passes both deltas as they are.
+- **Coalescing.** As for movement
+  ([decision 7](#7-pointer-movement-is-reported-coalesced-to-one-per-frame)),
+  the display adds up the turns between frames into one
+  event, sends it with the frame's movement, and holds it while the
+  connection is backed up, as it does movement; it flushes the sum
+  before a turn over another layer, in another unit, or with other
+  modifiers, and before any press, so no event is reordered with a
+  press. Deltas are clamped to 1,000,000.
+- **The context menu.** A layer that sets `suppress_context_menu`, or
+  one within it, keeps the platform's context menu away; elsewhere the
+  platform's menu shows, as before. The web display cancels the
+  `contextmenu` event there and nowhere else.
+- **Touch is unchanged.** A touch or a pen's contact is the primary
+  button, and comes as before.
+- **Features.** A display that does this names `pointer-buttons` and
+  `wheel-events` in its capabilities. An older display sends none of
+  the new fields and ignores the properties; an older app ignores the
+  fields, the phases, which decode as unknown, and the message.
+- **Hosts** pass a `WheelEvent` on only to the app whose layer it
+  names, as they do a key
+  ([decision 24](#24-an-app-in-another-process-is-shown-by-an-app-that-stands-in-for-it)): `Embedded::wheel` in the Rust SDK, and
+  `RemoteApp` over its process's layers only. A widget receives the
+  wheel through its `wheel` method; widgets hear the primary button
+  only, for now.
+
+### Rationale
+
+- New phases for the other buttons keep every app built before them
+  correct: it ignores a phase it does not know, where a right click
+  reported as `PHASE_DOWN` would press its buttons and drag its sliders.
+- The W3C's numbering is what browsers, and the programs a terminal
+  reports to, already use; a mask in that numbering lets an app tell
+  which buttons a drag holds without keeping state.
+- The wheel goes to the app only where it asks, so that scroll views,
+  whose wheel the display handles without a round trip (decision 15),
+  keep scrolling locally; and the innermost wheel-taking handle wins
+  over an outer layer that asks, as the innermost scroll view wins
+  today.
+- Raw deltas let a terminal count lines as it does natively; converting
+  them would lose the platform's distinction between a notched wheel
+  and a trackpad.
+- Suppressing the context menu everywhere would take a standard
+  control away from every app that does not handle the secondary
+  button.
+
+### Alternatives considered
+
+| Alternative | Why not |
+|---|---|
+| Report every button with `PHASE_DOWN` and `PHASE_UP` | Older apps would take a right click for a press |
+| A message for buttons apart from `PointerEvent` | Buttons and movement would race; one message keeps them in order |
+| Send every wheel to the app | Scrolling would wait for a round trip, and an app that ignores it would scroll nothing |
+| Send the wheel to the layer under the pointer, without asking | Same as above, and the deepest layer is rarely the one that scrolls |
+| Convert the deltas to logical pixels always | A terminal scrolls by lines, and would have to guess how many pixels a line was |
+| Turn Shift with the wheel into a horizontal wheel | Platforms differ; an app that wants it can do it with `shift` |
+| A separate pinch event | The platforms that pinch on a trackpad report it as Control with the wheel already; a gesture event can come later with touch pinches |
+| Suppress the context menu over the whole drawing area | Takes the platform's menu away from apps that have none |
+
+### Consequences
+
+- A terminal port sets `wheel_events` and `suppress_context_menu` on
+  its terminal layer, and handles `PHASE_BUTTON_DOWN`,
+  `PHASE_BUTTON_UP`, `buttons`, the modifiers, and `WheelEvent`.
+- Code in Rust that builds a `PointerEvent` itself, as WireOS's
+  launcher service does, must give the new fields;
+  `PointerEvent::new` gives the plain values. The same holds in
+  TypeScript.
+- Widgets hear the other buttons only once a widget needs them.

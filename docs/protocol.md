@@ -52,7 +52,7 @@ There are seven operations:
 A layer is a rectangle in a tree. It is identified by a 32-bit ID chosen by
 the app; ID 0 is not a valid layer.
 
-A layer has sixteen visual properties and one for input, grouped in
+A layer has sixteen visual properties and three for input, grouped in
 `LayerProperties`:
 
 | Property | Type | Default | Meaning |
@@ -74,6 +74,8 @@ A layer has sixteen visual properties and one for input, grouped in
 | `background_image` | `Image` | None | An image the display downloads over HTTP, drawn over the background color |
 | `pointer_transparent` | bool | false | Whether presses pass through the layer itself to the layers beneath |
 | `clips_children` | bool | false | Whether the layer clips its descendants to its frame and rounded corners |
+| `suppress_context_menu` | bool | false | Whether the platform's context menu is kept away over the layer and its descendants ([Buttons and modifiers](#buttons-and-modifiers)) |
+| `wheel_events` | bool | false | Whether a wheel over the layer and its descendants is sent to the app instead of moving gesture values ([The wheel](#the-wheel)) |
 
 Every property is optional in the message. `SetLayer` uses this to send only
 what changed: a property that is absent takes its default when the layer is
@@ -797,7 +799,9 @@ The rules:
    pointer that take the wheel along an axis, and that no pointer drags,
    the innermost moves; a wheel turned along both axes can move two
    values. The app receives each move as a gesture that begins and ends at
-   once, and the moves not yet reported as one such gesture.
+   once, and the moves not yet reported as one such gesture. A layer that
+   sets `wheel_events` and is closer to the pointer than every such
+   handle takes the wheel instead ([The wheel](#the-wheel)).
 6. **The app can set the value, but not under the finger.** Each
    `SetGestureValue` replaces the value and the bindings, and the value
    moves to the new one with the transition, at once without one, unless
@@ -873,7 +877,8 @@ The following are invalid:
 - Animating a layer that does not exist, an `Animate` whose `to` contains no
   properties, or an `Animate` whose `to` or `from` contains text,
   `backface_visible`, `blend_mode`, `background_image`,
-  `pointer_transparent`, or `clips_children`
+  `pointer_transparent`, `clips_children`, `suppress_context_menu`, or
+  `wheel_events`
 - Setting looks on a layer that does not exist, or a look whose
   properties include anything other than `opacity`, `background_color`,
   `text_color`, `transform`, and `shadow`
@@ -922,7 +927,7 @@ display, at the cost of features the display does not have.
 
 ## Input
 
-The display reports six things to the app.
+The display reports seven things to the app.
 
 **`Viewport`** is the size of the drawing area in logical pixels. The display
 sends it as the first message on every connection, so the app can lay out
@@ -936,9 +941,11 @@ see [Capabilities](#capabilities).
 
 **`PointerEvent`** reports a pointer going down, going up, being cancelled,
 moving, or leaving the drawing area, with its position and the layer under
-it. Once a pointer goes down, the display reports its movement and the
-matching up or cancel even if the pointer has left the drawing area. A
-`pointer_id` distinguishes simultaneous touches.
+it, the buttons held, and the modifiers. Once a pointer goes down, the
+display reports its movement and the matching up or cancel even if the
+pointer has left the drawing area. A `pointer_id` distinguishes
+simultaneous touches. Buttons other than the primary go down and up with
+phases of their own; see [Buttons and modifiers](#buttons-and-modifiers).
 
 **`GestureEvent`** reports a gesture value that a pointer changed (see
 [Gesture values](#gesture-values)): when its gesture began, each change,
@@ -955,6 +962,9 @@ keyboard focus; see [Keys](#keys).
 **`TextSizeEvent`** reports the size that the text of a layer takes, for
 text that asks for it; see [Text sizes](#text-sizes).
 
+**`WheelEvent`** reports a wheel, or a trackpad's scrolling, over a
+layer that asks for it; see [The wheel](#the-wheel).
+
 Movement is reported while a pointer is down, for dragging, and while it is
 not, for hovering with a mouse or a pen. A pointer that is not down and
 leaves the drawing area is reported once with `PHASE_LEAVE`, so the app can
@@ -968,7 +978,8 @@ pointer for each frame it shows, carrying the latest position, and it may
 skip movements while earlier messages are still queued. The app
 sees where the pointer is now, not every point along the way. Presses are
 never coalesced, and are never reordered with movement: any movement that
-happened before a down, up, or cancel is reported before it.
+happened before a down, up, or cancel is reported before it. A wheel is
+added up the same way ([The wheel](#the-wheel)).
 
 The app responds to movement after a round trip, so a hover effect lags the
 pointer by the network latency. An app hides most of the lag by animating
@@ -1002,6 +1013,71 @@ where they are without it, unless it hides its whole subtree.
 
 The app receives the deepest layer and decides which of its ancestors should
 handle the event, for example the button that contains a label.
+
+### Buttons and modifiers
+
+Every `PointerEvent` carries `buttons`, the buttons held after the
+event, bit n for button n, and `shift`, `control`, `alt`, and `meta`,
+the modifiers held, as a `KeyEvent` does. Buttons are numbered as the
+W3C Pointer Events specification numbers them: 0 the primary (the left
+mouse button, a touch, a pen's contact), 1 the middle, 2 the secondary,
+3 back, 4 forward, 5 a pen's eraser, and others up to 31. Note that the
+bits of a browser's `MouseEvent.buttons` are in another order; the
+display converts them.
+
+The primary button goes down and up with `PHASE_DOWN` and `PHASE_UP`,
+which looks and gesture values follow, as before. Any other goes down
+and up with `PHASE_BUTTON_DOWN` and `PHASE_BUTTON_UP`, and `button`
+says which; these move no look and no gesture value, and capture
+nothing. A button pressed while another is held is reported, whichever
+went down first. `button` is 0 with every other phase. An app built
+before these phases ignores them, as it ignores any phase it does not
+know, so it never takes a right click for a press. A platform may take
+the pointer while a button is down, as a browser's context menu does,
+so an up need not follow.
+
+By default the platform's context menu shows on a secondary press, as
+for any page. Over a layer that sets `suppress_context_menu`, or one
+within it, the display keeps it away, so that the app can show its own;
+the web display cancels the browser's `contextmenu` event there. The
+display also cancels the browser's default action for a button that goes
+down over the canvas, so that the middle button does not start
+autoscrolling.
+
+### The wheel
+
+By default the display uses a wheel, or a trackpad's scrolling, to move
+the gesture values that take it ([Gesture values](#gesture-values)), and
+the app hears only the values. A layer that sets `wheel_events` asks
+for the wheel instead: over it or a layer within it, the display sends
+a `WheelEvent` to the innermost such layer and moves no gesture value.
+A handle that takes the wheel within that layer, closer to the pointer,
+still has it, unless a pointer drags it, so a scroll view inside a layer
+that asks keeps scrolling on the display.
+
+| Field | Meaning |
+|---|---|
+| `layer_id` | The layer that asked |
+| `x`, `y` | The pointer's position, in logical pixels relative to the drawing area |
+| `delta_x`, `delta_y` | How far the wheel turned, positive to scroll right and down, in the unit of `delta_mode` |
+| `delta_mode` | `DELTA_MODE_PIXEL`, logical pixels; `DELTA_MODE_LINE` or `DELTA_MODE_PAGE`, lines or pages of a size the app chooses, as the platform gives them |
+| `shift`, `control`, `alt`, `meta` | The modifiers held |
+
+The display adds up the turns between frames into one event, sends it
+with the frame's movement, and holds it while earlier messages are
+still queued. It sends what it holds first when the wheel turns over
+another layer, in another unit, or with other modifiers, and before any
+press, so a wheel is never reordered with a press. A trackpad's pinch
+comes, as browsers give it, as Control with the wheel: over a layer that
+asks it goes to the app, and elsewhere it is left to the platform,
+which may zoom. The display does not turn Shift with a vertical wheel
+into a horizontal one; an app that wants that does it with `shift`.
+Each position and delta is finite and at most 1,000,000 in magnitude,
+and `layer_id` is never 0; the display clamps the sum to that and sends
+no event that breaks it, and the app drops one that does.
+
+A host that shows other apps passes each wheel event on to the app
+whose layer it names, and to no other.
 
 ### Keys
 
@@ -1134,6 +1210,8 @@ supports it:
 | `fixed-pitch-text` | Places text that has a cell width on a grid of cells ([Text](#text)) |
 | `text-size-reports` | Reports the size of text that asks for it ([Text sizes](#text-sizes)) |
 | `box-drawing` | Honors `cell_height`, and draws box drawing, block elements, and Braille in fixed-pitch text as shapes that fill the cell ([Text](#text)) |
+| `pointer-buttons` | Reports every button with `button` and `buttons`, and the modifiers, with each pointer event, and honors `suppress_context_menu` ([Buttons and modifiers](#buttons-and-modifiers)) |
+| `wheel-events` | Sends `WheelEvent`s to layers that set `wheel_events` ([The wheel](#the-wheel)) |
 
 A name the app does not know comes from a newer display, and is
 ignored. A display that sends no `Capabilities` is older than them, and
@@ -1217,7 +1295,9 @@ The trust boundary runs both ways (philosophy, principle 6). The app must
 treat everything from the display as untrusted: positions can be non-finite,
 and `layer_id` can name a layer that was just removed or never existed. A
 key event that breaks a bound above is dropped, and its `layer_id` may name
-a layer that never had the focus.
+a layer that never had the focus. A pointer event whose `button` is above
+31, or not 0 with a phase other than the two for other buttons, or 0
+with them, is dropped, as is a wheel event that breaks a bound above.
 
 ## Not yet in the protocol
 
