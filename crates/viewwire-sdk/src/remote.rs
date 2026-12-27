@@ -192,6 +192,8 @@ impl RemoteApp {
                     }
                     ui.push_operation(Kind::SetGestureValue(gesture));
                 }
+                // Not passed on yet: no key reaches a remote app.
+                Some(Kind::SetKeyboardFocus(_)) => {}
                 // An operation from a newer app.
                 None => {}
             }

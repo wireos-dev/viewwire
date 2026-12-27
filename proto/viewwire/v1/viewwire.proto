@@ -31,6 +31,7 @@ message DisplayToApp {
     Viewport viewport = 1;
     PointerEvent pointer = 2;
     GestureEvent gesture = 3;
+    KeyEvent key = 4;
   }
 }
 
@@ -58,6 +59,7 @@ message Operation {
     Animate animate = 4;
     SetLooks set_looks = 5;
     SetGestureValue set_gesture_value = 6;
+    SetKeyboardFocus set_keyboard_focus = 7;
   }
 }
 
@@ -713,6 +715,29 @@ message GestureBinding {
 }
 
 // ---------------------------------------------------------------------------
+// Keyboard focus
+// ---------------------------------------------------------------------------
+
+// Gives a layer the keyboard focus, or takes it from every layer.
+//
+// The display reports keys (KeyEvent) only while a layer has the keyboard
+// focus, and names that layer in each event. While no layer has it, the
+// display sends no key event and leaves every key to its platform, as a
+// web display leaves them to the browser. At most one layer has the focus:
+// giving it to a layer takes it from the layer that had it. No layer has
+// it when a session starts.
+//
+// Only this operation moves the focus. The display never moves it by
+// itself, not even on a press: an app that focuses what the user presses
+// sends this operation when it hears the press. Removing the focused
+// layer leaves no layer focused. Whether the layer is displayed does not
+// matter.
+message SetKeyboardFocus {
+  // The layer, or 0 for none. A layer that does not exist is invalid.
+  uint32 layer_id = 1;
+}
+
+// ---------------------------------------------------------------------------
 // Animation
 // ---------------------------------------------------------------------------
 
@@ -857,6 +882,69 @@ message GestureEvent {
   // measures the old one, so `value * span`, how far the value is from its
   // start, is what stays true across such a change.
   float span = 4;
+}
+
+// A key of a keyboard went down or up while a layer had the keyboard focus
+// (see SetKeyboardFocus). The display sends no key event while no layer
+// has it.
+//
+// A key is named twice, as in the W3C UI Events specification: `code` is
+// the physical key, whatever the keyboard layout, and `key` is what the
+// key means with the layout and the modifiers that are held. A key that
+// is held down repeats: the display sends a down with `repeat` set for
+// each repetition, and one up at the end.
+//
+// The app must not rely on an up for every down, or on a down before
+// every up: the focus can move, or the display lose the keyboard, while a
+// key is held. A display may also keep some keys for itself or its
+// platform, and then reports neither their down nor their up.
+//
+// The display must not send, and the app must drop, an event that breaks
+// a limit given below.
+message KeyEvent {
+  enum Phase {
+    PHASE_UNSPECIFIED = 0;
+    PHASE_DOWN = 1;
+    PHASE_UP = 2;
+  }
+  Phase phase = 1;
+
+  // The layer that has the keyboard focus. Never 0. As with a pointer
+  // event's layer, the app must not trust it.
+  uint32 layer_id = 2;
+
+  // The physical key: a `code` value of the W3C UI Events KeyboardEvent
+  // code Values specification, such as "KeyA", "Enter", or "ArrowUp".
+  // Empty if the display does not know it. ASCII letters and digits only,
+  // at most 32 bytes.
+  string code = 3;
+
+  // What the key means: a `key` value of the W3C UI Events KeyboardEvent
+  // key Values specification. Either the name of a key that produces no
+  // character, such as "Enter", "ArrowUp", "Shift", or "Unidentified", or
+  // the characters the key produces with the layout and the modifiers
+  // held, such as "a", "A", or "é". From 1 to 64 bytes, without control
+  // characters (U+0000 to U+001F and U+007F to U+009F).
+  string key = 4;
+
+  // The modifier keys held during the event: Shift, Control, Alt (Option
+  // on a Mac), and Meta (Command on a Mac, the Windows key elsewhere).
+  bool shift = 5;
+  bool control = 6;
+  bool alt = 7;
+  bool meta = 8;
+
+  // Whether this down repeats a key that is held. Only with PHASE_DOWN.
+  bool repeat = 9;
+
+  // The text that the key press enters, if any, so that an app need not
+  // work it out from `key`: empty for a key that produces no character,
+  // and while Control or Meta turns the key into a shortcut. Alt does not
+  // empty it, since on some platforms Alt chooses another character; an
+  // app that takes Alt for shortcuts looks at `alt`. Enter, Tab, and
+  // Backspace enter no text: they are named in `key`. Only with
+  // PHASE_DOWN. At most 64 bytes, without control characters.
+  string text = 10;
 }
 
 // A pointer (mouse, touch, or pen) went down, went up, was cancelled, moved,

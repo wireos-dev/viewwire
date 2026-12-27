@@ -36,12 +36,13 @@ impl Scene {
 }
 
 /// The state needed to undo a partly applied transaction: the original of
-/// every layer touched so far (`None` if it did not exist) and the original
-/// root.
+/// every layer touched so far (`None` if it did not exist), the original
+/// root, and the original keyboard focus.
 #[derive(Default)]
 struct Journal {
     layers: HashMap<u32, Option<Layer>>,
     root: Option<Option<u32>>,
+    keyboard_focus: Option<Option<u32>>,
 }
 
 /// A transaction in progress. Every mutation goes through a method that
@@ -89,6 +90,12 @@ impl Txn<'_> {
         self.scene.root = root;
     }
 
+    fn set_keyboard_focus(&mut self, layer: Option<u32>) {
+        let original = self.scene.keyboard_focus;
+        self.journal.keyboard_focus.get_or_insert(original);
+        self.scene.keyboard_focus = layer;
+    }
+
     fn roll_back(self) {
         let Txn { scene, journal } = self;
         for (id, original) in journal.layers {
@@ -100,6 +107,9 @@ impl Txn<'_> {
         if let Some(root) = journal.root {
             scene.root = root;
         }
+        if let Some(focus) = journal.keyboard_focus {
+            scene.keyboard_focus = focus;
+        }
     }
 
     fn apply(&mut self, operation: &v1::Operation, now: f64) -> Result<(), Error> {
@@ -110,6 +120,7 @@ impl Txn<'_> {
             Some(Kind::Animate(op)) => self.animate(op, now),
             Some(Kind::SetLooks(op)) => self.set_looks(op),
             Some(Kind::SetGestureValue(op)) => self.set_gesture_value(op, now),
+            Some(Kind::SetKeyboardFocus(op)) => self.focus(op.layer_id),
             // An operation from a newer protocol version that this display
             // does not know.
             None => Ok(()),
@@ -211,6 +222,25 @@ impl Txn<'_> {
             .is_some_and(|root| !self.scene.layers.contains_key(&root))
         {
             self.set_root(None);
+        }
+        // The focus goes with its layer, so that keys never go to a layer
+        // the app made later.
+        if self
+            .scene
+            .keyboard_focus
+            .is_some_and(|focus| !self.scene.layers.contains_key(&focus))
+        {
+            self.set_keyboard_focus(None);
+        }
+        Ok(())
+    }
+
+    fn focus(&mut self, id: u32) -> Result<(), Error> {
+        if id == 0 {
+            self.set_keyboard_focus(None);
+        } else {
+            self.layer(id)?;
+            self.set_keyboard_focus(Some(id));
         }
         Ok(())
     }

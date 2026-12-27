@@ -127,6 +127,8 @@ impl Session {
                     self.app.gesture(&mut self.ui, &event);
                 }
             }
+            // Not dispatched yet.
+            Some(display_to_app::Body::Key(_)) => {}
             // A message from a newer display.
             None => {}
         }

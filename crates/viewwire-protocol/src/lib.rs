@@ -1,7 +1,10 @@
 //! Rust types for the ViewWire protocol, generated from
-//! `proto/viewwire/v1/viewwire.proto` at build time.
+//! `proto/viewwire/v1/viewwire.proto` at build time, and the limits of a
+//! key event, which both ends check.
 
 pub use prost::Message;
+
+pub mod keys;
 
 /// Version 1 of the protocol.
 // Generated code: the operation oneof holds messages of very different

@@ -16,6 +16,7 @@ use looks::{Looks, Pointers};
 
 mod draw;
 mod gestures;
+mod keys;
 mod looks;
 mod transaction;
 
@@ -272,6 +273,8 @@ pub struct Scene {
     /// The handle whose wheel gesture was queued last, if nothing was
     /// queued after it, so that the next turn of the wheel joins it.
     wheeled: Option<u32>,
+    /// The layer that has the keyboard focus, if any.
+    keyboard_focus: Option<u32>,
 }
 
 /// The most layers a scene holds, which bounds the memory an app can make

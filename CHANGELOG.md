@@ -9,6 +9,19 @@ a one-line summary.
 
 ## [Unreleased]
 
+### Added
+
+- Keyboard input in the protocol
+  ([design decision 25](docs/design-decisions.md#25-keys-are-reported-with-their-w3c-names-and-their-text-to-the-layer-with-the-keyboard-focus)):
+  the operation `SetKeyboardFocus` gives a layer the keyboard focus, and
+  while a layer has it the display sends a `KeyEvent` for each key that
+  goes down or up, with the W3C `code` and `key`, the modifiers, `repeat`,
+  and the text the press enters. The protocol has no version number to
+  raise ([open question 10](docs/open-questions.md#10-how-is-the-protocol-versioned)):
+  both additions are new fields of a `oneof`, which an older display or
+  app ignores, so an app that asks for the focus gets no keys from an
+  older display, and an older app never asks.
+
 ## [0.4.0] - 2026-12-27
 
 Widgets and everything above them are written in TypeScript, in `ts/`;

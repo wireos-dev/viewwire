@@ -73,6 +73,12 @@ export declare type DisplayToApp = Message<"viewwire.v1.DisplayToApp"> & {
      */
     value: GestureEvent;
     case: "gesture";
+  } | {
+    /**
+     * @generated from field: viewwire.v1.KeyEvent key = 4;
+     */
+    value: KeyEvent;
+    case: "key";
   } | { case: undefined; value?: undefined };
 };
 
@@ -151,6 +157,12 @@ export declare type Operation = Message<"viewwire.v1.Operation"> & {
      */
     value: SetGestureValue;
     case: "setGestureValue";
+  } | {
+    /**
+     * @generated from field: viewwire.v1.SetKeyboardFocus set_keyboard_focus = 7;
+     */
+    value: SetKeyboardFocus;
+    case: "setKeyboardFocus";
   } | { case: undefined; value?: undefined };
 };
 
@@ -1385,6 +1397,39 @@ export declare type GestureBinding = Message<"viewwire.v1.GestureBinding"> & {
 export declare const GestureBindingSchema: GenMessage<GestureBinding>;
 
 /**
+ * Gives a layer the keyboard focus, or takes it from every layer.
+ *
+ * The display reports keys (KeyEvent) only while a layer has the keyboard
+ * focus, and names that layer in each event. While no layer has it, the
+ * display sends no key event and leaves every key to its platform, as a
+ * web display leaves them to the browser. At most one layer has the focus:
+ * giving it to a layer takes it from the layer that had it. No layer has
+ * it when a session starts.
+ *
+ * Only this operation moves the focus. The display never moves it by
+ * itself, not even on a press: an app that focuses what the user presses
+ * sends this operation when it hears the press. Removing the focused
+ * layer leaves no layer focused. Whether the layer is displayed does not
+ * matter.
+ *
+ * @generated from message viewwire.v1.SetKeyboardFocus
+ */
+export declare type SetKeyboardFocus = Message<"viewwire.v1.SetKeyboardFocus"> & {
+  /**
+   * The layer, or 0 for none. A layer that does not exist is invalid.
+   *
+   * @generated from field: uint32 layer_id = 1;
+   */
+  layerId: number;
+};
+
+/**
+ * Describes the message viewwire.v1.SetKeyboardFocus.
+ * Use `create(SetKeyboardFocusSchema)` to create a new message.
+ */
+export declare const SetKeyboardFocusSchema: GenMessage<SetKeyboardFocus>;
+
+/**
  * Animates properties of one layer to new values.
  *
  * Each property present in `to` is animated. When the transaction is applied,
@@ -1686,6 +1731,138 @@ export enum GestureEvent_Phase {
  * Describes the enum viewwire.v1.GestureEvent.Phase.
  */
 export declare const GestureEvent_PhaseSchema: GenEnum<GestureEvent_Phase>;
+
+/**
+ * A key of a keyboard went down or up while a layer had the keyboard focus
+ * (see SetKeyboardFocus). The display sends no key event while no layer
+ * has it.
+ *
+ * A key is named twice, as in the W3C UI Events specification: `code` is
+ * the physical key, whatever the keyboard layout, and `key` is what the
+ * key means with the layout and the modifiers that are held. A key that
+ * is held down repeats: the display sends a down with `repeat` set for
+ * each repetition, and one up at the end.
+ *
+ * The app must not rely on an up for every down, or on a down before
+ * every up: the focus can move, or the display lose the keyboard, while a
+ * key is held. A display may also keep some keys for itself or its
+ * platform, and then reports neither their down nor their up.
+ *
+ * The display must not send, and the app must drop, an event that breaks
+ * a limit given below.
+ *
+ * @generated from message viewwire.v1.KeyEvent
+ */
+export declare type KeyEvent = Message<"viewwire.v1.KeyEvent"> & {
+  /**
+   * @generated from field: viewwire.v1.KeyEvent.Phase phase = 1;
+   */
+  phase: KeyEvent_Phase;
+
+  /**
+   * The layer that has the keyboard focus. Never 0. As with a pointer
+   * event's layer, the app must not trust it.
+   *
+   * @generated from field: uint32 layer_id = 2;
+   */
+  layerId: number;
+
+  /**
+   * The physical key: a `code` value of the W3C UI Events KeyboardEvent
+   * code Values specification, such as "KeyA", "Enter", or "ArrowUp".
+   * Empty if the display does not know it. ASCII letters and digits only,
+   * at most 32 bytes.
+   *
+   * @generated from field: string code = 3;
+   */
+  code: string;
+
+  /**
+   * What the key means: a `key` value of the W3C UI Events KeyboardEvent
+   * key Values specification. Either the name of a key that produces no
+   * character, such as "Enter", "ArrowUp", "Shift", or "Unidentified", or
+   * the characters the key produces with the layout and the modifiers
+   * held, such as "a", "A", or "é". From 1 to 64 bytes, without control
+   * characters (U+0000 to U+001F and U+007F to U+009F).
+   *
+   * @generated from field: string key = 4;
+   */
+  key: string;
+
+  /**
+   * The modifier keys held during the event: Shift, Control, Alt (Option
+   * on a Mac), and Meta (Command on a Mac, the Windows key elsewhere).
+   *
+   * @generated from field: bool shift = 5;
+   */
+  shift: boolean;
+
+  /**
+   * @generated from field: bool control = 6;
+   */
+  control: boolean;
+
+  /**
+   * @generated from field: bool alt = 7;
+   */
+  alt: boolean;
+
+  /**
+   * @generated from field: bool meta = 8;
+   */
+  meta: boolean;
+
+  /**
+   * Whether this down repeats a key that is held. Only with PHASE_DOWN.
+   *
+   * @generated from field: bool repeat = 9;
+   */
+  repeat: boolean;
+
+  /**
+   * The text that the key press enters, if any, so that an app need not
+   * work it out from `key`: empty for a key that produces no character,
+   * and while Control or Meta turns the key into a shortcut. Alt does not
+   * empty it, since on some platforms Alt chooses another character; an
+   * app that takes Alt for shortcuts looks at `alt`. Enter, Tab, and
+   * Backspace enter no text: they are named in `key`. Only with
+   * PHASE_DOWN. At most 64 bytes, without control characters.
+   *
+   * @generated from field: string text = 10;
+   */
+  text: string;
+};
+
+/**
+ * Describes the message viewwire.v1.KeyEvent.
+ * Use `create(KeyEventSchema)` to create a new message.
+ */
+export declare const KeyEventSchema: GenMessage<KeyEvent>;
+
+/**
+ * @generated from enum viewwire.v1.KeyEvent.Phase
+ */
+export enum KeyEvent_Phase {
+  /**
+   * @generated from enum value: PHASE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: PHASE_DOWN = 1;
+   */
+  DOWN = 1,
+
+  /**
+   * @generated from enum value: PHASE_UP = 2;
+   */
+  UP = 2,
+}
+
+/**
+ * Describes the enum viewwire.v1.KeyEvent.Phase.
+ */
+export declare const KeyEvent_PhaseSchema: GenEnum<KeyEvent_Phase>;
 
 /**
  * A pointer (mouse, touch, or pen) went down, went up, was cancelled, moved,

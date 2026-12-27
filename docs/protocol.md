@@ -11,8 +11,8 @@ draw a tree of colored, gradient-filled, or image-filled, optionally rounded
 rectangles with single lines of text, place them in 3D with perspective,
 light and shadow them, blend them additively, distort a subtree through a
 lens, clip a layer's descendants, animate them, once, repeatedly, or
-through keyframes, report presses and pointer movement back to the app,
-and respond to the pointer by itself with looks and gesture values.
+through keyframes, report presses, pointer movement, and keys back to the
+app, and respond to the pointer by itself with looks and gesture values.
 
 ## Messages and transport
 
@@ -34,7 +34,7 @@ ordered list of operations. The display applies the operations in order and
 then shows the result. It never shows a state in which only some of the
 operations have been applied.
 
-There are six operations:
+There are seven operations:
 
 | Operation | Effect |
 |---|---|
@@ -44,6 +44,7 @@ There are six operations:
 | `Animate` | Animates properties of a layer to new values |
 | `SetLooks` | Sets the looks a layer takes while hovered or pressed ([Looks](#looks)) |
 | `SetGestureValue` | Sets a value on a layer that the pointer drags ([Gesture values](#gesture-values)) |
+| `SetKeyboardFocus` | Gives a layer the keyboard focus, or takes it from every layer ([Keys](#keys)) |
 
 ## Layers
 
@@ -811,6 +812,7 @@ The following are invalid:
   `rubber_band` is negative, with more
   than 16 snap points or bindings, or with a binding of a layer that does not exist, whose ends
   set different properties, or that sets a property a look may not set
+- A `SetKeyboardFocus` on a layer that does not exist, other than 0
 - A negative `child_perspective` or `corner_radius`
 - A shadow radius outside 0 to 1000, a light strength (diffuse, ambient, or
   specular) outside 0 to 10, a light shininess outside 1 to 1000, or a
@@ -847,7 +849,7 @@ display, at the cost of features the display does not have.
 
 ## Input
 
-The display reports three things to the app.
+The display reports four things to the app.
 
 **`Viewport`** is the size of the drawing area in logical pixels. The display
 sends it as the first message on every connection, so the app can lay out
@@ -868,6 +870,9 @@ The app may replace the track at any time, as a scroll view does when
 its content grows or shrinks, and an event that was already on its way
 still measures the old one: `value * span`, how far the value is from
 its start, is what the app can rely on.
+
+**`KeyEvent`** reports a key going down or up while a layer has the
+keyboard focus; see [Keys](#keys).
 
 Movement is reported while a pointer is down, for dragging, and while it is
 not, for hovering with a mouse or a pen. A pointer that is not down and
@@ -917,11 +922,81 @@ where they are without it, unless it hides its whole subtree.
 The app receives the deepest layer and decides which of its ancestors should
 handle the event, for example the button that contains a label.
 
+### Keys
+
+The display reports keys only while a layer has the **keyboard focus**,
+and each `KeyEvent` names that layer. While no layer has it, the display
+sends no key event and leaves every key to its platform, so a page that
+shows an app without text input keeps all of its browser's shortcuts.
+
+`SetKeyboardFocus` gives the focus to a layer, or with layer 0 to none.
+Nothing else moves it: the display does not focus what the user presses,
+and an app that wants that sends the operation when it hears the press.
+At most one layer has the focus, no layer has it when a session starts,
+and removing the focused layer leaves none focused. The layer need not be
+displayed.
+
+A `KeyEvent` carries:
+
+| Field | Meaning |
+|---|---|
+| `phase` | Down or up |
+| `layer_id` | The layer that has the focus |
+| `code` | The physical key, whatever the layout: a W3C UI Events [`code`](https://www.w3.org/TR/uievents-code/), such as `KeyA`, `Enter`, `ArrowUp`; empty if unknown |
+| `key` | What the key means with the layout and the modifiers held: a W3C UI Events [`key`](https://www.w3.org/TR/uievents-key/), either a name such as `Enter`, `ArrowUp`, `Shift`, or the characters produced, such as `a`, `A`, `é` |
+| `shift`, `control`, `alt`, `meta` | The modifiers held |
+| `repeat` | Whether this down repeats a key that is held |
+| `text` | The text the key press enters, if any |
+
+A held key repeats as downs with `repeat` set, followed by one up. `text`
+is what a text field would insert for the press: empty for a key that
+produces no character, and while Control or Meta turns the key into a
+shortcut. Alt does not empty it, since on some platforms Alt (Option)
+chooses another character; an app that takes Alt for shortcuts looks at
+`alt`. Enter, Tab, and Backspace enter no text and are named in `key`. A
+terminal emulator therefore writes `text` if there is any, and otherwise
+maps `key` and the modifiers: a control character for Control with a
+letter, an escape sequence for an arrow.
+
+Every string is bounded, and the display sends no event that breaks a
+bound: `code` is at most 32 bytes of ASCII letters and digits; `key` is
+1 to 64 bytes and `text` at most 64 bytes, neither with control
+characters (U+0000 to U+001F, U+007F to U+009F). An up carries no `text`
+and no `repeat`.
+
+Downs and ups need not pair. The focus can move, or the display lose the
+keyboard, while a key is held, and a display may keep some keys for itself
+or its platform and report nothing of them. An app that tracks which keys
+are held must forget them when it gives the focus away.
+
+#### Design notes
+
+- **Keys are named as the web names them.** The W3C names are a
+  maintained, platform-neutral list that every browser already produces
+  and that other platforms' key codes map onto. Strings cost a few bytes
+  more than an enum but need no table in every display and no protocol
+  change for a new key.
+- **Both `code` and `key`.** A shortcut by position, such as WASD, needs
+  the physical key; text and most shortcuts need the meaning.
+- **`text` comes with the key.** Only the display knows the layout, dead
+  keys, and the state of Caps Lock, so the app cannot derive text from
+  `code`; and a terminal emulator needs the key, its modifiers, and its
+  text in one event, as X11 gave them.
+- **Focus is an operation, not a layer property.** One layer has the
+  focus, so it is one piece of state, set in the transaction that needs
+  it; a property on every layer would need a rule for two layers that
+  both ask.
+- **Input methods are not covered.** Text composed by an input method
+  editor, pasted text, and soft keyboards need more than key events; see
+  [open question 11](open-questions.md#11-how-does-text-from-an-input-method-editor-reach-the-app).
+
 ### The app validates input
 
 The trust boundary runs both ways (philosophy, principle 6). The app must
 treat everything from the display as untrusted: positions can be non-finite,
-and `layer_id` can name a layer that was just removed or never existed.
+and `layer_id` can name a layer that was just removed or never existed. A
+key event that breaks a bound above is dropped, and its `layer_id` may name
+a layer that never had the focus.
 
 ## Not yet in the protocol
 
@@ -936,5 +1011,6 @@ The following are deliberately left out of this first version:
   and multi-line or rich text
 - Text measurement reported to the app, and font files sent by the app
 - Notification to the app when an animation finishes
-- Rubber banding at the ends of a scroll, keyboard input, and pixel
-  density
+- Text from an input method editor, pasted text, and raising a soft
+  keyboard (see [open-questions.md](open-questions.md))
+- Pixel density
