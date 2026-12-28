@@ -102,3 +102,51 @@ html, body {
   color: currentColor;
   opacity: 0.45;
 }
+/* Rich text, as the display builds it from Markdown. */
+.viewwire-rich {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow-y: auto;
+}
+.viewwire-rich:empty::before {
+  content: attr(data-placeholder);
+  opacity: 0.45;
+}
+.viewwire-rich h1, .viewwire-rich h2, .viewwire-rich h3,
+.viewwire-rich div, .viewwire-rich pre, .viewwire-rich ul,
+.viewwire-rich ol {
+  margin: 0;
+}
+.viewwire-rich h1 { font-size: 1.6em; }
+.viewwire-rich h2 { font-size: 1.3em; }
+.viewwire-rich h3 { font-size: 1.1em; }
+.viewwire-rich pre {
+  font-family: monospace;
+  white-space: pre-wrap;
+}
+.viewwire-rich ul, .viewwire-rich ol {
+  padding-left: 1.6em;
+}
+.viewwire-rich ul[data-marker=dashed] > li {
+  list-style-type: "\2013  ";
+}
+.viewwire-rich ul[data-marker=check] {
+  padding-left: 0;
+}
+.viewwire-rich ul[data-marker=check] > li {
+  list-style: none;
+  position: relative;
+  padding-left: 1.6em;
+}
+.viewwire-rich ul[data-marker=check] > li::before {
+  content: "\25CB";
+  position: absolute;
+  left: 0.2em;
+  cursor: pointer;
+}
+.viewwire-rich ul[data-marker=check] > li[data-checked=true]::before {
+  content: "\25C9";
+}
+.viewwire-rich ul[data-marker=check] > li[data-checked=true] {
+  opacity: 0.6;
+}

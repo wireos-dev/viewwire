@@ -1,0 +1,466 @@
+//! Rich text fields: a `contenteditable` element whose content the
+//! display builds from Markdown with `createElement` and text nodes only,
+//! never from markup, and reads back into Markdown. The browser edits it;
+//! the app's commands are the browser's own editing commands, so that
+//! they join its undo history.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use viewwire_display::EditCommand;
+use wasm_bindgen::JsCast;
+use wasm_bindgen::prelude::*;
+use web_sys::{Document, Element, HtmlElement, Node, Range};
+
+use crate::markdown::{self, Block, BlockKind, Marks};
+
+/// Replaces the content of `element` with what `markdown` says. Empty
+/// Markdown leaves it empty, so that its placeholder shows.
+pub fn build(document: &Document, element: &HtmlElement, markdown: &str) -> Result<(), JsValue> {
+    element.set_text_content(None);
+    if markdown.is_empty() {
+        return Ok(());
+    }
+    // The lists open, outermost first, each with the kind of its items.
+    let mut lists: Vec<(Element, BlockKind)> = Vec::new();
+    for block in markdown::parse(markdown) {
+        let line: Element = if block.kind.is_list() {
+            let depth = block.depth as usize;
+            while lists.len() > depth + 1
+                || (lists.len() == depth + 1
+                    && lists
+                        .last()
+                        .is_some_and(|(_, kind)| !same_list(*kind, block.kind)))
+            {
+                lists.pop();
+            }
+            while lists.len() < depth + 1 {
+                let tag = if block.kind == BlockKind::Numbered {
+                    "ol"
+                } else {
+                    "ul"
+                };
+                let list = document.create_element(tag)?;
+                if let Some(marker) = marker(block.kind) {
+                    dataset(&list)?.set("marker", marker)?;
+                }
+                let parent: Node = match lists.last() {
+                    Some((outer, _)) => outer
+                        .last_element_child()
+                        .map_or_else(|| outer.clone().into(), Into::into),
+                    None => element.clone().into(),
+                };
+                parent.append_child(&list)?;
+                lists.push((list, block.kind));
+            }
+            let item = document.create_element("li")?;
+            if let BlockKind::Check(checked) = block.kind {
+                dataset(&item)?.set("checked", if checked { "true" } else { "false" })?;
+            }
+            lists.last().expect("made above").0.append_child(&item)?;
+            item
+        } else {
+            lists.clear();
+            let tag = match block.kind {
+                BlockKind::Title => "h1",
+                BlockKind::Heading => "h2",
+                BlockKind::Subheading => "h3",
+                BlockKind::Code => "pre",
+                _ => "div",
+            };
+            let line = document.create_element(tag)?;
+            element.append_child(&line)?;
+            line
+        };
+        fill(document, &line, &block)?;
+    }
+    Ok(())
+}
+
+fn same_list(a: BlockKind, b: BlockKind) -> bool {
+    marker(a) == marker(b) && (a == BlockKind::Numbered) == (b == BlockKind::Numbered)
+}
+
+/// The `data-marker` of a list of `kind`, which tells the three kinds of
+/// unordered list apart.
+fn marker(kind: BlockKind) -> Option<&'static str> {
+    match kind {
+        BlockKind::Bulleted => Some("bulleted"),
+        BlockKind::Dashed => Some("dashed"),
+        BlockKind::Check(_) => Some("check"),
+        _ => None,
+    }
+}
+
+fn dataset(element: &Element) -> Result<web_sys::DomStringMap, JsValue> {
+    Ok(element.clone().dyn_into::<HtmlElement>()?.dataset())
+}
+
+/// Puts the styled text of `block` in `line`, or a line break if it has
+/// none, so that the empty line can hold the caret.
+fn fill(document: &Document, line: &Element, block: &Block) -> Result<(), JsValue> {
+    if block.spans.is_empty() {
+        let brk: Node = document.create_element("br")?.into();
+        line.append_child(&brk)?;
+    }
+    for span in &block.spans {
+        let mut parent: Node = line.clone().into();
+        let marks = span.marks;
+        for (on, tag) in [
+            (marks.bold, "b"),
+            (marks.italic, "i"),
+            (marks.strike, "s"),
+            (marks.underline, "u"),
+        ] {
+            if on {
+                let styled = document.create_element(tag)?;
+                parent.append_child(&styled)?;
+                parent = styled.into();
+            }
+        }
+        parent.append_child(&document.create_text_node(&span.text))?;
+    }
+    Ok(())
+}
+
+/// The Markdown of what `element` shows.
+pub fn read(element: &Element) -> String {
+    let mut reader = Reader::default();
+    children(element.as_ref(), &mut reader, Marks::default(), None, false);
+    reader.end();
+    markdown::write(&reader.blocks)
+}
+
+#[derive(Default)]
+struct Reader {
+    blocks: Vec<Block>,
+    current: Option<Block>,
+}
+
+impl Reader {
+    fn end(&mut self) {
+        if let Some(block) = self.current.take() {
+            self.blocks.push(block);
+        }
+    }
+
+    fn start(&mut self, kind: BlockKind, depth: u32) {
+        self.end();
+        let mut block = Block::new(kind);
+        block.depth = depth;
+        self.current = Some(block);
+    }
+
+    fn text(&mut self, text: &str, marks: Marks) {
+        let block = self
+            .current
+            .get_or_insert_with(|| Block::new(BlockKind::Paragraph));
+        block.push(text, marks);
+    }
+}
+
+fn children(
+    node: &Node,
+    reader: &mut Reader,
+    marks: Marks,
+    list: Option<(BlockKind, u32)>,
+    in_item: bool,
+) {
+    let nodes = node.child_nodes();
+    for index in 0..nodes.length() {
+        if let Some(child) = nodes.item(index) {
+            walk(&child, reader, marks, list, in_item);
+        }
+    }
+}
+
+/// Reads `node` into `reader`: `list` is the kind and depth of the list
+/// it is in, and `in_item` whether it is within a list item.
+fn walk(
+    node: &Node,
+    reader: &mut Reader,
+    marks: Marks,
+    list: Option<(BlockKind, u32)>,
+    in_item: bool,
+) {
+    if node.node_type() == Node::TEXT_NODE {
+        let text = node.text_content().unwrap_or_default();
+        let code = reader
+            .current
+            .as_ref()
+            .is_some_and(|block| block.kind == BlockKind::Code);
+        // A line break in code starts a line of its own; elsewhere the
+        // browser shows it as a space.
+        let mut lines = text.split('\n');
+        if let Some(first) = lines.next() {
+            reader.text(first, marks);
+        }
+        for line in lines {
+            if code {
+                reader.start(BlockKind::Code, 0);
+                reader.text(line, marks);
+            } else {
+                reader.text(" ", marks);
+                reader.text(line, marks);
+            }
+        }
+        return;
+    }
+    let Some(element) = node.dyn_ref::<Element>() else {
+        return;
+    };
+    let tag = element.tag_name().to_ascii_uppercase();
+    let mut marks = marks;
+    match tag.as_str() {
+        "B" | "STRONG" => marks.bold = true,
+        "I" | "EM" => marks.italic = true,
+        "U" => marks.underline = true,
+        "S" | "STRIKE" | "DEL" => marks.strike = true,
+        "BR" => {
+            // The last line break of a line only holds an empty line open.
+            if node.next_sibling().is_some()
+                && let Some(block) = &reader.current
+            {
+                let (kind, depth) = (block.kind, block.depth);
+                reader.start(kind, depth);
+            }
+            return;
+        }
+        "UL" | "OL" => {
+            let kind = if tag == "OL" {
+                BlockKind::Numbered
+            } else {
+                match element.get_attribute("data-marker").as_deref() {
+                    Some("dashed") => BlockKind::Dashed,
+                    Some("check") => BlockKind::Check(false),
+                    _ => BlockKind::Bulleted,
+                }
+            };
+            let depth = list.map_or(0, |(_, depth)| (depth + 1).min(markdown::MAX_DEPTH));
+            reader.end();
+            children(node, reader, Marks::default(), Some((kind, depth)), false);
+            reader.end();
+            return;
+        }
+        "LI" => {
+            let (kind, depth) = list.unwrap_or((BlockKind::Bulleted, 0));
+            let kind = match kind {
+                BlockKind::Check(_) => BlockKind::Check(
+                    element.get_attribute("data-checked").as_deref() == Some("true"),
+                ),
+                other => other,
+            };
+            reader.start(kind, depth);
+            children(node, reader, Marks::default(), list, true);
+            reader.end();
+            return;
+        }
+        "H1" | "H2" | "H3" | "H4" | "H5" | "H6" | "PRE" | "DIV" | "P" if !in_item => {
+            let kind = match tag.as_str() {
+                "H1" => BlockKind::Title,
+                "H2" => BlockKind::Heading,
+                "H3" | "H4" | "H5" | "H6" => BlockKind::Subheading,
+                "PRE" => BlockKind::Code,
+                _ => BlockKind::Paragraph,
+            };
+            reader.start(kind, 0);
+            children(node, reader, Marks::default(), None, false);
+            reader.end();
+            return;
+        }
+        _ => {
+            // A span or font of the browser's own, which says its style
+            // in CSS.
+            if let Some(style) = element.dyn_ref::<HtmlElement>().map(HtmlElement::style) {
+                let property = |name: &str| style.get_property_value(name).unwrap_or_default();
+                let weight = property("font-weight");
+                if weight == "bold" || weight.parse::<u32>().is_ok_and(|w| w >= 600) {
+                    marks.bold = true;
+                }
+                if property("font-style") == "italic" {
+                    marks.italic = true;
+                }
+                let line = property("text-decoration") + &property("text-decoration-line");
+                marks.underline |= line.contains("underline");
+                marks.strike |= line.contains("line-through");
+            }
+        }
+    }
+    children(node, reader, marks, list, in_item);
+}
+
+/// The selection inside a rich text field, kept while the field has not
+/// the browser's focus, as when a toolbar on the canvas is pressed.
+pub type Saved = Rc<RefCell<Option<Range>>>;
+
+/// Keeps the selection, if it is inside `element`.
+pub fn save(document: &Document, element: &HtmlElement, saved: &Saved) {
+    let range = document
+        .get_selection()
+        .ok()
+        .flatten()
+        .filter(|selection| selection.range_count() > 0)
+        .and_then(|selection| selection.get_range_at(0).ok())
+        .filter(|range| {
+            range
+                .common_ancestor_container()
+                .is_ok_and(|node| element.contains(Some(&node)))
+        });
+    *saved.borrow_mut() = range;
+}
+
+/// The browser's editing commands that the display uses, and no other:
+/// none of them inserts markup. `HtmlDocument`, whose `exec_command`
+/// takes any name, such as `insertHTML`, is not used, and clippy refuses
+/// it.
+#[derive(Clone, Copy)]
+enum Exec {
+    Undo,
+    Redo,
+    Bold,
+    Italic,
+    Underline,
+    StrikeThrough,
+    FormatBlock(&'static str),
+    InsertOrderedList,
+    InsertUnorderedList,
+    Indent,
+    Outdent,
+    InsertText,
+}
+
+impl Exec {
+    fn name(self) -> &'static str {
+        match self {
+            Exec::Undo => "undo",
+            Exec::Redo => "redo",
+            Exec::Bold => "bold",
+            Exec::Italic => "italic",
+            Exec::Underline => "underline",
+            Exec::StrikeThrough => "strikeThrough",
+            Exec::FormatBlock(_) => "formatBlock",
+            Exec::InsertOrderedList => "insertOrderedList",
+            Exec::InsertUnorderedList => "insertUnorderedList",
+            Exec::Indent => "indent",
+            Exec::Outdent => "outdent",
+            Exec::InsertText => "insertText",
+        }
+    }
+}
+
+/// `document.execCommand(command, false, value)`. A block tag of
+/// `FormatBlock` is one of the display's own; the value of `InsertText`
+/// is text, which the browser inserts as text.
+fn exec(document: &Document, command: Exec, value: &str) {
+    let value = match command {
+        Exec::FormatBlock(tag) => tag,
+        _ => value,
+    };
+    let Ok(method) = js_sys::Reflect::get(document, &"execCommand".into()) else {
+        return;
+    };
+    if let Some(method) = method.dyn_ref::<js_sys::Function>() {
+        let _ = method.call3(
+            document,
+            &command.name().into(),
+            &false.into(),
+            &value.into(),
+        );
+    }
+}
+
+/// Inserts `text` at the selection, as text, as typing it would.
+pub fn insert_text(document: &Document, text: &str) {
+    exec(document, Exec::InsertText, text);
+}
+
+/// Applies `command` to `element` at its selection, or at the selection
+/// it had when it lost the focus, with the browser's editing commands.
+pub fn apply(document: &Document, element: &HtmlElement, saved: &Saved, command: EditCommand) {
+    if document.active_element().as_ref() != Some(element.as_ref()) {
+        let _ = element.focus();
+        if let (Some(range), Ok(Some(selection))) =
+            (saved.borrow().as_ref(), document.get_selection())
+        {
+            let _ = selection.remove_all_ranges();
+            let _ = selection.add_range(range);
+        }
+    }
+    let run = |command| exec(document, command, "");
+    match command {
+        EditCommand::Undo => run(Exec::Undo),
+        EditCommand::Redo => run(Exec::Redo),
+        EditCommand::Bold => run(Exec::Bold),
+        EditCommand::Italic => run(Exec::Italic),
+        EditCommand::Underline => run(Exec::Underline),
+        EditCommand::Strikethrough => run(Exec::StrikeThrough),
+        EditCommand::Title => run(Exec::FormatBlock("h1")),
+        EditCommand::Heading => run(Exec::FormatBlock("h2")),
+        EditCommand::Subheading => run(Exec::FormatBlock("h3")),
+        EditCommand::Body => run(Exec::FormatBlock("div")),
+        EditCommand::Monospaced => run(Exec::FormatBlock("pre")),
+        EditCommand::NumberedList => run(Exec::InsertOrderedList),
+        EditCommand::Indent => run(Exec::Indent),
+        EditCommand::Outdent => run(Exec::Outdent),
+        EditCommand::BulletedList => unordered(document, element, "bulleted"),
+        EditCommand::DashedList => unordered(document, element, "dashed"),
+        EditCommand::Checklist => unordered(document, element, "check"),
+    }
+}
+
+/// Makes the selection a list marked `wanted`, takes it out of one that
+/// is, or marks a list of another marker anew.
+fn unordered(document: &Document, element: &HtmlElement, wanted: &str) {
+    let toggle = || exec(document, Exec::InsertUnorderedList, "");
+    let unordered = |list: &Element| list.tag_name().eq_ignore_ascii_case("ul");
+    let marker_of = |list: &Element| {
+        list.get_attribute("data-marker")
+            .unwrap_or_else(|| "bulleted".to_owned())
+    };
+    match list_at_selection(document, element) {
+        Some(list) if unordered(&list) && marker_of(&list) == wanted => {
+            toggle();
+            return;
+        }
+        Some(list) if unordered(&list) => {}
+        _ => toggle(),
+    }
+    if let Some(list) = list_at_selection(document, element)
+        && let Ok(data) = dataset(&list)
+    {
+        let _ = data.set("marker", wanted);
+    }
+}
+
+/// The innermost list inside `element` that holds the selection's start.
+fn list_at_selection(document: &Document, element: &HtmlElement) -> Option<Element> {
+    let node = document.get_selection().ok()??.anchor_node()?;
+    let start = match node.dyn_ref::<Element>() {
+        Some(element) => element.clone(),
+        None => node.parent_element()?,
+    };
+    let list = start.closest("ul, ol").ok()??;
+    element.contains(Some(&list)).then_some(list)
+}
+
+/// Checks or unchecks the checklist item a press at `client_x` is on, if
+/// it is on the item's box, in its padding at the start. Returns whether
+/// it did.
+pub fn toggle_check(target: &Element, client_x: f64) -> bool {
+    let Ok(Some(item)) = target.closest("ul[data-marker=check] > li") else {
+        return false;
+    };
+    let rect = item.get_bounding_client_rect();
+    let padding = web_sys::window()
+        .and_then(|window| window.get_computed_style(&item).ok().flatten())
+        .and_then(|style| style.get_property_value("padding-left").ok())
+        .and_then(|value| value.trim_end_matches("px").parse::<f64>().ok())
+        .unwrap_or(24.0);
+    if client_x - rect.left() > padding {
+        return false;
+    }
+    let checked = item.get_attribute("data-checked").as_deref() == Some("true");
+    dataset(&item)
+        .and_then(|data| data.set("checked", if checked { "false" } else { "true" }))
+        .is_ok()
+}

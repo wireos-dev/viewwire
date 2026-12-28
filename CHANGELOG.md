@@ -47,6 +47,15 @@ a one-line summary.
   `SceneGraphApp.textField`, `SceneProxy.editTextField`, and
   `TextField` in `viewwire/jsx` too. `Bench` types into fields with
   `typeInto`, `submit`, and `blurField`.
+- Rich text fields in the web display: a `contenteditable` element
+  that the display builds from the field's Markdown with
+  `createElement` and text nodes only, reads back into Markdown after
+  each edit, and changes with the browser's own editing commands, of
+  a fixed list that inserts no markup, for `EditTextField`. Each line
+  of the Markdown is a block: titles, headings, code, bulleted (`*`),
+  dashed (`-`), and numbered lists, checklists, whose box a press
+  checks, and bold, italic, strikethrough, and `<u>` underline. Pasted
+  and dropped content comes in as plain text.
 - Where the user is, in the capabilities: the display's IANA time
   zone, the user's locale as a BCP 47 tag, the first day of the week,
   and the hour cycle, 12 or 24, each left empty when the display does

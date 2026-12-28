@@ -1,5 +1,6 @@
-//! Text fields: the browser's own controls, an `<input>` or a
-//! `<textarea>`, placed over the layers that are text fields, where the
+//! Text fields: the browser's own controls, an `<input>`, a
+//! `<textarea>`, or for rich text a `contenteditable` element (see
+//! [`rich`](crate::rich)), placed over the layers that are text fields, where the
 //! screen shows them. The browser edits the text, with its input
 //! methods, clipboard, spell checking, and soft keyboard; the display
 //! reports what changed.
@@ -10,11 +11,14 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use viewwire_display::{
-    Color, HorizontalAlignment, Mat4, PlacedTextField, TextField, TextFieldKind, TextFieldPurpose,
+    Color, EditCommand, HorizontalAlignment, Mat4, PlacedTextField, TextField, TextFieldKind,
+    TextFieldPurpose,
 };
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
 use web_sys::{Document, Element, EventTarget, HtmlElement, HtmlInputElement, HtmlTextAreaElement};
+
+use crate::rich;
 
 /// What a control did, which the display passes on at its next frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,6 +56,8 @@ struct Control {
     field: Arc<TextField>,
     /// The revision of the app's whose value the control shows.
     shown: Option<u64>,
+    /// A rich text field's selection while it has not the focus.
+    saved: rich::Saved,
     _listeners: Vec<Closure<dyn FnMut(web_sys::Event)>>,
 }
 
@@ -155,9 +161,25 @@ impl Fields {
             .map(|control| control.field.kind)
     }
 
+    /// Applies `command` to rich text field `id`, if it has a control.
+    pub fn command(&self, id: u32, command: EditCommand) {
+        if let Some(control) = self.controls.get(&id)
+            && control.field.kind == TextFieldKind::Rich
+        {
+            rich::apply(&self.document, &control.element, &control.saved, command);
+        }
+    }
+
     /// The text and selection of field `id`'s control.
     pub fn state(&self, id: u32) -> Option<FieldState> {
         let control = self.controls.get(&id)?;
+        if control.field.kind == TextFieldKind::Rich {
+            return Some(FieldState {
+                value: rich::read(&control.element),
+                selection: (0, 0),
+                revision: control.shown.unwrap_or(0),
+            });
+        }
         let (value, start, end) = if let Some(input) = control.element.dyn_ref::<HtmlInputElement>()
         {
             let start = input.selection_start().ok().flatten().unwrap_or(0);
@@ -219,16 +241,25 @@ impl Fields {
                 let _ = js_sys::Reflect::set(&input, &"inputMode".into(), &mode.into());
                 input.into()
             }
-            // Rich text is shown as its Markdown until the display edits it
-            // as rich text.
-            TextFieldKind::MultiLine | TextFieldKind::Rich => {
+            TextFieldKind::Rich => {
+                let editor: HtmlElement = self.document.create_element("div")?.dyn_into()?;
+                editor.set_content_editable("true");
+                editor.set_spellcheck(true);
+                editor
+            }
+            TextFieldKind::MultiLine => {
                 let area: HtmlTextAreaElement =
                     self.document.create_element("textarea")?.dyn_into()?;
                 area.set_autocomplete("off");
                 area.into()
             }
         };
-        element.set_class_name(CONTROL_CLASS);
+        if field.kind == TextFieldKind::Rich {
+            element.set_class_name(&format!("{CONTROL_CLASS} viewwire-rich"));
+        } else {
+            element.set_class_name(CONTROL_CLASS);
+        }
+        let saved = rich::Saved::default();
         wrapper.set_class_name("viewwire-field-clip");
         wrapper.append_child(&element)?;
         self.container.append_child(&wrapper)?;
@@ -257,13 +288,79 @@ impl Fields {
             element.add_event_listener_with_callback(name, listener.as_ref().unchecked_ref())?;
             listeners.push(listener);
         }
+        if field.kind == TextFieldKind::Rich {
+            self.listen_rich(id, &element, &saved, &mut listeners)?;
+        }
         Ok(Control {
             wrapper,
             element,
             field: field.clone(),
             shown: None,
+            saved,
             _listeners: listeners,
         })
+    }
+
+    /// What a rich text field's control does besides a plain one's: keeps
+    /// its selection when it loses the focus, pastes and drops plain text
+    /// only, and checks a checklist item pressed on its box.
+    fn listen_rich(
+        &self,
+        id: u32,
+        element: &HtmlElement,
+        saved: &rich::Saved,
+        listeners: &mut Vec<Closure<dyn FnMut(web_sys::Event)>>,
+    ) -> Result<(), JsValue> {
+        let mut on = |name: &str, handler: Box<dyn FnMut(web_sys::Event)>| {
+            let listener = Closure::<dyn FnMut(web_sys::Event)>::new(handler);
+            let added =
+                element.add_event_listener_with_callback(name, listener.as_ref().unchecked_ref());
+            listeners.push(listener);
+            added
+        };
+        let (document, editor, kept) = (self.document.clone(), element.clone(), saved.clone());
+        on(
+            "blur",
+            Box::new(move |_| rich::save(&document, &editor, &kept)),
+        )?;
+        let document = self.document.clone();
+        on(
+            "paste",
+            Box::new(move |event: web_sys::Event| {
+                // Pasted markup never reaches the content: only its text.
+                event.prevent_default();
+                let text = event
+                    .dyn_ref::<web_sys::ClipboardEvent>()
+                    .and_then(web_sys::ClipboardEvent::clipboard_data)
+                    .and_then(|data| data.get_data("text/plain").ok())
+                    .unwrap_or_default();
+                rich::insert_text(&document, &text);
+            }),
+        )?;
+        for name in ["dragover", "drop"] {
+            on(
+                name,
+                Box::new(|event: web_sys::Event| event.prevent_default()),
+            )?;
+        }
+        let events = self.events.clone();
+        on(
+            "pointerdown",
+            Box::new(move |event: web_sys::Event| {
+                let Some(pointer) = event.dyn_ref::<web_sys::PointerEvent>() else {
+                    return;
+                };
+                let target = event.target().and_then(|t| t.dyn_into::<Element>().ok());
+                if let Some(target) = target
+                    && rich::toggle_check(&target, pointer.client_x())
+                {
+                    // The caret stays where it was.
+                    event.prevent_default();
+                    events.borrow_mut().push(FieldEvent::Changed(id));
+                }
+            }),
+        )?;
+        Ok(())
     }
 }
 
@@ -336,15 +433,25 @@ impl Control {
             HorizontalAlignment::Right => "end",
         };
         set(element, "text-align", align);
-        let _ = js_sys::Reflect::set(
-            element,
-            &"placeholder".into(),
-            &field.placeholder.as_str().into(),
-        );
+        if field.kind == TextFieldKind::Rich {
+            let _ = element.dataset().set("placeholder", &field.placeholder);
+        } else {
+            let _ = js_sys::Reflect::set(
+                element,
+                &"placeholder".into(),
+                &field.placeholder.as_str().into(),
+            );
+        }
     }
 
     fn set_value(&self, value: &str) {
-        if let Some(input) = self.element.dyn_ref::<HtmlInputElement>() {
+        if self.field.kind == TextFieldKind::Rich {
+            if let Some(document) = self.element.owner_document()
+                && let Err(error) = rich::build(&document, &self.element, value)
+            {
+                web_sys::console::warn_1(&error);
+            }
+        } else if let Some(input) = self.element.dyn_ref::<HtmlInputElement>() {
             input.set_value(value);
         } else if let Some(area) = self.element.dyn_ref::<HtmlTextAreaElement>() {
             area.set_value(value);

@@ -22,9 +22,11 @@ mod fields;
 mod fonts;
 mod keys;
 mod locale;
+mod markdown;
 mod moves;
 mod presses;
 mod renderer;
+mod rich;
 mod scale;
 mod wheels;
 mod zoom;
@@ -617,8 +619,9 @@ impl WebDisplay {
             |id| scene.text_field(id).is_some(),
             scene.keyboard_focus(),
         );
-        // Rich text is not edited as such yet.
-        self.scene.take_text_field_commands();
+        for (id, command) in self.scene.take_text_field_commands() {
+            self.fields.command(id, command);
+        }
     }
 
     /// Sends what the controls did since the last frame: a change at most
