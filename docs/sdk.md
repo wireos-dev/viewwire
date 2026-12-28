@@ -331,6 +331,62 @@ Where no variable or return type can declare it, pass the type argument
 explicitly: `element<Msg>(...)`, `new Button<Msg>(...)`, or
 `new Keyed<Msg>(...)`.
 
+### Views in TSX
+
+A view can be written as markup, in TSX. With `"jsx": "react-jsx"` and
+`"jsxImportSource": "viewwire"` in an app's `tsconfig.json`, a tag names
+a component of `viewwire/jsx`, a function from props to a view: one for
+each widget, `Column`, `Row`, `Stack`, `Grid`, `Scroll`, `Label`,
+`Button`, `Toggle`, `Slider`, `Keys`, and `Image`, and `Widget` for any
+other widget, given as `widget`. Every component also takes the options
+of `element`, `sizing`, `style`, `animate`, and the rest, and `cell`,
+the cell of a grid it goes in. A widget with colors of its own takes
+them as `colors`, so that `style` is always its element's. The text of a
+label or a button is its `text`, or else its children. An app's own
+component is a function of the same kind. There are no tags in lower
+case, and React is not used.
+
+A TSX expression has one type whatever its widgets send, so TSX checks
+messages only where a component takes one. **Take the components from
+`views<Msg>()`**, which types them again with the app's messages, so
+that a button whose `onTap` is not a `Msg` does not compile:
+
+```tsx
+type Msg = { kind: "add" } | { kind: "clear" };
+
+// The components, each taking only `Msg` where a message goes.
+const { Button, Column, Label, Row } = views<Msg>();
+
+export class Tally implements App<Msg> {
+  count = 0;
+
+  update(message: Msg): void {
+    this.count = message.kind === "add" ? this.count + 1 : 0;
+  }
+
+  view(): View<Msg> {
+    return (
+      <Column gap={12} sizing={Sizing.FILL}>
+        <Label>Count: {this.count}</Label>
+        <Row gap={8}>
+          <Button colors={BUTTON} onTap={{ kind: "add" }}>
+            Add
+          </Button>
+          {this.count > 0 && (
+            <Button colors={BUTTON} onTap={{ kind: "clear" }}>
+              Clear
+            </Button>
+          )}
+        </Row>
+      </Column>
+    );
+  }
+}
+```
+
+A `key` on a tag is refused: a list whose items move is a `Keyed`, which
+goes among the children as any view does.
+
 ## Sizing, insets, and alignment
 
 A widget requests a width and a height, each a `Length`:

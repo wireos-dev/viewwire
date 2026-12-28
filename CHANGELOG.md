@@ -9,6 +9,14 @@ a one-line summary.
 
 ## [Unreleased]
 
+### Added
+
+- TSX in the TypeScript library: `viewwire/jsx-runtime`, for
+  `"jsxImportSource": "viewwire"`, and `viewwire/jsx`, a component for
+  each widget and `Widget` for any other, which take the options of
+  `element` and a grid's `cell` as props. `views<Msg>()` gives them
+  typed with an app's messages, so that TSX checks what a view sends.
+
 ## [0.6.0] - 2026-12-29
 
 Pointer events carry every button, the modifiers, and the wheel, the

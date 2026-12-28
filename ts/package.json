@@ -7,6 +7,9 @@
   "license": "MIT",
   "exports": {
     ".": "./src/index.ts",
+    "./jsx": "./src/jsx.ts",
+    "./jsx-runtime": "./src/jsx-runtime.ts",
+    "./jsx-dev-runtime": "./src/jsx-dev-runtime.ts",
     "./protocol": "./gen/viewwire/v1/viewwire_pb.js",
     "./testing": "./test/bench.ts"
   },
