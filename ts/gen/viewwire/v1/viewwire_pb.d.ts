@@ -1808,6 +1808,38 @@ export declare type Capabilities = Message<"viewwire.v1.Capabilities"> & {
    * @generated from field: viewwire.v1.Capabilities.ShortcutModifier shortcut_modifier = 5;
    */
   shortcutModifier: Capabilities_ShortcutModifier;
+
+  /**
+   * The time zone the display's clock is set to, by its name in the IANA
+   * time zone database, such as "Europe/Paris", or empty if the display
+   * does not know it. At most 64 bytes of ASCII letters, digits, and
+   * "/", "_", "+", and "-".
+   *
+   * @generated from field: string time_zone = 6;
+   */
+  timeZone: string;
+
+  /**
+   * The user's preferred locale, a BCP 47 language tag such as "zh-TW",
+   * or empty if the display does not know it. At most 64 bytes of ASCII
+   * letters, digits, and hyphens.
+   *
+   * @generated from field: string locale = 7;
+   */
+  locale: string;
+
+  /**
+   * The first day of the week where the user is, numbered as in ISO 8601
+   * from 1, Monday, to 7, Sunday, or 0 if the display does not know it.
+   *
+   * @generated from field: uint32 first_day_of_week = 8;
+   */
+  firstDayOfWeek: number;
+
+  /**
+   * @generated from field: viewwire.v1.Capabilities.HourCycle hour_cycle = 9;
+   */
+  hourCycle: Capabilities_HourCycle;
 };
 
 /**
@@ -1846,6 +1878,37 @@ export enum Capabilities_ShortcutModifier {
  * Describes the enum viewwire.v1.Capabilities.ShortcutModifier.
  */
 export declare const Capabilities_ShortcutModifierSchema: GenEnum<Capabilities_ShortcutModifier>;
+
+/**
+ * Whether the user reads the time of day on a clock of 12 hours or of
+ * 24.
+ *
+ * @generated from enum viewwire.v1.Capabilities.HourCycle
+ */
+export enum Capabilities_HourCycle {
+  /**
+   * The display does not know; a value this version does not know is
+   * read the same way.
+   *
+   * @generated from enum value: HOUR_CYCLE_UNSPECIFIED = 0;
+   */
+  HOUR_CYCLE_UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: HOUR_CYCLE_12 = 1;
+   */
+  HOUR_CYCLE_12 = 1,
+
+  /**
+   * @generated from enum value: HOUR_CYCLE_24 = 2;
+   */
+  HOUR_CYCLE_24 = 2,
+}
+
+/**
+ * Describes the enum viewwire.v1.Capabilities.HourCycle.
+ */
+export declare const Capabilities_HourCycleSchema: GenEnum<Capabilities_HourCycle>;
 
 /**
  * The metrics of the font that the display uses for a family, per em: a

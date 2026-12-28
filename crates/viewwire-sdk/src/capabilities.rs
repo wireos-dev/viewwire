@@ -34,6 +34,25 @@ pub struct Capabilities {
     pub fonts: Vec<FontMetrics>,
     /// The modifier that the platform's shortcuts are made with.
     pub shortcut_modifier: ShortcutModifier,
+    /// The display's time zone, an IANA name such as `Europe/Paris`, if
+    /// it knows it.
+    pub time_zone: Option<String>,
+    /// The user's locale, a BCP 47 tag such as `zh-TW`, if the display
+    /// knows it.
+    pub locale: Option<String>,
+    /// The first day of the week, from 1, Monday, to 7, Sunday, if the
+    /// display knows it.
+    pub first_day_of_week: Option<u8>,
+    /// Whether the user reads time on a clock of 12 hours or of 24, if
+    /// the display knows it.
+    pub hour_cycle: Option<HourCycle>,
+}
+
+/// A clock of 12 hours or of 24.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HourCycle {
+    Twelve,
+    TwentyFour,
 }
 
 /// The modifier that the platform's shortcuts are made with, such as the
@@ -88,6 +107,16 @@ impl Capabilities {
             screen_pixels_per_inch: message.screen_pixels_per_inch,
             fonts: message.fonts,
             shortcut_modifier: ShortcutModifier::from_message(message.shortcut_modifier),
+            time_zone: (!message.time_zone.is_empty()).then_some(message.time_zone),
+            locale: (!message.locale.is_empty()).then_some(message.locale),
+            first_day_of_week: u8::try_from(message.first_day_of_week)
+                .ok()
+                .filter(|day| *day != 0),
+            hour_cycle: match v1::capabilities::HourCycle::try_from(message.hour_cycle) {
+                Ok(v1::capabilities::HourCycle::HourCycle12) => Some(HourCycle::Twelve),
+                Ok(v1::capabilities::HourCycle::HourCycle24) => Some(HourCycle::TwentyFour),
+                _ => None,
+            },
         }
     }
 
@@ -98,6 +127,15 @@ impl Capabilities {
             screen_pixels_per_inch: self.screen_pixels_per_inch,
             fonts: self.fonts.clone(),
             shortcut_modifier: self.shortcut_modifier.to_message().into(),
+            time_zone: self.time_zone.clone().unwrap_or_default(),
+            locale: self.locale.clone().unwrap_or_default(),
+            first_day_of_week: self.first_day_of_week.map_or(0, u32::from),
+            hour_cycle: match self.hour_cycle {
+                None => v1::capabilities::HourCycle::Unspecified,
+                Some(HourCycle::Twelve) => v1::capabilities::HourCycle::HourCycle12,
+                Some(HourCycle::TwentyFour) => v1::capabilities::HourCycle::HourCycle24,
+            }
+            .into(),
         }
     }
 }
@@ -120,6 +158,10 @@ mod tests {
                 line_height: 1.15,
             }],
             shortcut_modifier: ShortcutModifier::Meta,
+            time_zone: None,
+            locale: None,
+            first_day_of_week: None,
+            hour_cycle: None,
         };
         assert!(capabilities.has(feature::KEYS));
         assert!(!capabilities.has(feature::FIXED_PITCH_TEXT));

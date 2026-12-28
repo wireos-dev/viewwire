@@ -16,6 +16,12 @@ a one-line summary.
   each widget and `Widget` for any other, which take the options of
   `element` and a grid's `cell` as props. `views<Msg>()` gives them
   typed with an app's messages, so that TSX checks what a view sends.
+- Where the user is, in the capabilities: the display's IANA time
+  zone, the user's locale as a BCP 47 tag, the first day of the week,
+  and the hour cycle, 12 or 24, each left empty when the display does
+  not know it. The web display reads them from `Intl`.
+  `Capabilities.region` in TypeScript, and the fields of the same names
+  in Rust, where code that builds `Capabilities` must give them.
 
 ## [0.6.0] - 2026-12-29
 

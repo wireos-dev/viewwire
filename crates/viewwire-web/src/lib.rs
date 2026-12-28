@@ -19,6 +19,7 @@ mod build;
 mod debug;
 mod fonts;
 mod keys;
+mod locale;
 mod moves;
 mod presses;
 mod renderer;
@@ -239,8 +240,13 @@ impl WebDisplay {
     /// sent on this connection, as they do when it opens. Returns whether
     /// they did.
     fn send_capabilities(&mut self) -> bool {
+        let region = locale::region();
         let capabilities = Capabilities {
             shortcut_modifier: self.shortcut_modifier.into(),
+            time_zone: region.time_zone,
+            locale: region.locale,
+            first_day_of_week: region.first_day_of_week,
+            hour_cycle: region.hour_cycle,
             ..self.fonts.capabilities()
         };
         if self.capabilities.as_ref() == Some(&capabilities) {

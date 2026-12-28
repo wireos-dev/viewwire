@@ -31,7 +31,7 @@ mod ui;
 
 use std::time::Duration;
 
-pub use capabilities::{Capabilities, FontMetrics, ShortcutModifier, feature};
+pub use capabilities::{Capabilities, FontMetrics, HourCycle, ShortcutModifier, feature};
 pub use effects::{Gradient, GradientShape, Light, Shadow, SubtreeEffect};
 pub use embed::Embedded;
 pub use remote::{Link, RemoteApp, RemoteError};

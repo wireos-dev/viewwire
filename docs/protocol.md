@@ -1206,6 +1206,20 @@ the viewport by the time they arrive, and then hears them as a change.
 | `screen_pixels_per_inch` | The physical density of the screen, in pixels of the screen per inch, or absent if the display does not know it |
 | `fonts` | For each generic family, the metrics of the font the display uses for it, per em: `zero_advance`, the advance of the digit zero (CSS's `1ch`), which for a monospace font is the advance of a cell; `ascent` and `descent`; and `line_height`, the line box the display gives a line of text |
 | `shortcut_modifier` | The modifier that the platform's shortcuts are made with: `SHORTCUT_MODIFIER_META` (Command) on macOS, iOS, and iPadOS, `SHORTCUT_MODIFIER_CONTROL` elsewhere; see below |
+| `time_zone` | The time zone of the display's clock, by its IANA name, such as `Asia/Taipei`, or empty if the display does not know it |
+| `locale` | The user's preferred locale, a BCP 47 tag such as `zh-TW`, or empty |
+| `first_day_of_week` | The first day of the week where the user is, numbered as in ISO 8601, 1 Monday to 7 Sunday, or 0 |
+| `hour_cycle` | `HOUR_CYCLE_12` or `HOUR_CYCLE_24`, the clock the user reads the time of day on, or `HOUR_CYCLE_UNSPECIFIED` |
+
+The time zone and the locale are at most 64 bytes, the zone of ASCII
+letters, digits, `/`, `_`, `+`, and `-`, the locale of ASCII letters,
+digits, and hyphens, and the first day of the week at most 7. They are
+not features: a display that does not know them leaves them empty. The
+web display reads them from `Intl`: the options that
+`Intl.DateTimeFormat` resolves for the hour, and the week of the
+resolved locale from `Intl.Locale`, which some browsers do not give. A
+calendar shows days and times with them, as the user's own device would;
+the app's server may be in another zone.
 
 **Features.** The protocol as it was when `Capabilities` was added is
 the baseline, which every display that sends them supports. What was

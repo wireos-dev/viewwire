@@ -4,6 +4,7 @@
 
 import {
   type Capabilities as CapabilitiesMessage,
+  Capabilities_HourCycle,
   Capabilities_ShortcutModifier,
   type FontMetrics as FontMetricsMessage,
   type TextSizeEvent as TextSizeMessage,
@@ -40,6 +41,8 @@ export const MAX_SCREEN_PIXELS_PER_LOGICAL_PIXEL = 16;
 export const MAX_PIXELS_PER_INCH = 10_000;
 /** The largest metric of a font, in ems. */
 export const MAX_EMS = 16;
+/** The most bytes of a time zone's name and of a locale's tag. */
+export const MAX_NAME_BYTES = 64;
 /** The largest width, height, or baseline of a text size. */
 export const MAX_TEXT_SIZE = 1e6;
 
@@ -64,6 +67,20 @@ export interface FontMetrics {
  * has `"control"`. */
 export type ShortcutModifier = "control" | "meta";
 
+/** Where the user is, as far as the display knows. */
+export interface Region {
+  /** The time zone of the display's clock, by its IANA name, such as
+   * `"Europe/Paris"`. */
+  readonly timeZone?: string;
+  /** The user's locale, a BCP 47 tag such as `"zh-TW"`. */
+  readonly locale?: string;
+  /** The first day of the week, numbered as in ISO 8601: 1 is Monday,
+   * 7 Sunday. */
+  readonly firstDayOfWeek?: number;
+  /** Whether the time of day is read on a clock of 12 hours or 24. */
+  readonly hourCycle?: 12 | 24;
+}
+
 /** What the display is and has, validated. A display that sends none is
  * older than this message: `SceneProxy.capabilities` is then
  * `undefined`, and the app assumes no feature. */
@@ -84,6 +101,9 @@ export class Capabilities {
     readonly fonts: readonly FontMetrics[],
     /** The modifier that the platform's shortcuts are made with. */
     readonly shortcutModifier: ShortcutModifier = "control",
+    /** Where the user is; what the display does not know is
+     * undefined. */
+    readonly region: Region = {},
   ) {}
 
   /** Whether the display has the feature named `name`. */
@@ -132,8 +152,27 @@ export class Capabilities {
       message.shortcutModifier === Capabilities_ShortcutModifier.META
         ? "meta"
         : "control",
+      regionOf(message),
     );
   }
+}
+
+/** The region a validated message names, without what it leaves
+ * unknown. */
+function regionOf(message: CapabilitiesMessage): Region {
+  const cycles = new Map<number, 12 | 24>([
+    [Capabilities_HourCycle.HOUR_CYCLE_12, 12],
+    [Capabilities_HourCycle.HOUR_CYCLE_24, 24],
+  ]);
+  const hourCycle = cycles.get(message.hourCycle);
+  return {
+    ...(message.timeZone === "" ? {} : { timeZone: message.timeZone }),
+    ...(message.locale === "" ? {} : { locale: message.locale }),
+    ...(message.firstDayOfWeek === 0
+      ? {}
+      : { firstDayOfWeek: message.firstDayOfWeek }),
+    ...(hourCycle === undefined ? {} : { hourCycle }),
+  };
 }
 
 const encoder = new TextEncoder();
@@ -194,6 +233,18 @@ export function capabilitiesError(
   const families = new Set(fonts.map((font) => font.family));
   if (fonts.length > MAX_FONTS || families.size !== fonts.length) {
     return "capability fonts";
+  }
+  const isName = (name: string, pattern: RegExp) =>
+    name === "" ||
+    (pattern.test(name) && encoder.encode(name).length <= MAX_NAME_BYTES);
+  if (!isName(capabilities.timeZone, /^[A-Za-z0-9/_+-]+$/)) {
+    return "capability time zone";
+  }
+  if (!isName(capabilities.locale, /^[A-Za-z0-9-]+$/)) {
+    return "capability locale";
+  }
+  if (capabilities.firstDayOfWeek > 7) {
+    return "capability first day of the week";
   }
   for (const font of fonts) {
     const error = fontError(font);

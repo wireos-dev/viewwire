@@ -38,6 +38,8 @@ pub const MAX_SCREEN_PIXELS_PER_LOGICAL_PIXEL: f32 = 16.0;
 pub const MAX_PIXELS_PER_INCH: f32 = 10_000.0;
 /// The largest metric of a font, in ems.
 pub const MAX_EMS: f32 = 16.0;
+/// The most bytes of `time_zone` and of `locale`.
+pub const MAX_NAME_BYTES: usize = 64;
 
 /// What is wrong with `capabilities`, if they break a limit of the
 /// protocol. The answer names the field, so that it can be logged.
@@ -71,7 +73,24 @@ pub fn invalid(capabilities: &Capabilities) -> Option<&'static str> {
     {
         return Some("capability fonts");
     }
+    let zone = |c: char| c.is_ascii_alphanumeric() || matches!(c, '/' | '_' | '+' | '-');
+    if !is_name(&capabilities.time_zone, zone) {
+        return Some("capability time zone");
+    }
+    let tag = |c: char| c.is_ascii_alphanumeric() || c == '-';
+    if !is_name(&capabilities.locale, tag) {
+        return Some("capability locale");
+    }
+    if capabilities.first_day_of_week > 7 {
+        return Some("capability first day of the week");
+    }
     capabilities.fonts.iter().find_map(invalid_font)
+}
+
+/// Whether `name` is empty, or at most [`MAX_NAME_BYTES`] of characters
+/// that `allowed` allows.
+fn is_name(name: &str, allowed: impl Fn(char) -> bool) -> bool {
+    name.len() <= MAX_NAME_BYTES && name.chars().all(allowed)
 }
 
 /// What is wrong with the metrics of one font, if anything.
@@ -113,7 +132,7 @@ fn is_feature_name(name: &str) -> bool {
 mod tests {
     use super::*;
     use crate::Message;
-    use crate::v1::capabilities::ShortcutModifier;
+    use crate::v1::capabilities::{HourCycle, ShortcutModifier};
 
     fn monospace() -> FontMetrics {
         FontMetrics {
@@ -138,6 +157,10 @@ mod tests {
                 },
             ],
             shortcut_modifier: ShortcutModifier::Meta.into(),
+            time_zone: "America/Argentina/Buenos_Aires".into(),
+            locale: "zh-Hant-TW".into(),
+            first_day_of_week: 7,
+            hour_cycle: HourCycle::HourCycle12.into(),
         }
     }
 
@@ -191,6 +214,19 @@ mod tests {
             ppi
         );
         assert_eq!(with(&|c| c.screen_pixels_per_inch = Some(10_001.0)), ppi);
+
+        let zone = Some("capability time zone");
+        assert_eq!(with(&|c| c.time_zone = "Etc/GMT+5".into()), None);
+        assert_eq!(with(&|c| c.time_zone = String::new()), None);
+        assert_eq!(with(&|c| c.time_zone = "Europe/Paris ".into()), zone);
+        assert_eq!(with(&|c| c.time_zone = "z".repeat(65)), zone);
+        let locale = Some("capability locale");
+        assert_eq!(with(&|c| c.locale = "en_US".into()), locale);
+        assert_eq!(with(&|c| c.locale = "e".repeat(65)), locale);
+        assert_eq!(with(&|c| c.locale = String::new()), None);
+        let week = Some("capability first day of the week");
+        assert_eq!(with(&|c| c.first_day_of_week = 8), week);
+        assert_eq!(with(&|c| c.first_day_of_week = 0), None);
     }
 
     #[test]

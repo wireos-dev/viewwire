@@ -23,6 +23,7 @@ export {
   Capabilities,
   Feature,
   type FontMetrics,
+  type Region,
   type ShortcutModifier,
   capabilitiesError,
   textSizeError,

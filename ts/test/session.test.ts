@@ -364,6 +364,42 @@ test("reads the shortcut modifier, and Control from a display that does not say"
   expect(modifier(99)).toBe("control");
 });
 
+test("reads where the user is, and leaves out what the display does not know", () => {
+  const region = (value: object) => {
+    let seen: object | undefined;
+    const app: SceneGraphApp = {
+      start(ui) {
+        seen = ui.capabilities?.region;
+      },
+    };
+    const session = new Session(app);
+    const body = { screenPixelsPerLogicalPixel: 2, ...value };
+    session.handleMessage(encode({ case: "capabilities", value: body }));
+    session.start();
+    return seen;
+  };
+  expect(
+    region({
+      timeZone: "Asia/Taipei",
+      locale: "zh-TW",
+      firstDayOfWeek: 7,
+      hourCycle: 1,
+    }),
+  ).toEqual({
+    timeZone: "Asia/Taipei",
+    locale: "zh-TW",
+    firstDayOfWeek: 7,
+    hourCycle: 12,
+  });
+  expect(region({ hourCycle: 2 })).toEqual({ hourCycle: 24 });
+  expect(region({ hourCycle: 99 })).toEqual({});
+  // What breaks a limit is refused, naming the field.
+  expect(() => region({ timeZone: "Asia/Taipei " })).toThrow("time zone");
+  expect(() => region({ timeZone: "a".repeat(65) })).toThrow("time zone");
+  expect(() => region({ locale: "en_US" })).toThrow("locale");
+  expect(() => region({ firstDayOfWeek: 8 })).toThrow("first day");
+});
+
 test("drops capabilities that break a limit", () => {
   const [session, log] = measuring();
   session.start();
