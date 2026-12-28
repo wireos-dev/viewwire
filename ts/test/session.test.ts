@@ -343,6 +343,27 @@ test("keeps the capabilities and dispatches their changes", () => {
   ]);
 });
 
+test("reads the shortcut modifier, and Control from a display that does not say", () => {
+  const modifier = (shortcutModifier: number) => {
+    let seen: string | undefined;
+    const app: SceneGraphApp = {
+      start(ui) {
+        seen = ui.capabilities?.shortcutModifier;
+      },
+    };
+    const session = new Session(app);
+    const value = { screenPixelsPerLogicalPixel: 2, shortcutModifier };
+    session.handleMessage(encode({ case: "capabilities", value }));
+    session.start();
+    return seen;
+  };
+  expect(modifier(0)).toBe("control");
+  expect(modifier(1)).toBe("control");
+  expect(modifier(2)).toBe("meta");
+  // From a newer display.
+  expect(modifier(99)).toBe("control");
+});
+
 test("drops capabilities that break a limit", () => {
   const [session, log] = measuring();
   session.start();

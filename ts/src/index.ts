@@ -23,6 +23,7 @@ export {
   Capabilities,
   Feature,
   type FontMetrics,
+  type ShortcutModifier,
   capabilitiesError,
   textSizeError,
 } from "./capabilities.ts";

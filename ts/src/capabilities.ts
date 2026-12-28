@@ -2,10 +2,11 @@
 // and the limits of it and of a text size, which the display keeps to
 // when it sends them and the app checks when it receives them.
 
-import type {
-  Capabilities as CapabilitiesMessage,
-  FontMetrics as FontMetricsMessage,
-  TextSizeEvent as TextSizeMessage,
+import {
+  type Capabilities as CapabilitiesMessage,
+  Capabilities_ShortcutModifier,
+  type FontMetrics as FontMetricsMessage,
+  type TextSizeEvent as TextSizeMessage,
 } from "../gen/viewwire/v1/viewwire_pb.js";
 
 /** The names of the features a display can have; see
@@ -57,6 +58,12 @@ export interface FontMetrics {
   readonly lineHeight: number;
 }
 
+/** The modifier that the platform's shortcuts are made with, such as the
+ * one held with `+` to make text larger: `"meta"`, Command, on macOS,
+ * iOS, and iPadOS, `"control"` elsewhere. A display that does not say
+ * has `"control"`. */
+export type ShortcutModifier = "control" | "meta";
+
 /** What the display is and has, validated. A display that sends none is
  * older than this message: `SceneProxy.capabilities` is then
  * `undefined`, and the app assumes no feature. */
@@ -75,6 +82,8 @@ export class Capabilities {
     /** The metrics of the fonts the display uses for the generic
      * families. */
     readonly fonts: readonly FontMetrics[],
+    /** The modifier that the platform's shortcuts are made with. */
+    readonly shortcutModifier: ShortcutModifier = "control",
   ) {}
 
   /** Whether the display has the feature named `name`. */
@@ -120,6 +129,9 @@ export class Capabilities {
       message.screenPixelsPerLogicalPixel,
       message.screenPixelsPerInch,
       fonts,
+      message.shortcutModifier === Capabilities_ShortcutModifier.META
+        ? "meta"
+        : "control",
     );
   }
 }

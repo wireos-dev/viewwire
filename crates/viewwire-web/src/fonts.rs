@@ -62,6 +62,7 @@ impl Fonts {
                 .iter()
                 .filter_map(|family| self.metrics(family))
                 .collect(),
+            ..Default::default()
         }
     }
 

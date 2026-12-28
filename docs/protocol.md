@@ -1198,6 +1198,7 @@ the viewport by the time they arrive, and then hears them as a change.
 | `screen_pixels_per_logical_pixel` | How many pixels of the screen a logical pixel covers along each axis |
 | `screen_pixels_per_inch` | The physical density of the screen, in pixels of the screen per inch, or absent if the display does not know it |
 | `fonts` | For each generic family, the metrics of the font the display uses for it, per em: `zero_advance`, the advance of the digit zero (CSS's `1ch`), which for a monospace font is the advance of a cell; `ascent` and `descent`; and `line_height`, the line box the display gives a line of text |
+| `shortcut_modifier` | The modifier that the platform's shortcuts are made with: `SHORTCUT_MODIFIER_META` (Command) on macOS, iOS, and iPadOS, `SHORTCUT_MODIFIER_CONTROL` elsewhere; see below |
 
 **Features.** The protocol as it was when `Capabilities` was added is
 the baseline, which every display that sends them supports. What was
@@ -1230,6 +1231,15 @@ screen, and a CSS inch is by definition 96 CSS pixels, whatever the
 screen. The web display therefore never sends the field, rather than a
 guess that would be wrong on most screens. A native display, which can
 ask its platform for the screen's physical size, sends the real value.
+
+**Shortcuts.** An app that offers a shortcut, such as making text
+larger with `+`, makes it with `shortcut_modifier`, so that it is Cmd++
+on a Mac and Ctrl++ elsewhere, as the platform's own apps are. Only the
+display can tell the platform. An app that is shown on a Mac from a
+server running Linux would otherwise take Control, which a terminal
+emulator on a Mac sends to the shell. A display that does not know,
+and one older than the field, leaves it `SHORTCUT_MODIFIER_UNSPECIFIED`,
+and the app takes Control, as it does for a value it does not know.
 
 The web display draws two pixels of the screen for each logical pixel,
 whatever the screen and the browser's zoom, so its

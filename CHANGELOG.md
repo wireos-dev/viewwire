@@ -11,6 +11,13 @@ a one-line summary.
 
 ### Added
 
+- The modifier of the platform's shortcuts: `Capabilities` carry
+  `shortcut_modifier`, Meta (Command) on macOS, iOS, and iPadOS and
+  Control elsewhere, so that an app can offer Cmd++ on a Mac and Ctrl++
+  elsewhere. A display that does not say has Control.
+  `Capabilities::shortcut_modifier` in the Rust SDK and
+  `shortcutModifier` in the TypeScript library read it.
+
 - The height of a cell of fixed-pitch text: a `Text` with a cell width
   may give `cell_height`, the line box of its cells, with the font
   centered in it. The field is new; an older display ignores it and

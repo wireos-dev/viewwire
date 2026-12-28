@@ -32,6 +32,35 @@ pub struct Capabilities {
     /// The metrics of the fonts the display uses for the generic
     /// families, per em.
     pub fonts: Vec<FontMetrics>,
+    /// The modifier that the platform's shortcuts are made with.
+    pub shortcut_modifier: ShortcutModifier,
+}
+
+/// The modifier that the platform's shortcuts are made with, such as the
+/// one held with `+` to make text larger: Command on macOS, iOS, and
+/// iPadOS, Control elsewhere. A display that does not say has Control.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ShortcutModifier {
+    #[default]
+    Control,
+    /// Meta, which is Command on those platforms.
+    Meta,
+}
+
+impl ShortcutModifier {
+    fn from_message(value: i32) -> ShortcutModifier {
+        match v1::capabilities::ShortcutModifier::try_from(value) {
+            Ok(v1::capabilities::ShortcutModifier::Meta) => ShortcutModifier::Meta,
+            _ => ShortcutModifier::Control,
+        }
+    }
+
+    fn to_message(self) -> v1::capabilities::ShortcutModifier {
+        match self {
+            ShortcutModifier::Control => v1::capabilities::ShortcutModifier::Control,
+            ShortcutModifier::Meta => v1::capabilities::ShortcutModifier::Meta,
+        }
+    }
 }
 
 impl Capabilities {
@@ -58,6 +87,7 @@ impl Capabilities {
             screen_pixels_per_logical_pixel: message.screen_pixels_per_logical_pixel,
             screen_pixels_per_inch: message.screen_pixels_per_inch,
             fonts: message.fonts,
+            shortcut_modifier: ShortcutModifier::from_message(message.shortcut_modifier),
         }
     }
 
@@ -67,6 +97,7 @@ impl Capabilities {
             screen_pixels_per_logical_pixel: self.screen_pixels_per_logical_pixel,
             screen_pixels_per_inch: self.screen_pixels_per_inch,
             fonts: self.fonts.clone(),
+            shortcut_modifier: self.shortcut_modifier.to_message().into(),
         }
     }
 }
@@ -88,6 +119,7 @@ mod tests {
                 descent: 0.25,
                 line_height: 1.15,
             }],
+            shortcut_modifier: ShortcutModifier::Meta,
         };
         assert!(capabilities.has(feature::KEYS));
         assert!(!capabilities.has(feature::FIXED_PITCH_TEXT));
@@ -101,5 +133,20 @@ mod tests {
         assert_eq!(unknown.logical_pixels_per_inch(), None);
         let message = capabilities.to_message();
         assert_eq!(Capabilities::from_message(message), capabilities);
+    }
+
+    #[test]
+    fn a_display_that_does_not_say_has_control_for_shortcuts() {
+        let message = |value: i32| v1::Capabilities {
+            screen_pixels_per_logical_pixel: 2.0,
+            shortcut_modifier: value,
+            ..Default::default()
+        };
+        let modifier = |value| Capabilities::from_message(message(value)).shortcut_modifier;
+        assert_eq!(modifier(0), ShortcutModifier::Control);
+        assert_eq!(modifier(1), ShortcutModifier::Control);
+        assert_eq!(modifier(2), ShortcutModifier::Meta);
+        // From a newer display.
+        assert_eq!(modifier(99), ShortcutModifier::Control);
     }
 }

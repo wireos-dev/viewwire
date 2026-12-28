@@ -1803,6 +1803,11 @@ export declare type Capabilities = Message<"viewwire.v1.Capabilities"> & {
    * @generated from field: repeated viewwire.v1.FontMetrics fonts = 4;
    */
   fonts: FontMetrics[];
+
+  /**
+   * @generated from field: viewwire.v1.Capabilities.ShortcutModifier shortcut_modifier = 5;
+   */
+  shortcutModifier: Capabilities_ShortcutModifier;
 };
 
 /**
@@ -1810,6 +1815,37 @@ export declare type Capabilities = Message<"viewwire.v1.Capabilities"> & {
  * Use `create(CapabilitiesSchema)` to create a new message.
  */
 export declare const CapabilitiesSchema: GenMessage<Capabilities>;
+
+/**
+ * The modifier that the platform's shortcuts are made with: Meta
+ * (Command) on macOS, iOS, and iPadOS, Control elsewhere.
+ *
+ * @generated from enum viewwire.v1.Capabilities.ShortcutModifier
+ */
+export enum Capabilities_ShortcutModifier {
+  /**
+   * The display does not know; the app assumes Control. A value this
+   * version does not know is read the same way.
+   *
+   * @generated from enum value: SHORTCUT_MODIFIER_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: SHORTCUT_MODIFIER_CONTROL = 1;
+   */
+  CONTROL = 1,
+
+  /**
+   * @generated from enum value: SHORTCUT_MODIFIER_META = 2;
+   */
+  META = 2,
+}
+
+/**
+ * Describes the enum viewwire.v1.Capabilities.ShortcutModifier.
+ */
+export declare const Capabilities_ShortcutModifierSchema: GenEnum<Capabilities_ShortcutModifier>;
 
 /**
  * The metrics of the font that the display uses for a family, per em: a

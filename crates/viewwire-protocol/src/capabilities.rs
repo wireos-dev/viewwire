@@ -113,6 +113,7 @@ fn is_feature_name(name: &str) -> bool {
 mod tests {
     use super::*;
     use crate::Message;
+    use crate::v1::capabilities::ShortcutModifier;
 
     fn monospace() -> FontMetrics {
         FontMetrics {
@@ -136,6 +137,7 @@ mod tests {
                     ..monospace()
                 },
             ],
+            shortcut_modifier: ShortcutModifier::Meta.into(),
         }
     }
 

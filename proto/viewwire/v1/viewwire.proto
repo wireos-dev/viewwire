@@ -950,6 +950,17 @@ message Capabilities {
   // The metrics of the fonts the display uses for the generic families,
   // at most one entry for each family. At most 16 entries.
   repeated FontMetrics fonts = 4;
+
+  // The modifier that the platform's shortcuts are made with: Meta
+  // (Command) on macOS, iOS, and iPadOS, Control elsewhere.
+  enum ShortcutModifier {
+    // The display does not know; the app assumes Control. A value this
+    // version does not know is read the same way.
+    SHORTCUT_MODIFIER_UNSPECIFIED = 0;
+    SHORTCUT_MODIFIER_CONTROL = 1;
+    SHORTCUT_MODIFIER_META = 2;
+  }
+  ShortcutModifier shortcut_modifier = 5;
 }
 
 // The metrics of the font that the display uses for a family, per em: a

@@ -385,6 +385,7 @@ mod tests {
             screen_pixels_per_logical_pixel: 2.0,
             screen_pixels_per_inch: ppi,
             fonts: vec![monospace],
+            ..Default::default()
         };
         DisplayToApp {
             body: Some(display_to_app::Body::Capabilities(capabilities)),
