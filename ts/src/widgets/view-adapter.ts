@@ -1,5 +1,6 @@
 // Apps made of views.
 
+import type { Capabilities } from "../capabilities.ts";
 import { shortestInterval } from "../interval.ts";
 import type { ViewportSize } from "../scene-proxy.ts";
 import type { Cx, ImperativeApp } from "./app.ts";
@@ -35,6 +36,11 @@ export interface App<Msg> {
    * viewport without it; an app needs it only to place something by
    * hand, such as where an animation starts. */
   viewportChanged?(viewport: ViewportSize): void;
+
+  /** Tells the app what the display is and has, such as where the user
+   * is, at the start if the display said so before it, and whenever it
+   * changes, before `view` is called. */
+  capabilitiesChanged?(capabilities: Capabilities): void;
 
   /** How often `tick` should be called, in milliseconds, if at all. */
   tickInterval?(): number | undefined;
@@ -190,6 +196,9 @@ export class ViewAdapter<
   start(cx: Cx<Msg>): WidgetId {
     // The viewport comes first, as it does before every message later.
     this.app.viewportChanged?.(cx.viewport);
+    if (cx.capabilities !== undefined) {
+      this.app.capabilitiesChanged?.(cx.capabilities);
+    }
     this.app.connect?.((message) => {
       this.inbox.push(message);
       this.wake?.();
@@ -217,6 +226,9 @@ export class ViewAdapter<
   capabilitiesChanged(cx: Cx<Msg>): void {
     // A view may depend on them, as a widget's layout may.
     this.handleInbox();
+    if (cx.capabilities !== undefined) {
+      this.app.capabilitiesChanged?.(cx.capabilities);
+    }
     this.reconcile(cx);
   }
 

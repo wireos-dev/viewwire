@@ -139,3 +139,21 @@ test("a change of capabilities has every widget measured again", () => {
   bench.capabilities({ screenPixelsPerLogicalPixel: 2, fonts: [monospace] });
   expect(width()).toBe(120);
 });
+
+test("a view app hears where the user is", () => {
+  const zones: (string | undefined)[] = [];
+  const app: App<never> = {
+    view: () => element(new Label("time")),
+    update() {},
+    capabilitiesChanged(capabilities) {
+      zones.push(capabilities.region.timeZone);
+    },
+  };
+  const bench = new Bench(app);
+  bench.capabilities({
+    features: [],
+    screenPixelsPerLogicalPixel: 1,
+    timeZone: "Asia/Taipei",
+  });
+  expect(zones).toEqual([undefined, "Asia/Taipei"]);
+});

@@ -58,6 +58,8 @@ a one-line summary.
   and dropped content comes in as plain text.
 - Design decision 31: text fields are edited by the display's own
   controls, which answers open questions 6 and 11.
+- An app made of views hears the capabilities, where the user is
+  among them, through its `capabilitiesChanged`.
 - Where the user is, in the capabilities: the display's IANA time
   zone, the user's locale as a BCP 47 tag, the first day of the week,
   and the hour cycle, 12 or 24, each left empty when the display does
