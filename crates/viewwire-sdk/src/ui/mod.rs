@@ -82,6 +82,12 @@ pub struct Props {
     ///
     /// [`SceneGraphApp::wheel`]: crate::SceneGraphApp::wheel
     pub wheel_events: Option<bool>,
+    /// Makes the layer a text field, which the display edits with its
+    /// platform's own control placed over the layer; see
+    /// [`SceneGraphApp::text_field`]. Cannot be animated.
+    ///
+    /// [`SceneGraphApp::text_field`]: crate::SceneGraphApp::text_field
+    pub text_field: Option<v1::TextField>,
 }
 
 impl Props {
@@ -201,6 +207,11 @@ impl Props {
         self
     }
 
+    pub fn text_field(mut self, field: v1::TextField) -> Self {
+        self.text_field = Some(field);
+        self
+    }
+
     fn into_message(self) -> LayerProperties {
         let message = LayerProperties {
             frame: self.frame,
@@ -222,7 +233,7 @@ impl Props {
             clips_children: self.clips_children,
             suppress_context_menu: self.suppress_context_menu,
             wheel_events: self.wheel_events,
-            text_field: None,
+            text_field: self.text_field,
         };
         crate::checks::props(&message);
         message
@@ -606,10 +617,14 @@ fn assert_animatable(props: &Props) {
         props.wheel_events.is_none(),
         "wheel events cannot be animated"
     );
+    assert!(
+        props.text_field.is_none(),
+        "a text field cannot be animated"
+    );
 }
 
 /// Which properties a message sets.
-fn present(props: &LayerProperties) -> [bool; 19] {
+fn present(props: &LayerProperties) -> [bool; 20] {
     [
         props.frame.is_some(),
         props.opacity.is_some(),
@@ -630,6 +645,7 @@ fn present(props: &LayerProperties) -> [bool; 19] {
         props.clips_children.is_some(),
         props.suppress_context_menu.is_some(),
         props.wheel_events.is_some(),
+        props.text_field.is_some(),
     ]
 }
 
@@ -1052,6 +1068,28 @@ impl SceneProxy {
     /// An embedded app only asks: its host hears what it asked for, from
     /// [`Embedded::keyboard_focus`](crate::Embedded::keyboard_focus), and
     /// decides whether the display is told.
+    /// Changes a rich text field at its selection, as the platform's own
+    /// command would, in its undo history: an `EditTextField`.
+    pub fn edit_text_field(&mut self, layer: LayerId, command: crate::EditCommand) {
+        self.node(layer);
+        self.push(Kind::EditTextField(v1::EditTextField {
+            layer_id: layer.get(),
+            command: command.into(),
+        }));
+    }
+
+    /// Notes that the display moved the keyboard focus to a text field,
+    /// or from it, which is the one move it makes itself, so that the
+    /// next [`SceneProxy::set_keyboard_focus`] is not taken for no
+    /// change.
+    pub(crate) fn text_field_focused(&mut self, layer: LayerId, focused: bool) {
+        if focused {
+            self.keyboard_focus = Some(layer);
+        } else if self.keyboard_focus == Some(layer) {
+            self.keyboard_focus = None;
+        }
+    }
+
     pub fn set_keyboard_focus(&mut self, layer: Option<LayerId>) {
         if let Some(layer) = layer {
             self.node(layer);

@@ -71,6 +71,18 @@ impl SceneGraphApp for Panel {
         self.log.lock().unwrap().push(line);
     }
 
+    fn text_field(&mut self, ui: &mut SceneProxy, event: &TextFieldEvent) {
+        let focus = ui.keyboard_focus().map(LayerId::get);
+        let line = format!(
+            "{:?} {:?} at {} on {} with focus {focus:?}",
+            event.kind,
+            event.value,
+            event.revision,
+            event.layer.get()
+        );
+        self.log.lock().unwrap().push(line);
+    }
+
     fn gesture(&mut self, _ui: &mut SceneProxy, event: &GestureEvent) {
         let line = format!("gesture {} on {}", event.value, event.layer.get());
         self.log.lock().unwrap().push(line);
@@ -524,4 +536,60 @@ fn a_remote_app_hears_the_size_of_its_own_text_only() {
     // The host's slot is not the app's.
     assert!(!host.app.text_size(&mut host.ui, &size(host.slot)));
     assert_eq!(host.log(), ["text size 120.5x18 at 14.5 on 1"]);
+}
+
+#[test]
+fn a_remote_app_hears_its_own_text_fields_and_edits_them() {
+    let rich = operation(Kind::SetLayer(v1::SetLayer {
+        id: 1,
+        properties: Some(v1::LayerProperties {
+            text_field: Some(v1::TextField {
+                kind: v1::text_field::Kind::Rich.into(),
+                ..Default::default()
+            }),
+            ..Default::default()
+        }),
+        children: None,
+    }));
+    let bold = operation(Kind::EditTextField(v1::EditTextField {
+        layer_id: 1,
+        command: crate::EditCommand::Bold.into(),
+    }));
+    let mut host = Host::new(vec![vec![rich, bold]]);
+    host.log();
+    host.app.tick(&mut host.ui);
+    host.sync();
+    let root = host.hit(400.0, 300.0).unwrap();
+    assert_eq!(
+        host.scene.take_text_field_commands(),
+        [(root.get(), viewwire_display::EditCommand::Bold)]
+    );
+    let event = |layer, kind| TextFieldEvent {
+        layer,
+        kind,
+        value: "**hi**".into(),
+        revision: 3,
+        selection: (0, 0),
+    };
+    host.app
+        .text_field(&mut host.ui, &event(root, TextFieldEventKind::Focus));
+    // The host leaves the focus where the display put it.
+    assert_eq!(host.app.keyboard_focus(&host.ui), Some(root));
+    host.app
+        .text_field(&mut host.ui, &event(root, TextFieldEventKind::Change));
+    assert!(
+        !host
+            .app
+            .text_field(&mut host.ui, &event(host.slot, TextFieldEventKind::Change))
+    );
+    assert_eq!(
+        host.log(),
+        [
+            "Focus \"**hi**\" at 3 on 1 with focus Some(1)",
+            "Change \"**hi**\" at 3 on 1 with focus Some(1)"
+        ]
+    );
+    host.app
+        .text_field(&mut host.ui, &event(root, TextFieldEventKind::Blur));
+    assert_eq!(host.app.keyboard_focus(&host.ui), None);
 }

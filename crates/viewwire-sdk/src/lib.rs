@@ -39,7 +39,10 @@ pub use session::{InputError, Session};
 pub use text::{Font, HorizontalAlignment, Text, VerticalAlignment};
 pub use transform::Transform;
 pub use ui::{Deceleration, GestureValue, Keyframes, LayerId, Look, Props, SceneProxy, Transition};
-pub use viewwire_protocol::v1::{BlendMode, Color, CubicBezier, Rect};
+pub use viewwire_protocol::v1::{
+    BlendMode, Color, CubicBezier, Rect, TextField, edit_text_field::Command as EditCommand,
+    text_field,
+};
 
 /// An app written with the layers of the scene graph, the lowest level an
 /// app can be written at, and what a [`Session`] runs.
@@ -80,6 +83,13 @@ pub trait SceneGraphApp: Send {
     /// Called for each validated wheel event, which the display sends
     /// only over layers that ask with [`Props::wheel_events`].
     fn wheel(&mut self, _ui: &mut SceneProxy, _event: &WheelEvent) {}
+
+    /// Called for each validated event of a text field, a layer that sets
+    /// [`Props::text_field`]: the user changed its text, it took or lost
+    /// the keyboard focus, or Enter was pressed in a single line. By the
+    /// time it is called, [`SceneProxy::keyboard_focus`] says what the
+    /// display did with the focus.
+    fn text_field(&mut self, _ui: &mut SceneProxy, _event: &TextFieldEvent) {}
 
     /// How often [`SceneGraphApp::tick`] should be called, if at all.
     fn tick_interval(&self) -> Option<Duration> {
@@ -204,6 +214,48 @@ pub struct WheelEvent {
     pub control: bool,
     pub alt: bool,
     pub meta: bool,
+}
+
+/// What happened in a text field.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TextFieldEventKind {
+    /// The user changed the text or the selection.
+    Change,
+    /// The field took the keyboard focus.
+    Focus,
+    /// The field lost the keyboard focus.
+    Blur,
+    /// Enter was pressed in a single line.
+    Submit,
+}
+
+/// A validated event of a text field.
+#[derive(Clone, PartialEq)]
+pub struct TextFieldEvent {
+    /// The field. It may name a layer that no longer exists.
+    pub layer: LayerId,
+    pub kind: TextFieldEventKind,
+    /// The text now: Markdown in a rich text field.
+    pub value: String,
+    /// The last revision of the app's that the display had shown; an app
+    /// that has set a greater one since may drop the event.
+    pub revision: u64,
+    /// The selection, in Unicode scalar values of `value`, from its start
+    /// to its end; 0 in a rich text field.
+    pub selection: (u32, u32),
+}
+
+/// What the user typed is theirs: a log shows its length only.
+impl std::fmt::Debug for TextFieldEvent {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TextFieldEvent")
+            .field("layer", &self.layer)
+            .field("kind", &self.kind)
+            .field("value_bytes", &self.value.len())
+            .field("revision", &self.revision)
+            .field("selection", &self.selection)
+            .finish()
+    }
 }
 
 /// The unit of a wheel's deltas.

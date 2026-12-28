@@ -24,6 +24,12 @@ a one-line summary.
   command to rich text. Displays that do it name the feature
   `text-fields`. Rust code that builds `LayerProperties` must give the
   new field.
+- Text fields in the Rust SDK: `Props::text_field`,
+  `SceneGraphApp::text_field` with a `TextFieldEvent`,
+  `SceneProxy::edit_text_field`, and `Embedded::text_field`, which
+  passes an event on to an embedded app that owns the field and keeps
+  the focus where the display put it. `RemoteApp` passes events and
+  commands on for its process's layers only.
 - Where the user is, in the capabilities: the display's IANA time
   zone, the user's locale as a BCP 47 tag, the first day of the week,
   and the hour cycle, 12 or 24, each left empty when the display does

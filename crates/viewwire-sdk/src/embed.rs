@@ -3,8 +3,8 @@
 use std::time::Duration;
 
 use crate::{
-    GestureEvent, KeyEvent, LayerId, PointerEvent, Rect, SceneGraphApp, SceneProxy, TextSizeEvent,
-    WheelEvent,
+    GestureEvent, KeyEvent, LayerId, PointerEvent, Rect, SceneGraphApp, SceneProxy, TextFieldEvent,
+    TextFieldEventKind, TextSizeEvent, WheelEvent,
 };
 
 /// An app running inside a layer of its host, the slot.
@@ -101,6 +101,32 @@ impl Embedded {
             return false;
         }
         self.run(ui, |app, ui| app.key(ui, event));
+        true
+    }
+
+    /// Passes a text field's event to the app, if the field is one of the
+    /// app's. Returns whether it was. A field that took the focus is
+    /// what the app has asked to focus, so that the host, which passes
+    /// on [`Embedded::keyboard_focus`], leaves it there.
+    pub fn text_field(&mut self, ui: &mut SceneProxy, event: &TextFieldEvent) -> bool {
+        if !self.layers.contains(&event.layer) {
+            return false;
+        }
+        match event.kind {
+            TextFieldEventKind::Focus => self.keyboard_focus = Some(event.layer),
+            TextFieldEventKind::Blur if self.keyboard_focus == Some(event.layer) => {
+                self.keyboard_focus = None;
+            }
+            _ => {}
+        }
+        self.run(ui, |app, ui| {
+            match event.kind {
+                TextFieldEventKind::Focus => ui.text_field_focused(event.layer, true),
+                TextFieldEventKind::Blur => ui.text_field_focused(event.layer, false),
+                _ => {}
+            }
+            app.text_field(ui, event);
+        });
         true
     }
 

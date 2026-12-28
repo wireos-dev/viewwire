@@ -7,12 +7,12 @@ use std::time::Duration;
 use prost::Message;
 use viewwire_protocol::v1::{
     AppToDisplay, DisplayToApp, Viewport, app_to_display, display_to_app, gesture_event, key_event,
-    operation::Kind, pointer_event, wheel_event,
+    operation::Kind, pointer_event, text_field_event, wheel_event,
 };
 
 use crate::{
     DeltaMode, GestureEvent, GesturePhase, KeyEvent, KeyPhase, LayerId, PointerEvent, PointerPhase,
-    SceneGraphApp, SceneProxy, TextSizeEvent, WheelEvent,
+    SceneGraphApp, SceneProxy, TextFieldEvent, TextFieldEventKind, TextSizeEvent, WheelEvent,
 };
 
 /// How often a [`RemoteApp`] looks for messages from its app.
@@ -244,6 +244,30 @@ impl SceneGraphApp for RemoteApp {
                 width: event.width,
                 height: event.height,
                 baseline: event.baseline,
+            },
+        ));
+        self.receive(ui);
+    }
+
+    fn text_field(&mut self, ui: &mut SceneProxy, event: &TextFieldEvent) {
+        // A field of the host's is none of the app's business.
+        let Some(&layer_id) = self.there.get(&event.layer) else {
+            return;
+        };
+        let kind = match event.kind {
+            TextFieldEventKind::Change => text_field_event::Kind::Change,
+            TextFieldEventKind::Focus => text_field_event::Kind::Focus,
+            TextFieldEventKind::Blur => text_field_event::Kind::Blur,
+            TextFieldEventKind::Submit => text_field_event::Kind::Submit,
+        };
+        self.send(display_to_app::Body::TextField(
+            viewwire_protocol::v1::TextFieldEvent {
+                layer_id,
+                kind: kind.into(),
+                value: event.value.clone(),
+                revision: event.revision,
+                selection_start: event.selection.0,
+                selection_end: event.selection.1,
             },
         ));
         self.receive(ui);

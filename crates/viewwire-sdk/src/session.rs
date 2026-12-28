@@ -4,13 +4,14 @@ use std::time::Duration;
 use prost::Message;
 use viewwire_protocol::v1::{
     AppToDisplay, DisplayToApp, app_to_display, display_to_app, gesture_event, key_event,
-    pointer_event::Phase, wheel_event,
+    pointer_event::Phase, text_field_event, wheel_event,
 };
-use viewwire_protocol::{capabilities, keys, pointer, text_size};
+use viewwire_protocol::{capabilities, keys, pointer, text_field, text_size};
 
 use crate::{
     Capabilities, DeltaMode, GestureEvent, GesturePhase, KeyEvent, KeyPhase, LayerId, PointerEvent,
-    PointerPhase, SceneGraphApp, SceneProxy, TextSizeEvent, WheelEvent,
+    PointerPhase, SceneGraphApp, SceneProxy, TextFieldEvent, TextFieldEventKind, TextSizeEvent,
+    WheelEvent,
 };
 
 /// Why a message from the display was dropped. The session stays usable.
@@ -201,8 +202,37 @@ impl Session {
                     self.app.text_size(&mut self.ui, &event);
                 }
             }
-            // Passed on by a later commit.
-            Some(display_to_app::Body::TextField(_)) => {}
+            Some(display_to_app::Body::TextField(field)) => {
+                if let Some(what) = text_field::invalid(&field) {
+                    return Err(InputError::InvalidValue(what));
+                }
+                let kind = match field.kind() {
+                    text_field_event::Kind::Change => TextFieldEventKind::Change,
+                    text_field_event::Kind::Focus => TextFieldEventKind::Focus,
+                    text_field_event::Kind::Blur => TextFieldEventKind::Blur,
+                    text_field_event::Kind::Submit => TextFieldEventKind::Submit,
+                    // Unknown kinds come from a newer display.
+                    text_field_event::Kind::Unspecified => return Ok(()),
+                };
+                let Some(layer) = LayerId::from_wire(field.layer_id) else {
+                    return Err(InputError::InvalidValue("text field layer"));
+                };
+                match kind {
+                    TextFieldEventKind::Focus => self.ui.text_field_focused(layer, true),
+                    TextFieldEventKind::Blur => self.ui.text_field_focused(layer, false),
+                    _ => {}
+                }
+                if self.started {
+                    let event = TextFieldEvent {
+                        layer,
+                        kind,
+                        value: field.value,
+                        revision: field.revision,
+                        selection: (field.selection_start, field.selection_end),
+                    };
+                    self.app.text_field(&mut self.ui, &event);
+                }
+            }
             Some(display_to_app::Body::Wheel(wheel)) => {
                 if let Some(what) = pointer::invalid_wheel(&wheel) {
                     return Err(InputError::InvalidValue(what));
@@ -651,6 +681,60 @@ mod tests {
             control: delta_mode == 1,
             ..Default::default()
         }))
+    }
+
+    fn field(kind: i32, layer_id: u32, start: u32) -> Vec<u8> {
+        message(display_to_app::Body::TextField(v1::TextFieldEvent {
+            layer_id,
+            kind,
+            value: "héllo".into(),
+            revision: 7,
+            selection_start: start,
+            selection_end: 5,
+        }))
+    }
+
+    #[test]
+    fn dispatches_text_field_events_and_follows_the_focus() {
+        let heard = Arc::new(Mutex::new(Vec::new()));
+        struct Field(Arc<Mutex<Vec<String>>>);
+        impl SceneGraphApp for Field {
+            fn start(&mut self, ui: &mut SceneProxy) {
+                let root = ui.create_layer(Props::new());
+                ui.set_root(root);
+            }
+            fn text_field(&mut self, ui: &mut SceneProxy, event: &TextFieldEvent) {
+                let focus = ui.keyboard_focus().map(LayerId::get);
+                self.0.lock().unwrap().push(format!(
+                    "{:?} {} {} {:?} {focus:?}",
+                    event.kind, event.value, event.revision, event.selection
+                ));
+            }
+        }
+        let mut session = Session::new(Box::new(Field(heard.clone())));
+        session.start();
+        session.handle_message(&field(2, 1, 5)).unwrap();
+        session.handle_message(&field(1, 1, 1)).unwrap();
+        // A kind from a newer display.
+        session.handle_message(&field(9, 1, 1)).unwrap();
+        session.handle_message(&field(3, 1, 5)).unwrap();
+        for (invalid, what) in [
+            (field(1, 0, 0), "text field layer"),
+            (field(1, 1, 6), "text field selection"),
+        ] {
+            assert_eq!(
+                session.handle_message(&invalid).unwrap_err().to_string(),
+                InputError::InvalidValue(what).to_string()
+            );
+        }
+        assert_eq!(
+            *heard.lock().unwrap(),
+            [
+                "Focus héllo 7 (5, 5) Some(1)",
+                "Change héllo 7 (1, 5) Some(1)",
+                "Blur héllo 7 (5, 5) None"
+            ]
+        );
     }
 
     #[test]
