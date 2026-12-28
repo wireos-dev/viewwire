@@ -183,3 +183,20 @@ export {
   type WidgetRef,
   type WidgetView,
 } from "./widgets/widget.ts";
+export {
+  type EditCommand,
+  MAX_FIELD_PADDING,
+  MAX_FIELD_VALUE_BYTES,
+  MAX_PLACEHOLDER_BYTES,
+  type TextField as TextFieldProps,
+  type TextFieldEvent,
+  type TextFieldEventKind,
+  type TextFieldKind,
+  type TextFieldPurpose,
+} from "./text-field.ts";
+export {
+  FieldId,
+  TextField,
+  TextFieldMut,
+  type TextFieldOptions,
+} from "./widgets/text-field.ts";

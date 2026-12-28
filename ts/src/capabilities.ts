@@ -31,6 +31,9 @@ export const Feature = {
   /** The display sends wheel events to layers that ask with
    * `wheelEvents`. */
   WHEEL_EVENTS: "wheel-events",
+  /** The display edits layers that set `textField` with its platform's
+   * own controls, and sends text field events. */
+  TEXT_FIELDS: "text-fields",
 } as const;
 
 export const MAX_FEATURES = 64;

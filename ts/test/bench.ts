@@ -17,6 +17,7 @@ import {
   GestureEvent_Phase,
   KeyEvent_Phase,
   PointerEvent_Phase,
+  TextFieldEvent_Kind,
   WheelEvent_DeltaMode,
 } from "../gen/viewwire/v1/viewwire_pb.js";
 import {
@@ -30,9 +31,9 @@ import {
   ViewAdapter,
   intoSceneGraphApp,
 } from "../src/index.ts";
-import { Display, type Drawn } from "./display.ts";
+import { Display, type DisplayTextField, type Drawn } from "./display.ts";
 
-export type { Drawn } from "./display.ts";
+export type { DisplayTextField, Drawn } from "./display.ts";
 
 const PHASES = {
   down: PointerEvent_Phase.DOWN,
@@ -91,6 +92,7 @@ export const BENCH_CAPABILITIES: MessageInitShape<typeof CapabilitiesSchema> = {
     "text-size-reports",
     "pointer-buttons",
     "wheel-events",
+    "text-fields",
   ],
   screenPixelsPerLogicalPixel: 1,
   fonts: ["sans-serif", "serif", "monospace"].map((family) => ({
@@ -428,6 +430,116 @@ export class Bench {
   /** Presses a key, or releases it with the phase `"up"`, as the
    * display reports it: only while a layer has the keyboard focus, and
    * for that layer. Returns whether the app was sent the key. */
+  /** What was typed into each field's control, and the app's revision
+   * it was typed over. */
+  private readonly typed = new Map<number, [string, number]>();
+
+  /** The text fields the display shows, in drawing order, each with the
+   * text its control shows: what was typed into it, unless the app has
+   * set a newer revision since. */
+  fields(): DisplayTextField[] {
+    return this.display.textFields(this.now).map((field) => {
+      const typed = this.typed.get(field.layer);
+      return typed && typed[1] >= field.revision
+        ? { ...field, value: typed[0] }
+        : field;
+    });
+  }
+
+  /** The field whose placeholder or value is `text`. Throws if none is. */
+  field(text: string): DisplayTextField {
+    const found = this.fields().find(
+      (field) => field.placeholder === text || field.value === text,
+    );
+    if (found === undefined) {
+      throw new Error(`no text field shows ${JSON.stringify(text)}`);
+    }
+    return found;
+  }
+
+  /** Types into a text field as its control would: gives it the focus
+   * first, with a focus event, if it has not, and then reports `value`
+   * as a change, with the caret at its end unless `options.selection`
+   * says. The display's field keeps the value the app last set, since an
+   * app does not send back what it heard. The
+   * field is `field`'s layer, or the one whose placeholder or value is
+   * `field`. */
+  typeInto(
+    field: string | number,
+    value: string,
+    options: {
+      readonly selection?: readonly [number, number];
+      /** The app's revision the display had shown, if not the field's
+       * latest, as when the app's change is still on its way. */
+      readonly revision?: number;
+    } = {},
+  ): void {
+    const layer = typeof field === "number" ? field : this.field(field).layer;
+    if (this.display.keyboardFocus !== layer) {
+      this.display.focusTextField(layer);
+      this.fieldEvent(layer, TextFieldEvent_Kind.FOCUS);
+    }
+    const end = [...value].length;
+    this.fieldEvent(
+      layer,
+      TextFieldEvent_Kind.CHANGE,
+      value,
+      options.selection ?? [end, end],
+      options.revision,
+    );
+  }
+
+  /** Presses Enter in the focused single line field. */
+  submit(): void {
+    this.fieldEvent(this.display.keyboardFocus, TextFieldEvent_Kind.SUBMIT);
+  }
+
+  /** Takes the focus from the focused text field, as a press elsewhere
+   * does, with a blur event. */
+  blurField(): void {
+    const layer = this.display.keyboardFocus;
+    if (this.display.blurTextField(layer)) {
+      this.fieldEvent(layer, TextFieldEvent_Kind.BLUR);
+    }
+  }
+
+  /** The commands the app sent rich text fields since the last call, as
+   * `[layer, command]`, the command named as the display names it, such
+   * as `"Bold"`. */
+  fieldCommands(): [number, string][] {
+    return this.display.takeTextFieldCommands();
+  }
+
+  private fieldEvent(
+    layerId: number,
+    kind: TextFieldEvent_Kind,
+    value?: string,
+    selection: readonly [number, number] = [0, 0],
+    shownRevision?: number,
+  ): void {
+    const field = this.fields().find((one) => one.layer === layerId);
+    const shown = value ?? field?.value ?? "";
+    const shownBefore = shownRevision ?? field?.revision ?? 0;
+    const revision = BigInt(shownBefore);
+    if (value !== undefined) {
+      this.typed.set(layerId, [value, shownBefore]);
+    }
+    const [selectionStart, selectionEnd] = selection;
+    const body = {
+      case: "textField" as const,
+      value: {
+        layerId,
+        kind,
+        value: shown,
+        revision,
+        selectionStart,
+        selectionEnd,
+      },
+    };
+    this.send(create(DisplayToAppSchema, { body }));
+    this.sync();
+  }
+
   key(key: string, options: KeyOptions = {}): boolean {
     const layerId = this.display.keyboardFocus;
     if (layerId === 0) {

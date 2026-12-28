@@ -19,6 +19,11 @@ import {
 } from "./effects.ts";
 import { type Text, textMessage } from "./text.ts";
 import { type Transform, transformMessage } from "./transform.ts";
+import {
+  fieldPropsError,
+  type TextField,
+  textFieldMessage,
+} from "./text-field.ts";
 import type { Color, Rect } from "./values.ts";
 
 /** Layer properties to set or animate. Only the fields that are present
@@ -76,6 +81,11 @@ export interface Props {
    * owns the layer, instead of moving gesture values with it. Cannot be
    * animated. */
   readonly wheelEvents?: boolean;
+  /** Makes the layer a text field, which the display edits with its
+   * platform's own control over the layer, and reports to
+   * `SceneGraphApp.textField` and the widget that owns the layer. Cannot
+   * be animated. */
+  readonly textField?: TextField;
 }
 
 /** Every property, in the order of the protocol's fields. */
@@ -99,6 +109,7 @@ const KEYS = [
   "clipsChildren",
   "suppressContextMenu",
   "wheelEvents",
+  "textField",
 ] as const satisfies readonly (keyof Props)[];
 
 /** What a look or a gesture binding may set. */
@@ -139,6 +150,10 @@ export function isLook(props: Props): boolean {
 export function propsMessage(props: Props): LayerProperties {
   const { text, transform, shadow, childLight } = props;
   const { backgroundGradient, subtreeEffect, backgroundImage } = props;
+  const fieldError = props.textField && fieldPropsError(props.textField);
+  if (fieldError !== undefined) {
+    throw new Error(`${fieldError} is out of range`);
+  }
   const message = create(LayerPropertiesSchema, {
     frame: props.frame,
     opacity: props.opacity,
@@ -161,6 +176,7 @@ export function propsMessage(props: Props): LayerProperties {
     clipsChildren: props.clipsChildren,
     suppressContextMenu: props.suppressContextMenu,
     wheelEvents: props.wheelEvents,
+    textField: props.textField && textFieldMessage(props.textField),
   });
   checkProps(message);
   return message;

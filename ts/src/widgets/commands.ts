@@ -2,7 +2,9 @@
 // changing the app's state.
 
 import { type Transition, checkTransition } from "../animation.ts";
+import type { EditCommand } from "../text-field.ts";
 import type { ScrollId } from "./scroll.ts";
+import type { FieldId } from "./text-field.ts";
 
 /**
  * What an app's `update` asks for, besides the new state its `view`
@@ -23,6 +25,22 @@ export class Commands<Msg> {
     offset: number,
     transition: Transition | undefined,
   ][] = [];
+
+  /** What text fields were asked to do, in order. Only for the
+   * library's own use. */
+  readonly fields: [id: FieldId, action: "focus" | EditCommand][] = [];
+
+  /** Gives the text field whose view has `id` the keyboard focus, once
+   * the widgets match the new state. */
+  focusField(id: FieldId): void {
+    this.fields.push([id, "focus"]);
+  }
+
+  /** Changes the rich text field whose view has `id` at its selection,
+   * as the platform's own command would, such as `"bold"`. */
+  editField(id: FieldId, command: EditCommand): void {
+    this.fields.push([id, command]);
+  }
 
   /** Sends `message` to the app after `delayMs` milliseconds, for
    * example when an animation that the display plays is over. */

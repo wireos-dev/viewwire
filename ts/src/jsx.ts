@@ -34,6 +34,10 @@ import { ScrollView, type ScrollOptions } from "./widgets/scroll.ts";
 import { Slider as SliderWidget, type SliderStyle } from "./widgets/slider.ts";
 import { Stack as StackWidget, type StackOptions } from "./widgets/stack.ts";
 import type { Style } from "./widgets/style.ts";
+import {
+  TextField as TextFieldWidget,
+  type TextFieldOptions,
+} from "./widgets/text-field.ts";
 import { Toggle as ToggleWidget, type ToggleStyle } from "./widgets/toggle.ts";
 import {
   type ElementOptions,
@@ -148,6 +152,10 @@ export interface KeysProps<Msg> extends ElementProps<Msg> {
   readonly onKey: (event: KeyEvent) => Msg;
   readonly autofocus?: boolean;
 }
+export interface TextFieldProps<Msg> extends Placement, TextFieldOptions<Msg> {
+  /** The text, which the app keeps. */
+  readonly text: string;
+}
 export interface ImageProps extends Placement {
   readonly path: string;
 }
@@ -216,6 +224,13 @@ export function Keys<Msg>(props: KeysProps<Msg>): View<Msg> {
   return viewOf(keys, props);
 }
 
+export function TextField<Msg>(props: TextFieldProps<Msg>): View<Msg> {
+  const { text, sizing, style, animate, enterFrom, cell, ...rest } = props;
+  const { itemsEnterFrom, itemsExitTo, ...options } = rest;
+  const field = new TextFieldWidget<Msg>(text, definedOnly(options));
+  return viewOf<Msg>(field, props);
+}
+
 export function Image(props: ImageProps): View<never> {
   return viewOf(new ImageWidget(props.path), props);
 }
@@ -237,6 +252,7 @@ export interface Views<Msg> {
   readonly Toggle: (props: ToggleProps<Msg>) => View<Msg>;
   readonly Slider: (props: SliderProps<Msg>) => View<Msg>;
   readonly Keys: (props: KeysProps<Msg>) => View<Msg>;
+  readonly TextField: (props: TextFieldProps<Msg>) => View<Msg>;
   readonly Image: (props: ImageProps) => View<Msg>;
   readonly Widget: (props: WidgetProps<Msg>) => View<Msg>;
 }
@@ -252,6 +268,7 @@ const COMPONENTS = {
   Toggle,
   Slider,
   Keys,
+  TextField,
   Image,
   Widget,
 };

@@ -1,5 +1,6 @@
 // The widget tree of one app.
 
+import type { TextFieldEvent } from "../text-field.ts";
 import type { LayerId } from "../layer-id.ts";
 import { type Transition, checkTransition } from "../animation.ts";
 import type {
@@ -679,6 +680,13 @@ export class Widgets<Msg> {
    * layer, and returns the messages it sent. */
   textSize(ui: SceneProxy, event: TextSizeEvent): Msg[] {
     this.input.textSize(ui, event);
+    return this.takeMessages();
+  }
+
+  /** Passes a text field's event to the widget that owns the field, and
+   * returns the messages it sent. */
+  textField(ui: SceneProxy, event: TextFieldEvent): Msg[] {
+    this.input.textField(ui, event);
     return this.takeMessages();
   }
 

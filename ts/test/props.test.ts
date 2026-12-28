@@ -56,9 +56,10 @@ test("every property reaches the wire", () => {
     clipsChildren: true,
     suppressContextMenu: true,
     wheelEvents: true,
+    textField: { kind: "rich", value: "# Hi", revision: 2, paddingX: 4 },
   };
   expect(present(everything).every(Boolean)).toBe(true);
-  expect(present(everything).length).toBe(19);
+  expect(present(everything).length).toBe(20);
   const message = sent(everything);
   expect(message.frame).toMatchObject(rect(1, 2, 3, 4));
   expect(message.text?.content).toBe("Hi");
@@ -68,6 +69,9 @@ test("every property reaches the wire", () => {
   expect(message.childLight?.directionZ).toBe(1);
   expect(message.backgroundGradient?.stops.length).toBe(1);
   expect(message.blendMode).toBe(BlendMode.ADD);
+  expect(message.textField?.value).toBe("# Hi");
+  expect(message.textField?.revision).toBe(2n);
+  expect(message.textField?.kind).toBe(3);
   expect(message.subtreeEffect?.kind.case).toBe("lens");
   expect(message.backgroundImage?.url).toBe("/a.png");
   expect(message.clipsChildren).toBe(true);

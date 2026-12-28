@@ -5,6 +5,7 @@ import type { ViewportSize } from "../scene-proxy.ts";
 import type { Cx, ImperativeApp } from "./app.ts";
 import { Commands } from "./commands.ts";
 import { ScrollView } from "./scroll.ts";
+import { TextField } from "./text-field.ts";
 import { View } from "./view.ts";
 import type { WidgetId } from "./widget.ts";
 
@@ -98,6 +99,7 @@ export class ViewAdapter<
   /** The scrolling the app asked for, to do when the widgets match its
    * view again. */
   private scrolls: Commands<Msg>["scrolls"] = [];
+  private fieldActions: Commands<Msg>["fields"] = [];
 
   /** The messages sent from outside the display that the app has not
    * handled yet, and what asks for the tick that handles them. */
@@ -137,6 +139,7 @@ export class ViewAdapter<
       this.timers.push([now + delayMs, later]);
     }
     this.scrolls.push(...commands.scrolls);
+    this.fieldActions.push(...commands.fields);
   }
 
   private reconcile(cx: Cx<Msg>): void {
@@ -155,9 +158,21 @@ export class ViewAdapter<
     this.scroll(cx);
   }
 
-  /** Does the scrolling the app asked for, now that the widgets match
-   * its view. */
+  /** Does the scrolling the app asked for, and what it asked of text
+   * fields, now that the widgets match its view. */
   private scroll(cx: Cx<Msg>): void {
+    for (const [id, action] of this.fieldActions.splice(0)) {
+      const named = (field: TextField<Msg>) => field.fieldId === id;
+      const found = cx.widgets.find<TextField<Msg>>(TextField, named);
+      if (found === undefined) {
+        continue;
+      }
+      if (action === "focus") {
+        cx.get(found).focus();
+      } else {
+        cx.get(found).command(action);
+      }
+    }
     for (const [id, offset, transition] of this.scrolls.splice(0)) {
       const named = (scroll: ScrollView) => scroll.scrollId === id;
       const found = cx.widgets.find(ScrollView, named);

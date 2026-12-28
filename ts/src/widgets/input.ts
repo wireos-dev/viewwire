@@ -1,5 +1,6 @@
 // Passing pointer events to widgets: capture, interception, and hover.
 
+import type { TextFieldEvent } from "../text-field.ts";
 import type {
   GestureEvent,
   KeyEvent,
@@ -90,6 +91,14 @@ export class Input<Msg> {
     const id = this.widgetAt(ui, event.layer);
     if (id !== undefined) {
       this.call(ui, id, (widget, cx) => widget.textSize?.(cx, event));
+    }
+  }
+
+  /** Passes a text field's event to the widget that owns the field. */
+  textField(ui: SceneProxy, event: TextFieldEvent): void {
+    const id = this.widgetAt(ui, event.layer);
+    if (id !== undefined) {
+      this.call(ui, id, (widget, cx) => widget.textField?.(cx, event));
     }
   }
 

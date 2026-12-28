@@ -134,6 +134,67 @@ impl TestScene {
         self.scene.keyboard_focus().unwrap_or(0)
     }
 
+    /// The text fields the scene shows at `now`, in drawing order, as
+    /// JSON: an array of objects with `layer`, `kind`, `value`,
+    /// `revision`, `placeholder`, and `rect`, the smallest rectangle on
+    /// screen that holds the field.
+    #[wasm_bindgen(js_name = textFields)]
+    pub fn text_fields(&self, now: f64) -> String {
+        let fields: Vec<String> = self
+            .scene
+            .text_fields(now)
+            .iter()
+            .map(|placed| {
+                let quad = Quad {
+                    transform: placed.transform,
+                    width: placed.width,
+                    height: placed.height,
+                    corner_radius: 0.0,
+                    clips: Default::default(),
+                };
+                let field = &placed.field;
+                format!(
+                    r#"{{"layer":{},"kind":"{:?}","value":{},"revision":{},"placeholder":{},{}}}"#,
+                    placed.id,
+                    field.kind,
+                    string(&field.value),
+                    field.revision,
+                    string(&field.placeholder),
+                    rect(&quad)
+                )
+            })
+            .collect();
+        format!("[{}]", fields.join(","))
+    }
+
+    /// Gives text field `layer` the keyboard focus, as a press on its
+    /// control does. Returns whether it is a text field.
+    #[wasm_bindgen(js_name = focusTextField)]
+    pub fn focus_text_field(&mut self, layer: u32) -> bool {
+        self.scene.focus_text_field(layer)
+    }
+
+    /// Takes the focus from text field `layer`, as its control does when
+    /// it loses the platform's. Returns whether it had it.
+    #[wasm_bindgen(js_name = blurTextField)]
+    pub fn blur_text_field(&mut self, layer: u32) -> bool {
+        self.scene.blur_text_field(layer)
+    }
+
+    /// Takes the commands the app sent rich text fields, as JSON: an
+    /// array of `[layer, command]`, the command as the display names it,
+    /// such as `"Bold"`.
+    #[wasm_bindgen(js_name = takeTextFieldCommands)]
+    pub fn take_text_field_commands(&mut self) -> String {
+        let commands: Vec<String> = self
+            .scene
+            .take_text_field_commands()
+            .iter()
+            .map(|(layer, command)| format!(r#"[{layer},"{command:?}"]"#))
+            .collect();
+        format!("[{}]", commands.join(","))
+    }
+
     /// Takes the gesture events the display would send to the app, as
     /// JSON: an array of objects with `phase`, `layer`, `value`, and
     /// `span`.

@@ -1,5 +1,6 @@
 // The app's stand-in for the display's scene graph.
 
+import { EDIT_COMMANDS, type EditCommand } from "./text-field.ts";
 import { type MessageInitShape, create } from "@bufbuild/protobuf";
 import {
   type LayerProperties,
@@ -55,6 +56,7 @@ function assertAnimatable(props: Props): void {
     [props.clipsChildren, "clipping"],
     [props.suppressContextMenu, "suppressing the context menu"],
     [props.wheelEvents, "wheel events"],
+    [props.textField, "a text field"],
   ];
   for (const [value, what] of fixed) {
     if (value !== undefined) {
@@ -433,6 +435,27 @@ export class SceneProxy {
     } else if (this.focus !== layer) {
       this.focus = layer;
       this.push({ case: "setKeyboardFocus", value: { layerId: layer ?? 0 } });
+    }
+  }
+
+  /** Changes the rich text field `layer` at its selection, as the
+   * platform's own command would, in its undo history. */
+  editTextField(layer: LayerId, command: EditCommand): void {
+    this.node(layer);
+    this.push({
+      case: "editTextField",
+      value: { layerId: layer, command: EDIT_COMMANDS[command] },
+    });
+  }
+
+  /** Notes that the display moved the keyboard focus to a text field, or
+   * from it, which is the one move it makes itself. Only for the
+   * library's own use. */
+  textFieldFocused(layer: LayerId, focused: boolean): void {
+    if (focused) {
+      this.focus = layer;
+    } else if (this.focus === layer) {
+      this.focus = undefined;
     }
   }
 

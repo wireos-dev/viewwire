@@ -576,3 +576,27 @@ test("dispatches wheels after start and drops invalid ones", () => {
     "wheel 4 10,20 1,1 page",
   ]);
 });
+
+test("drops a text field event that breaks a limit", () => {
+  const session = new Session({ start() {} });
+  session.start();
+  const field = (value: string, selectionEnd: number, layerId = 1) =>
+    encode({
+      case: "textField",
+      value: {
+        layerId,
+        kind: 1,
+        value,
+        revision: 1n,
+        selectionStart: 0,
+        selectionEnd,
+      },
+    });
+  expect(() => session.handleMessage(field("\u{1f600}", 1))).not.toThrow();
+  expect(() => session.handleMessage(field("\u{1f600}", 2))).toThrow(
+    "text field selection",
+  );
+  expect(() => session.handleMessage(field("", 0, 0))).toThrow(
+    "text field layer",
+  );
+});

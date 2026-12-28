@@ -1,5 +1,6 @@
 // An app written with layers, and what it hears from the display.
 
+import type { TextFieldEvent } from "./text-field.ts";
 import type { LayerId } from "./layer-id.ts";
 import type { SceneProxy } from "./scene-proxy.ts";
 
@@ -44,6 +45,11 @@ export interface SceneGraphApp {
   /** Called for each validated wheel event, which the display sends only
    * over layers that ask with `wheelEvents`. */
   wheel?(ui: SceneProxy, event: WheelEvent): void;
+
+  /** Called for each validated event of a text field, a layer that sets
+   * `textField`. By then `SceneProxy.keyboardFocus` says what the display
+   * did with the focus. */
+  textField?(ui: SceneProxy, event: TextFieldEvent): void;
 
   /** How often `tick` should be called, in milliseconds, if at all: a
    * finite number, zero or more. Anything else is an error, which ends

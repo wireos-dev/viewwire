@@ -82,6 +82,27 @@ export class Display {
     return JSON.parse(this.scene.measureTexts()) as DisplayTextSize[];
   }
 
+  /** The text fields the scene shows at `now`, in drawing order. */
+  textFields(now: number): DisplayTextField[] {
+    return JSON.parse(this.scene.textFields(now)) as DisplayTextField[];
+  }
+
+  /** Gives text field `layer` the keyboard focus, as a press on its
+   * control does; whether it is one. */
+  focusTextField(layer: number): boolean {
+    return this.scene.focusTextField(layer);
+  }
+
+  /** Takes the focus from text field `layer`; whether it had it. */
+  blurTextField(layer: number): boolean {
+    return this.scene.blurTextField(layer);
+  }
+
+  /** The commands the app sent rich text fields since the last call. */
+  takeTextFieldCommands(): [number, string][] {
+    return JSON.parse(this.scene.takeTextFieldCommands()) as [number, string][];
+  }
+
   /** The ID of the topmost layer at a point, or 0 if there is none. */
   hitTest(x: number, y: number, now: number): number {
     return this.scene.hitTest(x, y, now);
@@ -170,4 +191,16 @@ export class Display {
       drawn.kind === "text" ? [drawn.text ?? ""] : [],
     );
   }
+}
+
+/** A text field as the display shows it. */
+export interface DisplayTextField {
+  readonly layer: number;
+  /** `"SingleLine"`, `"MultiLine"`, or `"Rich"`. */
+  readonly kind: string;
+  readonly value: string;
+  readonly revision: number;
+  readonly placeholder: string;
+  /** The smallest rectangle on screen that holds the field. */
+  readonly rect: [number, number, number, number];
 }

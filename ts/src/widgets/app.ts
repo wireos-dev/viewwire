@@ -1,5 +1,6 @@
 // Apps made of widgets.
 
+import type { TextFieldEvent } from "../text-field.ts";
 import type { Transition } from "../animation.ts";
 import type {
   GestureEvent,
@@ -199,6 +200,11 @@ export class ImperativeAdapter<
 
   gesture(ui: SceneProxy, event: GestureEvent): void {
     this.update(ui, this.widgets.gesture(ui, event));
+    this.widgets.layout(ui);
+  }
+
+  textField(ui: SceneProxy, event: TextFieldEvent): void {
+    this.update(ui, this.widgets.textField(ui, event));
     this.widgets.layout(ui);
   }
 

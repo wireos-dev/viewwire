@@ -38,6 +38,15 @@ a one-line summary.
   right-to-left text, and soft keyboards work as they do in any page.
   It sends a change at most once a frame. Keys typed into a control
   are its own, but for Escape, Tab, and shortcuts it does not use.
+- `TextField` in the TypeScript library: text that the user edits in
+  the display's own control, in one line, in lines that wrap, or as
+  rich text in Markdown, which sends `onChange`, `onSubmit`, and
+  `onFocus`, keeps the app's text, and drops typing into text the app
+  has replaced. `Commands.focusField` and `Commands.editField`, with a
+  `FieldId`, focus a field and format rich text. `Props.textField`,
+  `SceneGraphApp.textField`, `SceneProxy.editTextField`, and
+  `TextField` in `viewwire/jsx` too. `Bench` types into fields with
+  `typeInto`, `submit`, and `blurField`.
 - Where the user is, in the capabilities: the display's IANA time
   zone, the user's locale as a BCP 47 tag, the first day of the week,
   and the hour cycle, 12 or 24, each left empty when the display does

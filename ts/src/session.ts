@@ -28,6 +28,7 @@ import { type IntoSceneGraphApp, intoSceneGraphApp } from "./into.ts";
 import { LayerId } from "./layer-id.ts";
 import { pointerButtonError, wheelError } from "./pointer.ts";
 import { SceneProxy } from "./scene-proxy.ts";
+import { TEXT_FIELD_EVENT_KINDS, textFieldError } from "./text-field.ts";
 import { wireError } from "./wire-check.ts";
 
 /** Why a message from the display was dropped. The session stays usable. */
@@ -241,6 +242,32 @@ export class Session {
         if (this.started && layer !== undefined) {
           const { width, height, baseline } = size;
           this.app.textSize?.(this.ui, { layer, width, height, baseline });
+        }
+        break;
+      }
+      case "textField": {
+        const field = body.value;
+        const invalid = textFieldError(field);
+        if (invalid !== undefined) {
+          throw new InputError("invalidValue", invalid);
+        }
+        const kind = TEXT_FIELD_EVENT_KINDS[field.kind];
+        const layer = LayerId.fromWire(field.layerId);
+        if (kind === undefined || layer === undefined) {
+          // A kind from a newer display.
+          return;
+        }
+        if (kind === "focus" || kind === "blur") {
+          this.ui.textFieldFocused(layer, kind === "focus");
+        }
+        if (this.started) {
+          this.app.textField?.(this.ui, {
+            layer,
+            kind,
+            value: field.value,
+            revision: Number(field.revision),
+            selection: [field.selectionStart, field.selectionEnd],
+          });
         }
         break;
       }

@@ -1,5 +1,6 @@
 // What a widget is, and what it is given by the tree that holds it.
 
+import type { TextFieldEvent } from "../text-field.ts";
 import type { Transition } from "../animation.ts";
 import type {
   GestureEvent,
@@ -75,6 +76,10 @@ export interface Widget<Msg> {
    * of moving the gesture values that take it, such as a scroll view's.
    */
   wheel?: (cx: EventCx<Msg>, event: WidgetWheel) => void;
+
+  /** Called for an event of a text field that is one of the widget's
+   * layers; see `SceneGraphApp.textField`. */
+  textField?: (cx: EventCx<Msg>, event: TextFieldEvent) => void;
 
   /** Called when a pointer that is not down enters or leaves the widget,
    * or one of its descendants. */
