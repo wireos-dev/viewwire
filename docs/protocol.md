@@ -1189,9 +1189,9 @@ appear, and an input method cannot compose
   focus, so it is one piece of state, set in the transaction that needs
   it; a property on every layer would need a rule for two layers that
   both ask.
-- **Input methods are not covered.** Text composed by an input method
-  editor, pasted text, and soft keyboards need more than key events; see
-  [open question 11](open-questions.md#11-how-does-text-from-an-input-method-editor-reach-the-app).
+- **Input methods are a text field's.** Text composed by an input method
+  editor, pasted text, and soft keyboards go into a text field's control
+  ([Text fields](#text-fields)), not into key events.
 
 ### Text fields
 
@@ -1272,7 +1272,7 @@ outside the subset is shown as it is written, as plain text.
 | `1. ` | An item of a numbered list |
 | `- [ ] `, `- [x] ` | An item of a checklist, unchecked or checked; a tap on its box checks it |
 | Two spaces before a list item's marker for each level | A nested item |
-| A blank line | The end of a paragraph |
+| Each line | One paragraph, heading, line of code, or list item; an empty line is an empty paragraph |
 | `\` before a character | That character, not markup |
 
 `EditTextField` changes a rich text field at its selection with a

@@ -12,9 +12,16 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
 - [ ] Swipes and long presses. (P2)
 - [x] Keyboard input: key down and up with the text a press enters, to
   the layer with the keyboard focus (design decision 25). (P1)
-- [ ] Text from an input method editor, pasted text, copying, and soft
-  keyboards: decide open question 11 first. (P2)
-- [ ] Editable text fields: decide open question 6 first. (P2)
+- [x] Text fields edited by the display's own controls, single line,
+  multi-line, and rich text in Markdown, with input methods, the
+  clipboard, and soft keyboards (design decision 31). (P1)
+- [ ] Try text fields on a phone, and in Safari and Firefox. (P1)
+- [ ] Text input for an app that takes keys itself, such as a terminal:
+  compositions without a text field. (P2)
+- [ ] Tell an app which styles a rich text field's selection has, so
+  that a toolbar shows them. (P2)
+- [ ] A checklist item made with Enter after a checked one starts
+  unchecked. (P3)
 - [x] Hover, reported as movement while no pointer is down. (P2)
 - [ ] Cursor shape. (P2)
 - [x] Every pointer button, the buttons held, and the modifiers on

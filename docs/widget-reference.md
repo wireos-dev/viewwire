@@ -310,6 +310,45 @@ const slider: View<Msg> = element(
 );
 ```
 
+### TextField
+
+Text that the user edits, in the display's own control, placed over the
+field: on the web, an `<input>`, a `<textarea>`, or for rich text a
+`contenteditable` element, with the browser's caret, selection, input
+methods, clipboard, spell checking, and soft keyboard. The field draws
+nothing itself: give it a background with the element's style. One line
+is one line high; more lines are `lines` high when the sizing lets the
+field choose; either fills its width if its sizing says so, or else is
+220 wide.
+
+| | |
+|---|---|
+| View | `new TextField(text, options)` |
+| `text` | The text, which the app keeps: it gives back what `onChange` sent. Other text replaces what the user typed, as when the app clears the field after a submit |
+| `kind` | `"singleLine"`, the default, where Enter submits; `"multiLine"`, lines that wrap; `"rich"`, rich text whose text is Markdown ([Rich text](protocol.md#rich-text)) |
+| `onChange` | `(text, selection) => Msg`, after each edit, with the selection in Unicode scalar values |
+| `onSubmit` | `(text) => Msg`, for Enter in one line |
+| `onFocus` | `(focused) => Msg`, when the field takes the keyboard focus or loses it |
+| `placeholder`, `purpose`, `font`, `color`, `alignment`, `padding`, `lines` | What the control shows: the placeholder while it is empty; `"text"`, `"number"`, `"search"`, `"email"`, or `"url"`, which chooses a soft keyboard; the text's font, color, and alignment; the space around it, `{ x: 10, y: 8 }` if left out; and how many lines a field of more is, 4 if left out |
+| `id` | A `FieldId`, for `Commands.focusField(id)` and `Commands.editField(id, command)`, which formats rich text with a command such as `"bold"`, `"checklist"`, `"indent"`, or `"undo"` |
+| Sends | `onChange`, `onSubmit`, `onFocus` |
+| Editor | `TextFieldMut`: `focus()`, `command(command)`, `follow(description)` |
+| Notes | The control is above every layer: a layer drawn over the field does not cover its text. Typing into text that the app has replaced since is dropped. See [design decision 31](design-decisions.md#31-text-fields-are-edited-by-the-displays-own-controls) |
+
+```ts
+const field = element<Msg>(
+  new TextField<Msg>(title, {
+    placeholder: "Title",
+    onChange: (text) => ({ kind: "title", text }),
+    onSubmit: () => ({ kind: "save" }),
+  }),
+  {
+    sizing: { width: "fill", height: "fit" },
+    style: { backgroundColor: hex(0xf2f2f7), cornerRadius: 8 },
+  },
+);
+```
+
 ### Toggle
 
 A switch that is on or off, which flips when tapped, and whose knob can

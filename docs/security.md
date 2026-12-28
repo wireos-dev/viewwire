@@ -59,6 +59,13 @@ anything the app sends to such a sink:
 - The display has no code that calls `innerHTML`, `eval`, or a similar API
   that turns a string into markup or code. [`clippy.toml`](../clippy.toml)
   bans them, so `./scripts/check.sh` fails if one is added.
+- A rich text field's content is built from its Markdown with
+  `createElement` and text nodes, and read back from the elements; the
+  app's text never becomes markup. The browser's editing commands the
+  display runs on it come from a fixed list in `rich.rs`, which has no
+  command that inserts markup: `HtmlDocument`, whose `exec_command`
+  takes any name, such as `insertHTML`, is banned, and pasted or
+  dropped content comes in as its plain text only.
 - The page's Content Security Policy is defense in depth. It allows scripts,
   styles, and images only from the page's origin, runs no inline script, and
   requires Trusted Types, so the browser itself throws when anything assigns

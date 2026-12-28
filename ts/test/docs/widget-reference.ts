@@ -31,6 +31,7 @@ import {
   Slider,
   Spacer,
   Stack,
+  TextField,
   Toggle,
   type Transition,
   type View,
@@ -46,7 +47,8 @@ import {
 export type Msg =
   | { readonly kind: "save" }
   | { readonly kind: "volume"; readonly value: number }
-  | { readonly kind: "mute"; readonly on: boolean };
+  | { readonly kind: "mute"; readonly on: boolean }
+  | { readonly kind: "title"; readonly text: string };
 
 const BUTTON: ButtonStyle = {
   background: hex(0x2f6fed),
@@ -199,6 +201,23 @@ export function slider(volume: number): View<Msg> {
   );
   // #endregion
   return slider;
+}
+
+export function textField(title: string): View<Msg> {
+  // #region text-field
+  const field = element<Msg>(
+    new TextField<Msg>(title, {
+      placeholder: "Title",
+      onChange: (text) => ({ kind: "title", text }),
+      onSubmit: () => ({ kind: "save" }),
+    }),
+    {
+      sizing: { width: "fill", height: "fit" },
+      style: { backgroundColor: hex(0xf2f2f7), cornerRadius: 8 },
+    },
+  );
+  // #endregion
+  return field;
 }
 
 export function toggle(muted: boolean): View<Msg> {

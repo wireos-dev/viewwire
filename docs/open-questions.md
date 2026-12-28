@@ -359,6 +359,11 @@ the app query for them?
 
 **Raised:** 2026-12-22
 
+**Answered:** 2026-12-29, by option 1: the display's own controls, over
+the canvas
+([design decision 31](design-decisions.md#31-text-fields-are-edited-by-the-displays-own-controls)).
+Accessibility of the rest of the scene is still open.
+
 ### Question
 
 Text fields and editors need what the display's renderers cannot draw:
@@ -495,6 +500,12 @@ devices working without letting them shape new features.
 ## 11. How does text from an input method editor reach the app?
 
 **Raised:** 2026-12-27
+
+**Answered:** 2026-12-29: through a text field, whose control is the
+platform's, which reports the text
+([design decision 31](design-decisions.md#31-text-fields-are-edited-by-the-displays-own-controls)).
+An app that takes keys itself, such as a terminal, still gets no
+composition.
 
 ### Question
 

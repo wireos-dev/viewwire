@@ -1979,3 +1979,103 @@ context menu on a right click, over the terminal as over anything.
   `PointerEvent::new` gives the plain values. The same holds in
   TypeScript.
 - Widgets hear the other buttons only once a widget needs them.
+
+## 31. Text fields are edited by the display's own controls
+
+**Decided:** 2026-12-29, by the owner: the text is the display's
+platform's to edit. The shape of the protocol below is proposed.
+
+### Context
+
+An app needs fields that people type into, in any language: with an
+input method editor for Chinese, Japanese, and Korean, with right-to-left
+scripts, with the clipboard, spell checking, and a phone's soft keyboard.
+WireOS's Calendar and Reminders need single and multi-line fields, and
+its Notes app needs rich text. Option 3 of
+[open question 6](open-questions.md#6-how-does-the-display-show-editable-text),
+an app that draws the text and edits it key by key, was tried first and
+dropped: an app cannot do input methods, bidirectional text, and the
+rest of what a platform's text controls do, and doing part of it is
+worth nothing. So this is option 1: a platform control over the canvas.
+
+### Decision
+
+- **A text field is a layer property.** `LayerProperties.text_field`
+  makes a layer a field of one line, of lines that wrap, or of rich
+  text, with its purpose, which chooses a soft keyboard, its
+  placeholder, font, color, alignment, and padding, and its value. The
+  display puts its platform's control over the layer, where the screen
+  shows it, with the layer's transform, clipped to the innermost layer
+  that clips it, and hidden while the layer is not shown. The layer
+  draws the field's background and border; the control is transparent
+  and draws the text, caret, selection, and composition.
+- **The text is the display's while the user types.** The app sets the
+  value with a revision, and the display shows it only when the
+  revision is newer than any it has shown, so that an app sending back
+  what it heard, or describing the field again, never takes back
+  typing. A `TextFieldEvent` reports each change, at most one a frame,
+  with the value, the selection, and the revision the display had
+  shown; an app that has set a newer one since drops it, since the
+  user typed into text it replaced. It also reports focus, blur, and
+  Enter in a single line.
+- **Focus follows the control.** `SetKeyboardFocus` on a field focuses
+  its control; a press on the control gives the field the keyboard
+  focus, the one move of the focus a display makes itself, and the
+  control's blur takes it away. Hosts keep the focus where the display
+  put it. Keys typed into a control are its own, but for Escape, Tab,
+  and shortcuts the control does not use for editing.
+- **Rich text is Markdown.** The value of a rich text field is
+  Markdown, of a subset that WireOS's Notes app stores as it is: `#`,
+  `##`, `###`, fenced code, `**`, `*`, `~~`, `<u>`, `* ` bulleted,
+  `- ` dashed, `1. ` numbered, `- [ ] ` and `- [x] ` checklists, and
+  two spaces of indentation a level. Each line is a block, so that an
+  empty line is an empty paragraph and the two forms convert into each
+  other without loss. `EditTextField` applies a command at the
+  selection, a style, a paragraph style, a list, indentation, undo, or
+  redo, as the platform's own editing commands do, in the field's undo
+  history, so that an app's toolbar or system menu can drive it.
+- **The web display** uses an `<input>`, a `<textarea>`, and a
+  `contenteditable` element. It builds rich text from Markdown with
+  `createElement` and text nodes only, reads it back after each edit,
+  runs only editing commands that insert no markup, and pastes plain
+  text. A press on a checklist item's box checks it.
+- **The library** has a `TextField` widget for all three kinds, which
+  keeps the app's text, and `Commands.focusField` and
+  `Commands.editField`.
+
+### Rationale
+
+- The platform's controls already do everything an editor needs in
+  every script and with every input method; the display's job is only
+  to place them, and an app on another display gets that display's
+  platform's controls.
+- A revision, rather than comparing texts, lets the app say "this is
+  new" with nothing to diff, and lets both ends tell a stale event.
+- Markdown as the value keeps the protocol free of a document model
+  and a sanitizer, and is what Notes stores.
+- Lines as blocks make the conversion exact; CommonMark's paragraphs
+  would join lines that the editor shows apart.
+
+### Alternatives considered
+
+| Alternative | Why not |
+|---|---|
+| The app draws and edits the text (option 3 of open question 6) | Input methods, bidirectional text, and selection are beyond what an app can do well; tried, and dropped |
+| The value as HTML | Markup from the app would reach the page, and the display would need a sanitizer |
+| A document model in the protocol for rich text | Much more protocol, and Notes would convert it to Markdown anyway |
+| Every edit as a delta | Merging deltas is not needed while the text is the display's as the user types |
+| Commands as markup the display inserts | The browser's `insertHTML` would put app markup in the page |
+
+### Consequences
+
+- **The control is above every layer.** A layer drawn over a field
+  does not cover its text; an app keeps sheets and menus away from
+  fields it does not hide.
+- The field's text is drawn by the platform, in its fonts, which can
+  differ slightly from the canvas's.
+- Text sizes of fields are not reported; a field's height is the app's
+  to choose.
+- A checklist item made with Enter after a checked one starts checked,
+  as the browser copies the item; and the browser's `execCommand`,
+  which is deprecated but the only one that edits with undo, may
+  change. Both are for later.
