@@ -1142,9 +1142,16 @@ down nor their up, and their default action is not cancelled:
 
 | Keys | Why |
 |---|---|
-| Any key while Meta is held (Command on a Mac, the Windows key elsewhere), except Meta itself | The shortcuts of the system and, on a Mac, of the browser: Cmd+T, Cmd+W, Cmd+R, Cmd+L, Cmd+Q, Cmd+C, Cmd+V |
+| Any key while Meta is held (Command on a Mac, the Windows key elsewhere), except Meta itself and plus, minus, and zero (`+`, `=`, `-`, `_`, `0`) | The shortcuts of the system and, on a Mac, of the browser: Cmd+T, Cmd+W, Cmd+R, Cmd+L, Cmd+Q, Cmd+C, Cmd+V |
 | F5, F11, and F12, with any modifiers | The page can always be reloaded, taken out of full screen, and inspected |
 | Keys an input method takes for a composition (`isComposing`, or the key `Process`) | Composition is not reported yet |
+
+Cmd++, Cmd+-, and Cmd+0 go to the app, as Ctrl++, Ctrl+-, and Ctrl+0
+do: on a Mac they are an app's shortcuts for the size of its text,
+which on other platforms are made with Control
+([Shortcuts](#capabilities)). The display cancels the browser's zoom on
+all of them, with or without the focus, since it draws at a fixed
+scale.
 
 Ctrl+T, Ctrl+N, Ctrl+W, and Ctrl+Tab are not in the table, and need not
 be: a browser that keeps them for its tabs and windows handles them
@@ -1247,6 +1254,10 @@ whatever the screen and the browser's zoom, so its
 `serif`, and `monospace`, the families it is sure to have; it does not
 say which named families it has, since a list of installed fonts helps
 fingerprint a device and a browser gives no reliable answer.
+Its `shortcut_modifier` is Meta when the browser names an Apple
+platform, in `navigator.userAgentData.platform` or else
+`navigator.platform`: macOS, iOS, or iPadOS, whose Safari says
+`MacIntel`. Elsewhere it is Control.
 
 Every value is bounded, and the display sends no `Capabilities` that
 break a bound: at most 64 feature names of 1 to 64 bytes of lowercase

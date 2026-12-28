@@ -6,12 +6,18 @@
 //! of reloading. A few keys stay the browser's; see [`left_to_browser`].
 //! Nothing a key carries is logged.
 
+use viewwire_protocol::v1::capabilities::ShortcutModifier;
+
 /// Whether a key stays with the browser and the system: the app hears
 /// neither its down nor its up, and its default action is not cancelled.
 ///
 /// - Any key while Meta (Command, or the Windows key) is held, other than
 ///   Meta itself: the shortcuts of the system and, on a Mac, of the
-///   browser, such as Cmd+T, Cmd+W, Cmd+R, Cmd+L, and Cmd+Q.
+///   browser, such as Cmd+T, Cmd+W, Cmd+R, Cmd+L, and Cmd+Q. Plus,
+///   minus, and zero are the exception, with or without Shift: Cmd++,
+///   Cmd+-, and Cmd+0 are an app's on a Mac, as Ctrl++ is elsewhere, and
+///   the display keeps the browser from zooming on them (see
+///   [`crate::zoom`]).
 /// - F5, F11, and F12, with any modifiers, so that a page can always be
 ///   reloaded, left full screen, and inspected.
 /// - Keys that an input method takes for a composition, which this
@@ -23,7 +29,33 @@
 /// show them, as in an installed app's window or with the keyboard locked
 /// in full screen, lets a terminal emulator have its Ctrl+W.
 pub fn left_to_browser(key: &str, meta: bool, composing: bool) -> bool {
-    composing || key == "Process" || (meta && key != "Meta") || matches!(key, "F5" | "F11" | "F12")
+    composing
+        || key == "Process"
+        || (meta && key != "Meta" && !is_zoom_character(key))
+        || matches!(key, "F5" | "F11" | "F12")
+}
+
+/// Whether a W3C `key` value is plus, minus, or zero, with or without
+/// Shift, which a browser zooms the page on with Ctrl or Cmd.
+pub fn is_zoom_character(key: &str) -> bool {
+    matches!(key, "+" | "=" | "-" | "_" | "0")
+}
+
+/// The modifier of the platform's shortcuts, from the name a browser gives
+/// its platform: `navigator.userAgentData.platform`, such as `macOS`, or
+/// else `navigator.platform`, such as `MacIntel` or `iPhone`. Safari on an
+/// iPad says `MacIntel` too.
+pub fn shortcut_modifier(platform: &str) -> ShortcutModifier {
+    if ["Mac", "iPhone", "iPad", "iPod"]
+        .iter()
+        .any(|apple| platform.starts_with(apple))
+        || platform == "macOS"
+        || platform == "iOS"
+    {
+        ShortcutModifier::Meta
+    } else {
+        ShortcutModifier::Control
+    }
 }
 
 /// The text that pressing a key enters, given the W3C `key` value: the
@@ -93,6 +125,40 @@ mod tests {
         }
         assert!(left_to_browser("a", false, true), "composing");
         assert!(left_to_browser("Process", false, false));
+    }
+
+    #[test]
+    fn cmd_with_plus_minus_or_zero_is_the_apps() {
+        for key in ["+", "=", "-", "_", "0"] {
+            assert!(!left_to_browser(key, true, false), "Meta {key}");
+        }
+        assert!(left_to_browser("1", true, false));
+    }
+
+    #[test]
+    fn apple_platforms_make_shortcuts_with_meta() {
+        for platform in ["macOS", "MacIntel", "iPhone", "iPad", "iOS"] {
+            assert_eq!(
+                shortcut_modifier(platform),
+                ShortcutModifier::Meta,
+                "{platform}"
+            );
+        }
+        for platform in [
+            "Windows",
+            "Win32",
+            "Linux x86_64",
+            "Linux",
+            "Android",
+            "Chrome OS",
+            "",
+        ] {
+            assert_eq!(
+                shortcut_modifier(platform),
+                ShortcutModifier::Control,
+                "{platform}"
+            );
+        }
     }
 
     #[test]

@@ -108,6 +108,7 @@ async fn run() -> Result<(), JsValue> {
         presses: Presses::default(),
         pending_wheel: PendingWheel::default(),
         fonts: Fonts::new()?,
+        shortcut_modifier: keys::shortcut_modifier(&platform(&window)),
         capabilities: None,
     }));
 
@@ -138,6 +139,9 @@ struct WebDisplay {
     /// Turns of a wheel not reported yet.
     pending_wheel: PendingWheel,
     fonts: Fonts,
+    /// The modifier of the platform's shortcuts, which the capabilities
+    /// carry.
+    shortcut_modifier: viewwire_protocol::v1::capabilities::ShortcutModifier,
     /// The capabilities last sent on this connection.
     capabilities: Option<Capabilities>,
 }
@@ -235,7 +239,10 @@ impl WebDisplay {
     /// sent on this connection, as they do when it opens. Returns whether
     /// they did.
     fn send_capabilities(&mut self) -> bool {
-        let capabilities = self.fonts.capabilities();
+        let capabilities = Capabilities {
+            shortcut_modifier: self.shortcut_modifier.into(),
+            ..self.fonts.capabilities()
+        };
         if self.capabilities.as_ref() == Some(&capabilities) {
             return false;
         }
@@ -772,6 +779,21 @@ fn modifiers(event: &MouseEvent) -> Modifiers {
 /// keyboard focus, and cancels the browser's default action for each key
 /// that was sent. While no layer has the focus the listeners do nothing,
 /// and every key is the browser's.
+/// The name the browser gives its platform: `navigator.userAgentData`'s,
+/// where there is one, which web-sys does not know, or else the older
+/// `navigator.platform`.
+fn platform(window: &Window) -> String {
+    let navigator = window.navigator();
+    js_sys::Reflect::get(&navigator, &"userAgentData".into())
+        .ok()
+        .filter(|data| data.is_object())
+        .and_then(|data| js_sys::Reflect::get(&data, &"platform".into()).ok())
+        .and_then(|platform| platform.as_string())
+        .filter(|platform| !platform.is_empty())
+        .or_else(|| navigator.platform().ok())
+        .unwrap_or_default()
+}
+
 fn listen_for_keys(window: &Window, display: &Rc<RefCell<WebDisplay>>) -> Result<(), JsValue> {
     for (event_name, phase) in [
         ("keydown", key_event::Phase::Down),

@@ -14,7 +14,7 @@ use web_sys::{AddEventListenerOptions, Event, KeyboardEvent, WheelEvent, Window}
 /// Whether a key pressed with these modifiers zooms the page: Ctrl (or Cmd
 /// on a Mac) with plus, minus, or zero, with or without Shift.
 pub fn is_zoom_key(key: &str, ctrl: bool, meta: bool) -> bool {
-    (ctrl || meta) && matches!(key, "+" | "=" | "-" | "_" | "0")
+    (ctrl || meta) && crate::keys::is_zoom_character(key)
 }
 
 /// Stops the browser from zooming the page in `window`.

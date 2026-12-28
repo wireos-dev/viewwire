@@ -17,6 +17,10 @@ a one-line summary.
   elsewhere. A display that does not say has Control.
   `Capabilities::shortcut_modifier` in the Rust SDK and
   `shortcutModifier` in the TypeScript library read it.
+- The web display says Meta for shortcuts on macOS, iOS, and iPadOS,
+  and sends Cmd with `+`, `=`, `-`, `_`, and `0` to the app instead of
+  leaving it to the browser; it still keeps the browser from zooming
+  on them.
 
 - The height of a cell of fixed-pitch text: a `Text` with a cell width
   may give `cell_height`, the line box of its cells, with the font
