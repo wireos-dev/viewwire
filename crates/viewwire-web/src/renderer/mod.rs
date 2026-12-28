@@ -240,6 +240,11 @@ impl Renderer {
         changed
     }
 
+    /// Logical pixels per CSS pixel, as of the last resize.
+    pub fn css_to_logical(&self) -> f64 {
+        self.size.css_to_logical
+    }
+
     /// Size of the drawing area in logical pixels, as of the last resize.
     pub fn logical_size(&self) -> (f32, f32) {
         self.size.logical

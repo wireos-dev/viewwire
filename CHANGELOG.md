@@ -30,6 +30,14 @@ a one-line summary.
   passes an event on to an embedded app that owns the field and keeps
   the focus where the display put it. `RemoteApp` passes events and
   commands on for its process's layers only.
+- The web display edits text fields with the browser's own controls,
+  an `<input>` for a single line and a `<textarea>` for more, placed
+  over each field's layer with its transform, clipped to the layer
+  that clips it, and styled with the field's font, color, alignment,
+  and padding, so that input methods, the clipboard, spell checking,
+  right-to-left text, and soft keyboards work as they do in any page.
+  It sends a change at most once a frame. Keys typed into a control
+  are its own, but for Escape, Tab, and shortcuts it does not use.
 - Where the user is, in the capabilities: the display's IANA time
   zone, the user's locale as a BCP 47 tag, the first day of the week,
   and the hour cycle, 12 or 24, each left empty when the display does

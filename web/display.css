@@ -63,3 +63,42 @@ html, body {
 #viewwire-debug:empty {
   display: none;
 }
+/* The browser's controls that edit the scene's text fields, placed by the
+   display over their layers. Only the controls take presses. */
+.viewwire-fields {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  isolation: isolate;
+  pointer-events: none;
+}
+.viewwire-field-clip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.viewwire-field {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  box-sizing: border-box;
+  margin: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  resize: none;
+  overflow: auto;
+  appearance: none;
+  -webkit-appearance: none;
+  line-height: 1.25;
+  pointer-events: auto;
+}
+.viewwire-field::placeholder {
+  color: currentColor;
+  opacity: 0.45;
+}

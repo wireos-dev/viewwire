@@ -1,0 +1,423 @@
+//! Text fields: the browser's own controls, an `<input>` or a
+//! `<textarea>`, placed over the layers that are text fields, where the
+//! screen shows them. The browser edits the text, with its input
+//! methods, clipboard, spell checking, and soft keyboard; the display
+//! reports what changed.
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::rc::Rc;
+use std::sync::Arc;
+
+use viewwire_display::{
+    Color, HorizontalAlignment, Mat4, PlacedTextField, TextField, TextFieldKind, TextFieldPurpose,
+};
+use wasm_bindgen::JsCast;
+use wasm_bindgen::prelude::*;
+use web_sys::{Document, Element, EventTarget, HtmlElement, HtmlInputElement, HtmlTextAreaElement};
+
+/// What a control did, which the display passes on at its next frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FieldEvent {
+    /// The text or the selection changed.
+    Changed(u32),
+    Focused(u32),
+    Blurred(u32),
+    /// Enter in a single line.
+    Submitted(u32),
+}
+
+/// A field's text and selection as its control has them.
+pub struct FieldState {
+    pub value: String,
+    /// In Unicode scalar values.
+    pub selection: (u32, u32),
+    /// The last of the app's revisions the control showed.
+    pub revision: u64,
+}
+
+/// The controls of the text fields, in a layer of the page over the
+/// canvas.
+pub struct Fields {
+    document: Document,
+    container: HtmlElement,
+    controls: HashMap<u32, Control>,
+    events: Rc<RefCell<Vec<FieldEvent>>>,
+}
+
+struct Control {
+    /// Clips the control to the layer that clips the field.
+    wrapper: HtmlElement,
+    element: HtmlElement,
+    field: Arc<TextField>,
+    /// The revision of the app's whose value the control shows.
+    shown: Option<u64>,
+    _listeners: Vec<Closure<dyn FnMut(web_sys::Event)>>,
+}
+
+/// The class of each control, which `display.css` styles and the key
+/// handler tells controls by.
+pub const CONTROL_CLASS: &str = "viewwire-field";
+
+impl Fields {
+    /// An empty layer of controls, placed after `canvas` in the page.
+    pub fn new(document: &Document, canvas: &Element) -> Result<Fields, JsValue> {
+        let container: HtmlElement = document.create_element("div")?.dyn_into()?;
+        container.set_class_name("viewwire-fields");
+        canvas.insert_adjacent_element("afterend", &container)?;
+        Ok(Fields {
+            document: document.clone(),
+            container,
+            controls: HashMap::new(),
+            events: Rc::default(),
+        })
+    }
+
+    /// What the controls did since this was last called, in order.
+    pub fn take_events(&self) -> Vec<FieldEvent> {
+        std::mem::take(&mut self.events.borrow_mut())
+    }
+
+    /// Removes every control, as when a new session starts.
+    pub fn clear(&mut self) {
+        for (_, control) in self.controls.drain() {
+            control.wrapper.remove();
+        }
+    }
+
+    /// Places a control over each field in `placed`, which the scene shows
+    /// in this order, `css_per_logical` CSS pixels to a logical pixel, the
+    /// canvas at `origin` in the page. A field that is not listed but
+    /// `is_field` still says is one keeps its control, hidden; any other
+    /// control is removed. The control of `focus` takes the browser's
+    /// focus, and any other control loses it.
+    pub fn follow(
+        &mut self,
+        placed: &[PlacedTextField],
+        css_per_logical: f64,
+        origin: (f64, f64),
+        is_field: impl Fn(u32) -> bool,
+        focus: Option<u32>,
+    ) {
+        let page = Mat4::translation(origin.0 as f32, origin.1 as f32, 0.0)
+            .mul(&Mat4::scale(css_per_logical as f32, css_per_logical as f32));
+        let mut shown = Vec::with_capacity(placed.len());
+        for (order, field) in placed.iter().enumerate() {
+            let Some(control) = self.control(field) else {
+                continue;
+            };
+            control.show(field, &page, order);
+            shown.push(field.id);
+        }
+        self.controls.retain(|&id, control| {
+            if shown.contains(&id) {
+                return true;
+            }
+            if is_field(id) {
+                set(&control.wrapper, "display", "none");
+                return true;
+            }
+            control.wrapper.remove();
+            false
+        });
+        let active = self.document.active_element();
+        for (&id, control) in &self.controls {
+            let has = active.as_ref() == Some(control.element.as_ref());
+            if Some(id) == focus && !has {
+                let options = web_sys::FocusOptions::new();
+                options.set_prevent_scroll(true);
+                let _ = control.element.focus_with_options(&options);
+            } else if Some(id) != focus && has {
+                let _ = control.element.blur();
+            }
+        }
+    }
+
+    /// Takes the browser's focus from the control that has it, as a press
+    /// elsewhere on the canvas does.
+    pub fn blur(&self) {
+        let active = self.document.active_element();
+        if let Some(control) = self
+            .controls
+            .values()
+            .find(|control| active.as_ref() == Some(control.element.as_ref()))
+        {
+            let _ = control.element.blur();
+        }
+    }
+
+    /// The kind of the field whose control `target` is, if it is one.
+    pub fn kind_of(&self, target: Option<&EventTarget>) -> Option<TextFieldKind> {
+        let target = target?;
+        self.controls
+            .values()
+            .find(|control| AsRef::<EventTarget>::as_ref(&control.element) == target)
+            .map(|control| control.field.kind)
+    }
+
+    /// The text and selection of field `id`'s control.
+    pub fn state(&self, id: u32) -> Option<FieldState> {
+        let control = self.controls.get(&id)?;
+        let (value, start, end) = if let Some(input) = control.element.dyn_ref::<HtmlInputElement>()
+        {
+            let start = input.selection_start().ok().flatten().unwrap_or(0);
+            let end = input.selection_end().ok().flatten().unwrap_or(start);
+            (input.value(), start, end)
+        } else {
+            let area = control.element.dyn_ref::<HtmlTextAreaElement>()?;
+            let start = area.selection_start().ok().flatten().unwrap_or(0);
+            let end = area.selection_end().ok().flatten().unwrap_or(start);
+            (area.value(), start, end)
+        };
+        let start = scalar_offset(&value, start);
+        let end = scalar_offset(&value, end).max(start);
+        Some(FieldState {
+            value,
+            selection: (start, end),
+            revision: control.shown.unwrap_or(0),
+        })
+    }
+
+    /// The control of `placed`, made if it has none, or made again if its
+    /// kind or purpose changed.
+    fn control(&mut self, placed: &PlacedTextField) -> Option<&mut Control> {
+        let field = &placed.field;
+        let stale = self.controls.get(&placed.id).is_some_and(|control| {
+            control.field.kind != field.kind || control.field.purpose != field.purpose
+        });
+        if stale && let Some(control) = self.controls.remove(&placed.id) {
+            control.wrapper.remove();
+        }
+        if !self.controls.contains_key(&placed.id) {
+            match self.make(placed.id, field) {
+                Ok(control) => {
+                    self.controls.insert(placed.id, control);
+                }
+                Err(error) => {
+                    web_sys::console::warn_1(&error);
+                    return None;
+                }
+            }
+        }
+        self.controls.get_mut(&placed.id)
+    }
+
+    fn make(&self, id: u32, field: &Arc<TextField>) -> Result<Control, JsValue> {
+        let wrapper: HtmlElement = self.document.create_element("div")?.dyn_into()?;
+        let element: HtmlElement = match field.kind {
+            TextFieldKind::SingleLine => {
+                let input: HtmlInputElement = self.document.create_element("input")?.dyn_into()?;
+                let (kind, mode) = match field.purpose {
+                    TextFieldPurpose::Text => ("text", "text"),
+                    TextFieldPurpose::Number => ("text", "decimal"),
+                    TextFieldPurpose::Search => ("search", "search"),
+                    TextFieldPurpose::Email => ("email", "email"),
+                    TextFieldPurpose::Url => ("url", "url"),
+                };
+                input.set_type(kind);
+                input.set_autocomplete("off");
+                let _ = js_sys::Reflect::set(&input, &"inputMode".into(), &mode.into());
+                input.into()
+            }
+            // Rich text is shown as its Markdown until the display edits it
+            // as rich text.
+            TextFieldKind::MultiLine | TextFieldKind::Rich => {
+                let area: HtmlTextAreaElement =
+                    self.document.create_element("textarea")?.dyn_into()?;
+                area.set_autocomplete("off");
+                area.into()
+            }
+        };
+        element.set_class_name(CONTROL_CLASS);
+        wrapper.set_class_name("viewwire-field-clip");
+        wrapper.append_child(&element)?;
+        self.container.append_child(&wrapper)?;
+        let mut listeners = Vec::new();
+        let submits = field.kind == TextFieldKind::SingleLine;
+        for (name, event) in [
+            ("input", FieldEvent::Changed(id)),
+            ("select", FieldEvent::Changed(id)),
+            ("selectionchange", FieldEvent::Changed(id)),
+            ("focus", FieldEvent::Focused(id)),
+            ("blur", FieldEvent::Blurred(id)),
+            ("keydown", FieldEvent::Submitted(id)),
+        ] {
+            let events = self.events.clone();
+            let listener = Closure::<dyn FnMut(web_sys::Event)>::new(move |e: web_sys::Event| {
+                if let FieldEvent::Submitted(_) = event {
+                    let Some(key) = e.dyn_ref::<web_sys::KeyboardEvent>() else {
+                        return;
+                    };
+                    if !submits || key.key() != "Enter" || key.is_composing() {
+                        return;
+                    }
+                }
+                events.borrow_mut().push(event);
+            });
+            element.add_event_listener_with_callback(name, listener.as_ref().unchecked_ref())?;
+            listeners.push(listener);
+        }
+        Ok(Control {
+            wrapper,
+            element,
+            field: field.clone(),
+            shown: None,
+            _listeners: listeners,
+        })
+    }
+}
+
+impl Control {
+    fn show(&mut self, placed: &PlacedTextField, page: &Mat4, order: usize) {
+        let field = &placed.field;
+        let wrapper = &self.wrapper;
+        set(wrapper, "display", "block");
+        set(wrapper, "opacity", &placed.opacity.to_string());
+        set(wrapper, "z-index", &(order + 1).to_string());
+        let inner = match &placed.clip {
+            Some(clip) => {
+                set(wrapper, "transform", &matrix3d(&page.mul(&clip.transform)));
+                set(wrapper, "width", &px(clip.width));
+                set(wrapper, "height", &px(clip.height));
+                set(wrapper, "overflow", "hidden");
+                clip.field
+            }
+            None => {
+                set(wrapper, "transform", &matrix3d(page));
+                set(wrapper, "width", "0");
+                set(wrapper, "height", "0");
+                set(wrapper, "overflow", "visible");
+                placed.transform
+            }
+        };
+        let element = &self.element;
+        set(element, "transform", &matrix3d(&inner));
+        set(element, "width", &px(placed.width));
+        set(element, "height", &px(placed.height));
+        if !Arc::ptr_eq(&self.field, field) || self.shown.is_none() {
+            self.style(field);
+        }
+        if self.shown.is_none_or(|shown| field.revision > shown) {
+            self.set_value(&field.value);
+            self.shown = Some(field.revision);
+        }
+        self.field = field.clone();
+    }
+
+    fn style(&self, field: &TextField) {
+        let element = &self.element;
+        let font = &field.font;
+        let generic = matches!(
+            font.family.as_str(),
+            "serif" | "sans-serif" | "monospace" | "system-ui" | "cursive" | "fantasy"
+        );
+        // The family has only letters, digits, spaces, and hyphens.
+        let family = if generic {
+            font.family.clone()
+        } else {
+            format!("\"{}\"", font.family)
+        };
+        let style = if font.italic { "italic" } else { "normal" };
+        set(
+            element,
+            "font",
+            &format!("{style} {} {} {family}", font.weight, px(font.size)),
+        );
+        set(element, "color", &css_color(field.color));
+        set(element, "caret-color", &css_color(field.color));
+        set(
+            element,
+            "padding",
+            &format!("{} {}", px(field.padding_y), px(field.padding_x)),
+        );
+        let align = match field.alignment {
+            HorizontalAlignment::Left => "start",
+            HorizontalAlignment::Center => "center",
+            HorizontalAlignment::Right => "end",
+        };
+        set(element, "text-align", align);
+        let _ = js_sys::Reflect::set(
+            element,
+            &"placeholder".into(),
+            &field.placeholder.as_str().into(),
+        );
+    }
+
+    fn set_value(&self, value: &str) {
+        if let Some(input) = self.element.dyn_ref::<HtmlInputElement>() {
+            input.set_value(value);
+        } else if let Some(area) = self.element.dyn_ref::<HtmlTextAreaElement>() {
+            area.set_value(value);
+        }
+    }
+}
+
+fn set(element: &HtmlElement, property: &str, value: &str) {
+    let _ = element.style().set_property(property, value);
+}
+
+fn px(value: f32) -> String {
+    format!("{value}px")
+}
+
+/// A CSS color for one of the scene's, clamped to the SDR range.
+fn css_color(color: Color) -> String {
+    let byte = |value: f32| (value.clamp(0.0, 1.0) * 255.0).round() as u8;
+    format!(
+        "rgba({}, {}, {}, {})",
+        byte(color.red),
+        byte(color.green),
+        byte(color.blue),
+        color.alpha
+    )
+}
+
+/// The CSS `matrix3d` of `m`, which CSS also writes column by column.
+fn matrix3d(m: &Mat4) -> String {
+    let values: Vec<String> = m.0.iter().map(|value| value.to_string()).collect();
+    format!("matrix3d({})", values.join(", "))
+}
+
+/// The number of Unicode scalar values in `text` before its UTF-16 offset
+/// `utf16`, as a browser counts a selection, clamped to the text.
+pub fn scalar_offset(text: &str, utf16: u32) -> u32 {
+    let mut units = 0;
+    let mut scalars = 0;
+    for c in text.chars() {
+        if units >= utf16 as usize {
+            break;
+        }
+        units += c.len_utf16();
+        scalars += 1;
+    }
+    scalars
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn offsets_count_scalar_values() {
+        assert_eq!(scalar_offset("abc", 2), 2);
+        // An emoji is two UTF-16 units and one scalar value.
+        assert_eq!(scalar_offset("a\u{1f600}b", 3), 2);
+        assert_eq!(scalar_offset("\u{4f60}\u{597d}", 1), 1);
+        assert_eq!(scalar_offset("ab", 9), 2);
+    }
+
+    #[test]
+    fn colors_and_matrices_are_css() {
+        let color = Color {
+            red: 1.0,
+            green: 0.5,
+            blue: 2.0,
+            alpha: 0.25,
+        };
+        assert_eq!(css_color(color), "rgba(255, 128, 255, 0.25)");
+        assert_eq!(
+            matrix3d(&Mat4::translation(3.0, 4.0, 0.0)),
+            "matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 3, 4, 0, 1)"
+        );
+    }
+}

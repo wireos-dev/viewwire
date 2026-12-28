@@ -68,10 +68,12 @@ fn a_field_is_placed_and_clipped() {
     assert_eq!((placed.width, placed.height), (100.0, 30.0));
     let [x, y, _, w] = placed.transform.project(0.0, 0.0);
     assert_eq!((x / w, y / w), (15.0, 25.0));
-    let (clip, width, height) = placed.clip.expect("the root clips");
-    let [x, y, _, w] = clip.project(0.0, 0.0);
+    let clip = placed.clip.expect("the root clips");
+    let [x, y, _, w] = clip.transform.project(0.0, 0.0);
     assert!((x / w - 10.0).abs() < 1e-4 && (y / w - 20.0).abs() < 1e-4);
-    assert_eq!((width, height), (50.0, 50.0));
+    let [x, y, _, w] = clip.field.project(0.0, 0.0);
+    assert!((x / w - 5.0).abs() < 1e-4 && (y / w - 5.0).abs() < 1e-4);
+    assert_eq!((clip.width, clip.height), (50.0, 50.0));
 }
 
 #[test]

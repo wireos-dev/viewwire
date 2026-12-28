@@ -8,7 +8,8 @@
 
 use viewwire_display::{Font, Text, TextExtent};
 use viewwire_protocol::capabilities::{
-    BOX_DRAWING, FIXED_PITCH_TEXT, KEYS, POINTER_BUTTONS, TEXT_SIZE_REPORTS, WHEEL_EVENTS,
+    BOX_DRAWING, FIXED_PITCH_TEXT, KEYS, POINTER_BUTTONS, TEXT_FIELDS, TEXT_SIZE_REPORTS,
+    WHEEL_EVENTS,
 };
 use viewwire_protocol::v1::{Capabilities, FontMetrics};
 use wasm_bindgen::JsValue;
@@ -53,6 +54,7 @@ impl Fonts {
                 BOX_DRAWING,
                 POINTER_BUTTONS,
                 WHEEL_EVENTS,
+                TEXT_FIELDS,
             ]
             .map(str::to_owned)
             .to_vec(),

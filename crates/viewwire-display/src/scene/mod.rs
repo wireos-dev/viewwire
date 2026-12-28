@@ -30,7 +30,7 @@ mod tests;
 pub use draw::{Clip, DrawCommand, Eye, Highlight, MAX_CLIPS, Quad};
 pub use gestures::{GestureEvent, GesturePhase, MAX_BINDINGS, MAX_SNAP_POINTS};
 pub use looks::PointerPhase;
-pub use text_fields::{EditCommand, PlacedTextField};
+pub use text_fields::{EditCommand, FieldClip, PlacedTextField};
 pub use text_sizes::TextExtent;
 use text_sizes::TextSizes;
 

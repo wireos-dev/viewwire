@@ -68,12 +68,23 @@ pub struct PlacedTextField {
     pub transform: Mat4,
     pub width: f32,
     pub height: f32,
-    /// The innermost layer that clips the field, if one does: from its
-    /// coordinates to the scene's, and its size. The field shows only
-    /// within it.
-    pub clip: Option<(Mat4, f32, f32)>,
+    /// The innermost layer that clips the field, if one does. The field
+    /// shows only within it.
+    pub clip: Option<FieldClip>,
     /// The opacity it is shown with.
     pub opacity: f32,
+}
+
+/// A layer that clips a text field.
+#[derive(Clone, Copy, Debug)]
+pub struct FieldClip {
+    /// From the clipping layer's coordinates to the scene's.
+    pub transform: Mat4,
+    /// From the field's coordinates to the clipping layer's, in its
+    /// plane: z is dropped.
+    pub field: Mat4,
+    pub width: f32,
+    pub height: f32,
 }
 
 impl Scene {
@@ -102,7 +113,12 @@ impl Scene {
                 let quad = &placed.quad;
                 let clip = quad.clips[0].and_then(|clip| {
                     let back = inverse_plane(&clip.transform)?;
-                    Some((quad.transform.mul(&back), clip.width, clip.height))
+                    Some(FieldClip {
+                        transform: quad.transform.mul(&back),
+                        field: flat(&clip.transform),
+                        width: clip.width,
+                        height: clip.height,
+                    })
                 });
                 fields.push(PlacedTextField {
                     id: placed.id,
@@ -158,6 +174,16 @@ impl Scene {
         self.text_field(event.layer_id)?;
         text_field::invalid(&event).is_none().then_some(event)
     }
+}
+
+/// `m` with z dropped from what it gives and ignored in what it takes.
+fn flat(m: &Mat4) -> Mat4 {
+    let mut out = m.0;
+    for column in 0..4 {
+        out[column * 4 + 2] = 0.0;
+    }
+    out[8..12].copy_from_slice(&[0.0, 0.0, 1.0, 0.0]);
+    Mat4(out)
 }
 
 /// The inverse of a map between two planes: of `m` acting on (x, y, w),

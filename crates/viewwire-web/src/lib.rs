@@ -11,12 +11,14 @@
 //! modifiers, movement at most once per pointer for each frame, wheels
 //! over layers that ask for them, added up for each frame (see
 //! [`wheels`]), and keys while a layer has the keyboard focus
-//! (see [`keys`]). The page's query string is passed on to
+//! (see [`keys`]). Text fields are edited by the browser's own controls,
+//! placed over their layers (see [`fields`]). The page's query string is passed on to
 //! the WebSocket URL, so that the server can use it, for example to choose
 //! an app.
 
 mod build;
 mod debug;
+mod fields;
 mod fonts;
 mod keys;
 mod locale;
@@ -34,8 +36,9 @@ use prost::Message;
 use viewwire_display::{DrawCommand, GesturePhase, PointerPhase, Scene};
 use viewwire_protocol::v1::{
     AppToDisplay, Capabilities, DisplayToApp, GestureEvent as GestureMessage,
-    KeyEvent as KeyMessage, PointerEvent as PointerMessage, Viewport, app_to_display,
-    display_to_app, gesture_event, key_event, pointer_event::Phase, wheel_event::DeltaMode,
+    KeyEvent as KeyMessage, PointerEvent as PointerMessage, TextFieldEvent, Viewport,
+    app_to_display, display_to_app, gesture_event, key_event, pointer_event::Phase,
+    text_field_event, wheel_event::DeltaMode,
 };
 use wasm_bindgen::prelude::*;
 use web_sys::{
@@ -44,6 +47,7 @@ use web_sys::{
 };
 
 use debug::{DebugInfo, FrameCounter, Traffic};
+use fields::{FieldEvent, Fields};
 use fonts::Fonts;
 use moves::{Modifiers, Move, PendingMoves};
 use presses::{Presses, buttons_from_web};
@@ -111,6 +115,8 @@ async fn run() -> Result<(), JsValue> {
         fonts: Fonts::new()?,
         shortcut_modifier: keys::shortcut_modifier(&platform(&window)),
         capabilities: None,
+        fields: Fields::new(&window.document().ok_or("no document")?, &canvas)?,
+        canvas: canvas.clone(),
     }));
 
     listen_for_pointers(&canvas, &display)?;
@@ -145,6 +151,9 @@ struct WebDisplay {
     shortcut_modifier: viewwire_protocol::v1::capabilities::ShortcutModifier,
     /// The capabilities last sent on this connection.
     capabilities: Option<Capabilities>,
+    /// The browser's controls that edit the text fields.
+    fields: Fields,
+    canvas: HtmlCanvasElement,
 }
 
 impl WebDisplay {
@@ -203,6 +212,17 @@ impl WebDisplay {
         }
         let key = event.key();
         let (control, meta) = (event.ctrl_key(), event.meta_key());
+        if let Some(kind) = self.fields.kind_of(event.target().as_ref()) {
+            use viewwire_protocol::v1::capabilities::ShortcutModifier;
+            let shortcut = match self.shortcut_modifier {
+                ShortcutModifier::Meta => meta,
+                _ => control,
+            };
+            let rich = kind == viewwire_display::TextFieldKind::Rich;
+            if event.is_composing() || !keys::field_key_to_app(&key, shortcut, rich) {
+                return false;
+            }
+        }
         if keys::left_to_browser(&key, meta, event.is_composing()) {
             return false;
         }
@@ -306,6 +326,11 @@ impl WebDisplay {
                 self.pointer_moved(event);
             }
             return false;
+        }
+        if presses.iter().any(|press| press.down) {
+            // The press is the canvas's, which takes no focus of the
+            // browser's: a control would keep it.
+            self.fields.blur();
         }
         for press in &presses {
             let phase = match (press.is_primary(), press.down) {
@@ -556,6 +581,7 @@ impl WebDisplay {
         self.send_moves();
         self.send_wheels();
         self.send_text_sizes();
+        let fields_moved = self.send_field_events();
         let now = now();
         // A picture that has loaded is drawn as soon as it is uploaded, and
         // one that failed is downloaded again when its retry is due.
@@ -569,9 +595,84 @@ impl WebDisplay {
             self.renderer.render(&self.draw_list, now);
             self.dirty = false;
             self.frame_counter.drawn();
+            self.follow_fields(now);
+        } else if fields_moved {
+            self.follow_fields(now);
         }
         if let Some(frames_per_second) = self.frame_counter.report(now) {
             self.show_debug_info(now, window.device_pixel_ratio(), frames_per_second);
+        }
+    }
+
+    /// Places the browser's controls over the text fields as the scene
+    /// shows them at `now`, and gives the focused one the browser's focus.
+    fn follow_fields(&mut self, now: f64) {
+        let placed = self.scene.text_fields(now);
+        let rect = self.canvas.get_bounding_client_rect();
+        let scene = &self.scene;
+        self.fields.follow(
+            &placed,
+            1.0 / self.renderer.css_to_logical(),
+            (rect.left(), rect.top()),
+            |id| scene.text_field(id).is_some(),
+            scene.keyboard_focus(),
+        );
+        // Rich text is not edited as such yet.
+        self.scene.take_text_field_commands();
+    }
+
+    /// Sends what the controls did since the last frame: a change at most
+    /// once a field, and a field's change before anything else of it.
+    /// Returns whether anything moved the focus.
+    fn send_field_events(&mut self) -> bool {
+        let mut changed: Vec<u32> = Vec::new();
+        let mut moved = false;
+        for event in self.fields.take_events() {
+            let (id, kind) = match event {
+                FieldEvent::Changed(id) => {
+                    if !changed.contains(&id) {
+                        changed.push(id);
+                    }
+                    continue;
+                }
+                FieldEvent::Focused(id) => {
+                    self.scene.focus_text_field(id);
+                    (id, text_field_event::Kind::Focus)
+                }
+                FieldEvent::Blurred(id) => {
+                    self.scene.blur_text_field(id);
+                    (id, text_field_event::Kind::Blur)
+                }
+                FieldEvent::Submitted(id) => (id, text_field_event::Kind::Submit),
+            };
+            moved = true;
+            if let Some(index) = changed.iter().position(|&other| other == id) {
+                changed.remove(index);
+                self.send_field(id, text_field_event::Kind::Change);
+            }
+            self.send_field(id, kind);
+        }
+        for id in changed {
+            self.send_field(id, text_field_event::Kind::Change);
+        }
+        moved
+    }
+
+    fn send_field(&self, id: u32, kind: text_field_event::Kind) {
+        let Some(state) = self.fields.state(id) else {
+            return;
+        };
+        let event = TextFieldEvent {
+            layer_id: id,
+            kind: kind.into(),
+            value: state.value,
+            revision: state.revision,
+            selection_start: state.selection.0,
+            selection_end: state.selection.1,
+        };
+        // A text longer than the protocol allows is not sent.
+        if let Some(event) = self.scene.text_field_event(event) {
+            self.send(display_to_app::Body::TextField(event));
         }
     }
 
@@ -623,6 +724,7 @@ fn connect(display: &Rc<RefCell<WebDisplay>>, url: String) -> Result<(), JsValue
             // scratch.
             let mut display = display.borrow_mut();
             display.scene = Scene::new();
+            display.fields.clear();
             display.dirty = true;
             // The viewport must be the first message on the connection.
             let window = web_sys::window().expect("no window");

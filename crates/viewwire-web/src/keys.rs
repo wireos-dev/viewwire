@@ -79,6 +79,28 @@ fn is_named(key: &str) -> bool {
     key.len() > 1 && key.bytes().all(|byte| byte.is_ascii_alphanumeric())
 }
 
+/// Whether a key typed into a focused text field's control goes to the
+/// app as a key: Escape and Tab, and keys held with the platform's
+/// shortcut modifier that the control does not use for editing, so that
+/// an app's shortcuts work while a field has the focus. Every other key is
+/// the control's. `shortcut` is whether that modifier is held, and `rich`
+/// whether the field is rich text, which uses B, I, and U.
+pub fn field_key_to_app(key: &str, shortcut: bool, rich: bool) -> bool {
+    if matches!(key, "Escape" | "Tab") {
+        return true;
+    }
+    if !shortcut || matches!(key, "Control" | "Meta" | "Shift" | "Alt") {
+        return false;
+    }
+    let editing = matches!(
+        key.to_ascii_lowercase().as_str(),
+        "a" | "c" | "v" | "x" | "z" | "y"
+    ) || key.starts_with("Arrow")
+        || matches!(key, "Backspace" | "Delete" | "Home" | "End");
+    let styling = rich && matches!(key.to_ascii_lowercase().as_str(), "b" | "i" | "u");
+    !(editing || styling)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -171,5 +193,21 @@ mod tests {
             assert!(!left_to_browser(key, false, false), "{key}");
         }
         assert!(!left_to_browser("Meta", true, false));
+    }
+
+    #[test]
+    fn a_field_keeps_its_editing_keys() {
+        assert!(field_key_to_app("Escape", false, false));
+        assert!(field_key_to_app("Tab", false, true));
+        assert!(!field_key_to_app("a", false, false));
+        assert!(!field_key_to_app("Enter", false, false));
+        assert!(!field_key_to_app("v", true, false));
+        assert!(!field_key_to_app("Z", true, true));
+        assert!(!field_key_to_app("ArrowLeft", true, false));
+        assert!(!field_key_to_app("Meta", true, false));
+        assert!(field_key_to_app("s", true, false));
+        assert!(field_key_to_app("b", true, false));
+        assert!(!field_key_to_app("b", true, true));
+        assert!(field_key_to_app("=", true, true));
     }
 }
