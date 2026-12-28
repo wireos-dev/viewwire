@@ -9,6 +9,12 @@ a one-line summary.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-29
+
+Pointer events carry every button, the modifiers, and the wheel, the
+display draws box drawing to the cell, and it names the modifier of the
+platform's shortcuts.
+
 ### Added
 
 - The modifier of the platform's shortcuts: `Capabilities` carry
@@ -16,7 +22,8 @@ a one-line summary.
   Control elsewhere, so that an app can offer Cmd++ on a Mac and Ctrl++
   elsewhere. A display that does not say has Control.
   `Capabilities::shortcut_modifier` in the Rust SDK and
-  `shortcutModifier` in the TypeScript library read it.
+  `shortcutModifier` in the TypeScript library read it. Rust code that
+  builds `Capabilities` must give the new field.
 - The web display says Meta for shortcuts on macOS, iOS, and iPadOS,
   and sends Cmd with `+`, `=`, `-`, `_`, and `0` to the app instead of
   leaving it to the browser; it still keeps the browser from zooming
@@ -904,7 +911,8 @@ First version: the protocol, a viewer core, and a WebGL web viewer.
   WebSocket, reconnecting when the connection drops.
 - `viewwire-demo-server`: serves the viewer and runs an animation demo.
 
-[Unreleased]: https://github.com/wireos-dev/viewwire/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/wireos-dev/viewwire/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/wireos-dev/viewwire/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/wireos-dev/viewwire/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/wireos-dev/viewwire/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/wireos-dev/viewwire/compare/v0.3.0...v0.4.0
