@@ -340,10 +340,10 @@ pub(super) struct Placed<'a> {
     /// the screen, or an ancestor's subtree image, or its own.
     drawn: Quad,
     /// Accumulated opacity in the image it is drawn into, greater than 0.
-    opacity: f32,
+    pub(super) opacity: f32,
     /// Whether the layer's own background and text are shown, which they are
     /// not if the layer faces away and hides its back.
-    shows_content: bool,
+    pub(super) shows_content: bool,
     /// What the layer's background and text colors are multiplied by.
     light_factor: f32,
     highlight: Option<Highlight>,

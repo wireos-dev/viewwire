@@ -201,6 +201,8 @@ impl Session {
                     self.app.text_size(&mut self.ui, &event);
                 }
             }
+            // Passed on by a later commit.
+            Some(display_to_app::Body::TextField(_)) => {}
             Some(display_to_app::Body::Wheel(wheel)) => {
                 if let Some(what) = pointer::invalid_wheel(&wheel) {
                     return Err(InputError::InvalidValue(what));

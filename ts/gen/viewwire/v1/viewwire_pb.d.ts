@@ -97,6 +97,12 @@ export declare type DisplayToApp = Message<"viewwire.v1.DisplayToApp"> & {
      */
     value: WheelEvent;
     case: "wheel";
+  } | {
+    /**
+     * @generated from field: viewwire.v1.TextFieldEvent text_field = 8;
+     */
+    value: TextFieldEvent;
+    case: "textField";
   } | { case: undefined; value?: undefined };
 };
 
@@ -181,6 +187,12 @@ export declare type Operation = Message<"viewwire.v1.Operation"> & {
      */
     value: SetKeyboardFocus;
     case: "setKeyboardFocus";
+  } | {
+    /**
+     * @generated from field: viewwire.v1.EditTextField edit_text_field = 8;
+     */
+    value: EditTextField;
+    case: "editTextField";
   } | { case: undefined; value?: undefined };
 };
 
@@ -434,6 +446,20 @@ export declare type LayerProperties = Message<"viewwire.v1.LayerProperties"> & {
    * @generated from field: optional bool wheel_events = 19;
    */
   wheelEvents?: boolean | undefined;
+
+  /**
+   * Makes the layer a text field, which the display edits with its
+   * platform's own control, placed over the layer: its text, caret,
+   * selection, input methods, clipboard, and soft keyboard are the
+   * platform's. The layer draws what it draws as any other layer, such as
+   * the field's background; the control draws the text, above every
+   * layer. A field of KIND_NONE makes the layer no text field. Set whole,
+   * and never animated. A display without the feature "text-fields"
+   * ignores it.
+   *
+   * @generated from field: viewwire.v1.TextField text_field = 20;
+   */
+  textField?: TextField | undefined;
 };
 
 /**
@@ -441,6 +467,156 @@ export declare type LayerProperties = Message<"viewwire.v1.LayerProperties"> & {
  * Use `create(LayerPropertiesSchema)` to create a new message.
  */
 export declare const LayerPropertiesSchema: GenMessage<LayerProperties>;
+
+/**
+ * A text field: see LayerProperties.text_field.
+ *
+ * @generated from message viewwire.v1.TextField
+ */
+export declare type TextField = Message<"viewwire.v1.TextField"> & {
+  /**
+   * @generated from field: viewwire.v1.TextField.Kind kind = 1;
+   */
+  kind: TextField_Kind;
+
+  /**
+   * @generated from field: viewwire.v1.TextField.Purpose purpose = 2;
+   */
+  purpose: TextField_Purpose;
+
+  /**
+   * The text the app sets, at most 1 MiB, and the revision it sets it in.
+   * The display shows `value` only when `revision` is greater than any it
+   * has shown for the layer, so that an app which sends the value it
+   * last heard again, unchanged, never takes back what the user typed
+   * since. An app raises the revision when it changes the text itself.
+   *
+   * @generated from field: string value = 3;
+   */
+  value: string;
+
+  /**
+   * @generated from field: uint64 revision = 4;
+   */
+  revision: bigint;
+
+  /**
+   * Shown, dimmed, while the field is empty; at most 1024 bytes.
+   *
+   * @generated from field: string placeholder = 5;
+   */
+  placeholder: string;
+
+  /**
+   * The text's font, color, and alignment, and the space between the
+   * layer's edges and the text, in logical pixels, at most 10,000.
+   *
+   * @generated from field: viewwire.v1.Font font = 6;
+   */
+  font?: Font | undefined;
+
+  /**
+   * @generated from field: viewwire.v1.Color color = 7;
+   */
+  color?: Color | undefined;
+
+  /**
+   * @generated from field: viewwire.v1.HorizontalAlignment alignment = 8;
+   */
+  alignment: HorizontalAlignment;
+
+  /**
+   * @generated from field: float padding_x = 9;
+   */
+  paddingX: number;
+
+  /**
+   * @generated from field: float padding_y = 10;
+   */
+  paddingY: number;
+};
+
+/**
+ * Describes the message viewwire.v1.TextField.
+ * Use `create(TextFieldSchema)` to create a new message.
+ */
+export declare const TextFieldSchema: GenMessage<TextField>;
+
+/**
+ * @generated from enum viewwire.v1.TextField.Kind
+ */
+export enum TextField_Kind {
+  /**
+   * @generated from enum value: KIND_NONE = 0;
+   */
+  NONE = 0,
+
+  /**
+   * One line; Enter submits.
+   *
+   * @generated from enum value: KIND_SINGLE_LINE = 1;
+   */
+  SINGLE_LINE = 1,
+
+  /**
+   * Lines that wrap at the layer's width; Enter starts a line.
+   *
+   * @generated from enum value: KIND_MULTI_LINE = 2;
+   */
+  MULTI_LINE = 2,
+
+  /**
+   * Rich text whose value is Markdown, of the subset in protocol.md,
+   * which the display shows as styled text and changes with
+   * EditTextField.
+   *
+   * @generated from enum value: KIND_RICH = 3;
+   */
+  RICH = 3,
+}
+
+/**
+ * Describes the enum viewwire.v1.TextField.Kind.
+ */
+export declare const TextField_KindSchema: GenEnum<TextField_Kind>;
+
+/**
+ * What the text is, which chooses a soft keyboard; a display does not
+ * refuse other text.
+ *
+ * @generated from enum viewwire.v1.TextField.Purpose
+ */
+export enum TextField_Purpose {
+  /**
+   * @generated from enum value: PURPOSE_TEXT = 0;
+   */
+  TEXT = 0,
+
+  /**
+   * @generated from enum value: PURPOSE_NUMBER = 1;
+   */
+  NUMBER = 1,
+
+  /**
+   * @generated from enum value: PURPOSE_SEARCH = 2;
+   */
+  SEARCH = 2,
+
+  /**
+   * @generated from enum value: PURPOSE_EMAIL = 3;
+   */
+  EMAIL = 3,
+
+  /**
+   * @generated from enum value: PURPOSE_URL = 4;
+   */
+  URL = 4,
+}
+
+/**
+ * Describes the enum viewwire.v1.TextField.Purpose.
+ */
+export declare const TextField_PurposeSchema: GenEnum<TextField_Purpose>;
 
 /**
  * An image that the display downloads; see LayerProperties.background_image.
@@ -1501,8 +1677,10 @@ export declare const GestureBindingSchema: GenMessage<GestureBinding>;
  * giving it to a layer takes it from the layer that had it. No layer has
  * it when a session starts.
  *
- * Only this operation moves the focus. The display never moves it by
- * itself, not even on a press: an app that focuses what the user presses
+ * Only this operation moves the focus, but for a text field
+ * (LayerProperties.text_field), which takes it when the user presses its
+ * control and loses it when the control loses the platform's focus. The
+ * display never moves it by itself otherwise, not even on a press: an app that focuses what the user presses
  * sends this operation when it hears the press. Removing the focused
  * layer leaves no layer focused. Whether the layer is displayed does not
  * matter.
@@ -1523,6 +1701,142 @@ export declare type SetKeyboardFocus = Message<"viewwire.v1.SetKeyboardFocus"> &
  * Use `create(SetKeyboardFocusSchema)` to create a new message.
  */
 export declare const SetKeyboardFocusSchema: GenMessage<SetKeyboardFocus>;
+
+/**
+ * Changes the rich text field `layer_id` (TextField.KIND_RICH) at its
+ * selection, as the platform's own commands do, and records the change in
+ * its undo history. A layer that is no rich text field is invalid; a
+ * command this version does not know is ignored.
+ *
+ * @generated from message viewwire.v1.EditTextField
+ */
+export declare type EditTextField = Message<"viewwire.v1.EditTextField"> & {
+  /**
+   * @generated from field: uint32 layer_id = 1;
+   */
+  layerId: number;
+
+  /**
+   * @generated from field: viewwire.v1.EditTextField.Command command = 2;
+   */
+  command: EditTextField_Command;
+};
+
+/**
+ * Describes the message viewwire.v1.EditTextField.
+ * Use `create(EditTextFieldSchema)` to create a new message.
+ */
+export declare const EditTextFieldSchema: GenMessage<EditTextField>;
+
+/**
+ * @generated from enum viewwire.v1.EditTextField.Command
+ */
+export enum EditTextField_Command {
+  /**
+   * @generated from enum value: COMMAND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: COMMAND_UNDO = 1;
+   */
+  UNDO = 1,
+
+  /**
+   * @generated from enum value: COMMAND_REDO = 2;
+   */
+  REDO = 2,
+
+  /**
+   * Turn the style on, or off if all the selection has it.
+   *
+   * @generated from enum value: COMMAND_BOLD = 3;
+   */
+  BOLD = 3,
+
+  /**
+   * @generated from enum value: COMMAND_ITALIC = 4;
+   */
+  ITALIC = 4,
+
+  /**
+   * @generated from enum value: COMMAND_UNDERLINE = 5;
+   */
+  UNDERLINE = 5,
+
+  /**
+   * @generated from enum value: COMMAND_STRIKETHROUGH = 6;
+   */
+  STRIKETHROUGH = 6,
+
+  /**
+   * Make the paragraphs of the selection of this style.
+   *
+   * @generated from enum value: COMMAND_TITLE = 7;
+   */
+  TITLE = 7,
+
+  /**
+   * @generated from enum value: COMMAND_HEADING = 8;
+   */
+  HEADING = 8,
+
+  /**
+   * @generated from enum value: COMMAND_SUBHEADING = 9;
+   */
+  SUBHEADING = 9,
+
+  /**
+   * @generated from enum value: COMMAND_BODY = 10;
+   */
+  BODY = 10,
+
+  /**
+   * @generated from enum value: COMMAND_MONOSPACED = 11;
+   */
+  MONOSPACED = 11,
+
+  /**
+   * Make the paragraphs of the selection items of this list, or take
+   * them out of it if they are already.
+   *
+   * @generated from enum value: COMMAND_BULLETED_LIST = 12;
+   */
+  BULLETED_LIST = 12,
+
+  /**
+   * @generated from enum value: COMMAND_DASHED_LIST = 13;
+   */
+  DASHED_LIST = 13,
+
+  /**
+   * @generated from enum value: COMMAND_NUMBERED_LIST = 14;
+   */
+  NUMBERED_LIST = 14,
+
+  /**
+   * @generated from enum value: COMMAND_CHECKLIST = 15;
+   */
+  CHECKLIST = 15,
+
+  /**
+   * Nest the list items of the selection one level deeper, or one
+   * less.
+   *
+   * @generated from enum value: COMMAND_INDENT = 16;
+   */
+  INDENT = 16,
+
+  /**
+   * @generated from enum value: COMMAND_OUTDENT = 17;
+   */
+  OUTDENT = 17,
+}
+
+/**
+ * Describes the enum viewwire.v1.EditTextField.Command.
+ */
+export declare const EditTextField_CommandSchema: GenEnum<EditTextField_Command>;
 
 /**
  * Animates properties of one layer to new values.
@@ -2121,7 +2435,99 @@ export declare const TextSizeEventSchema: GenMessage<TextSizeEvent>;
  *
  * The display must not send, and the app must drop, an event that breaks
  * a limit given below.
+ * What happened in the text field that a layer is (LayerProperties
+ * .text_field).
  *
+ * @generated from message viewwire.v1.TextFieldEvent
+ */
+export declare type TextFieldEvent = Message<"viewwire.v1.TextFieldEvent"> & {
+  /**
+   * @generated from field: uint32 layer_id = 1;
+   */
+  layerId: number;
+
+  /**
+   * @generated from field: viewwire.v1.TextFieldEvent.Kind kind = 2;
+   */
+  kind: TextFieldEvent_Kind;
+
+  /**
+   * The text now, at most 1 MiB, Markdown in a rich text field, and the
+   * last revision of the app's that the display showed before it.
+   *
+   * @generated from field: string value = 3;
+   */
+  value: string;
+
+  /**
+   * @generated from field: uint64 revision = 4;
+   */
+  revision: bigint;
+
+  /**
+   * The selection, from its start to its end, counted in Unicode scalar
+   * values of a plain field's `value`; both are where the caret is when
+   * nothing is selected. 0 in a rich text field.
+   *
+   * @generated from field: uint32 selection_start = 5;
+   */
+  selectionStart: number;
+
+  /**
+   * @generated from field: uint32 selection_end = 6;
+   */
+  selectionEnd: number;
+};
+
+/**
+ * Describes the message viewwire.v1.TextFieldEvent.
+ * Use `create(TextFieldEventSchema)` to create a new message.
+ */
+export declare const TextFieldEventSchema: GenMessage<TextFieldEvent>;
+
+/**
+ * @generated from enum viewwire.v1.TextFieldEvent.Kind
+ */
+export enum TextFieldEvent_Kind {
+  /**
+   * @generated from enum value: KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * The user changed the text, or the selection. The display sends at
+   * most one a frame.
+   *
+   * @generated from enum value: KIND_CHANGE = 1;
+   */
+  CHANGE = 1,
+
+  /**
+   * The field took the keyboard focus, or lost it.
+   *
+   * @generated from enum value: KIND_FOCUS = 2;
+   */
+  FOCUS = 2,
+
+  /**
+   * @generated from enum value: KIND_BLUR = 3;
+   */
+  BLUR = 3,
+
+  /**
+   * Enter in a single line.
+   *
+   * @generated from enum value: KIND_SUBMIT = 4;
+   */
+  SUBMIT = 4,
+}
+
+/**
+ * Describes the enum viewwire.v1.TextFieldEvent.Kind.
+ */
+export declare const TextFieldEvent_KindSchema: GenEnum<TextFieldEvent_Kind>;
+
+/**
  * @generated from message viewwire.v1.KeyEvent
  */
 export declare type KeyEvent = Message<"viewwire.v1.KeyEvent"> & {

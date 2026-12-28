@@ -190,6 +190,10 @@ impl RemoteApp {
                     animate.layer_id = self.layer(animate.layer_id)?.get();
                     ui.push_operation(Kind::Animate(animate));
                 }
+                Some(Kind::EditTextField(mut edit)) => {
+                    edit.layer_id = self.layer(edit.layer_id)?.get();
+                    ui.push_operation(Kind::EditTextField(edit));
+                }
                 Some(Kind::SetLooks(mut looks)) => {
                     looks.layer_id = self.layer(looks.layer_id)?.get();
                     ui.push_operation(Kind::SetLooks(looks));

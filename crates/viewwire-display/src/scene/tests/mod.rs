@@ -13,6 +13,7 @@ mod keys;
 mod looks;
 mod pointer;
 mod space;
+mod text_fields;
 mod text_sizes;
 mod tree;
 

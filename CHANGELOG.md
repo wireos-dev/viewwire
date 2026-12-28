@@ -16,6 +16,14 @@ a one-line summary.
   each widget and `Widget` for any other, which take the options of
   `element` and a grid's `cell` as props. `views<Msg>()` gives them
   typed with an app's messages, so that TSX checks what a view sends.
+- Text fields in the protocol: the layer property `text_field` makes a
+  layer a field that the display edits with its platform's own
+  control, single line, multi-line, or rich text in Markdown, with the
+  value the app sets in a revision; `TextFieldEvent` reports changes,
+  focus, and submits, and `EditTextField` applies a format or undo
+  command to rich text. Displays that do it name the feature
+  `text-fields`. Rust code that builds `LayerProperties` must give the
+  new field.
 - Where the user is, in the capabilities: the display's IANA time
   zone, the user's locale as a BCP 47 tag, the first day of the week,
   and the hour cycle, 12 or 24, each left empty when the display does

@@ -9,10 +9,12 @@ use crate::Error;
 mod effects;
 mod lerp;
 mod text;
+mod text_field;
 
 pub use effects::*;
 pub(crate) use lerp::Lerp;
 pub use text::*;
+pub use text_field::*;
 
 /// A rectangle in logical pixels.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -240,6 +242,8 @@ pub(crate) struct Properties {
     pub clips_children: Option<bool>,
     pub suppress_context_menu: Option<bool>,
     pub wheel_events: Option<bool>,
+    /// `Some(None)` makes the layer no text field.
+    pub text_field: Option<Option<Arc<TextField>>>,
 }
 
 impl Properties {
@@ -306,13 +310,18 @@ impl Properties {
             clips_children: message.clips_children,
             suppress_context_menu: message.suppress_context_menu,
             wheel_events: message.wheel_events,
+            text_field: message
+                .text_field
+                .as_ref()
+                .map(text_field_from_message)
+                .transpose()?,
         })
     }
 
     /// The name of the first property that is set, in the order of
     /// [`Properties::present`], or an empty string if none is.
     pub fn first_name(&self) -> &'static str {
-        const NAMES: [&str; 19] = [
+        const NAMES: [&str; 20] = [
             "frame",
             "opacity",
             "background_color",
@@ -332,6 +341,7 @@ impl Properties {
             "clips_children",
             "suppress_context_menu",
             "wheel_events",
+            "text_field",
         ];
         self.present()
             .iter()
@@ -341,7 +351,7 @@ impl Properties {
 
     /// Which properties are set, one flag each, for comparing the sets of
     /// properties that two messages set.
-    pub fn present(&self) -> [bool; 19] {
+    pub fn present(&self) -> [bool; 20] {
         [
             self.frame.is_some(),
             self.opacity.is_some(),
@@ -362,6 +372,7 @@ impl Properties {
             self.clips_children.is_some(),
             self.suppress_context_menu.is_some(),
             self.wheel_events.is_some(),
+            self.text_field.is_some(),
         ]
     }
 
@@ -385,6 +396,7 @@ impl Properties {
             && self.clips_children.is_none()
             && self.suppress_context_menu.is_none()
             && self.wheel_events.is_none()
+            && self.text_field.is_none()
     }
 }
 

@@ -20,7 +20,7 @@ import { enumDesc, fileDesc, messageDesc, tsEnum } from "@bufbuild/protobuf/code
  * Describes the file viewwire/v1/viewwire.proto.
  */
 export const file_viewwire_v1_viewwire = /*@__PURE__*/
-  fileDesc("Chp2aWV3d2lyZS92MS92aWV3d2lyZS5wcm90bxILdmlld3dpcmUudjEiRwoMQXBwVG9EaXNwbGF5Ei8KC3RyYW5zYWN0aW9uGAEgASgLMhgudmlld3dpcmUudjEuVHJhbnNhY3Rpb25IAEIGCgRib2R5ItECCgxEaXNwbGF5VG9BcHASKQoIdmlld3BvcnQYASABKAsyFS52aWV3d2lyZS52MS5WaWV3cG9ydEgAEiwKB3BvaW50ZXIYAiABKAsyGS52aWV3d2lyZS52MS5Qb2ludGVyRXZlbnRIABIsCgdnZXN0dXJlGAMgASgLMhkudmlld3dpcmUudjEuR2VzdHVyZUV2ZW50SAASJAoDa2V5GAQgASgLMhUudmlld3dpcmUudjEuS2V5RXZlbnRIABIxCgxjYXBhYmlsaXRpZXMYBSABKAsyGS52aWV3d2lyZS52MS5DYXBhYmlsaXRpZXNIABIvCgl0ZXh0X3NpemUYBiABKAsyGi52aWV3d2lyZS52MS5UZXh0U2l6ZUV2ZW50SAASKAoFd2hlZWwYByABKAsyFy52aWV3d2lyZS52MS5XaGVlbEV2ZW50SABCBgoEYm9keSI5CgtUcmFuc2FjdGlvbhIqCgpvcGVyYXRpb25zGAEgAygLMhYudmlld3dpcmUudjEuT3BlcmF0aW9uIugCCglPcGVyYXRpb24SKgoJc2V0X2xheWVyGAEgASgLMhUudmlld3dpcmUudjEuU2V0TGF5ZXJIABIwCgxyZW1vdmVfbGF5ZXIYAiABKAsyGC52aWV3d2lyZS52MS5SZW1vdmVMYXllckgAEigKCHNldF9yb290GAMgASgLMhQudmlld3dpcmUudjEuU2V0Um9vdEgAEicKB2FuaW1hdGUYBCABKAsyFC52aWV3d2lyZS52MS5BbmltYXRlSAASKgoJc2V0X2xvb2tzGAUgASgLMhUudmlld3dpcmUudjEuU2V0TG9va3NIABI5ChFzZXRfZ2VzdHVyZV92YWx1ZRgGIAEoCzIcLnZpZXd3aXJlLnYxLlNldEdlc3R1cmVWYWx1ZUgAEjsKEnNldF9rZXlib2FyZF9mb2N1cxgHIAEoCzIdLnZpZXd3aXJlLnYxLlNldEtleWJvYXJkRm9jdXNIAEIGCgRraW5kIocHCg9MYXllclByb3BlcnRpZXMSIAoFZnJhbWUYASABKAsyES52aWV3d2lyZS52MS5SZWN0EhQKB29wYWNpdHkYAiABKAJIAIgBARIsChBiYWNrZ3JvdW5kX2NvbG9yGAMgASgLMhIudmlld3dpcmUudjEuQ29sb3ISHwoEdGV4dBgEIAEoCzIRLnZpZXd3aXJlLnYxLlRleHQSJgoKdGV4dF9jb2xvchgFIAEoCzISLnZpZXd3aXJlLnYxLkNvbG9yEikKCXRyYW5zZm9ybRgGIAEoCzIWLnZpZXd3aXJlLnYxLlRyYW5zZm9ybRIeChFjaGlsZF9wZXJzcGVjdGl2ZRgHIAEoAkgBiAEBEh0KEGJhY2tmYWNlX3Zpc2libGUYCCABKAhIAogBARIjCgZzaGFkb3cYCSABKAsyEy52aWV3d2lyZS52MS5TaGFkb3cSJwoLY2hpbGRfbGlnaHQYCiABKAsyEi52aWV3d2lyZS52MS5MaWdodBIaCg1jb3JuZXJfcmFkaXVzGAsgASgCSAOIAQESMgoTYmFja2dyb3VuZF9ncmFkaWVudBgMIAEoCzIVLnZpZXd3aXJlLnYxLkdyYWRpZW50Ei8KCmJsZW5kX21vZGUYDSABKA4yFi52aWV3d2lyZS52MS5CbGVuZE1vZGVIBIgBARIyCg5zdWJ0cmVlX2VmZmVjdBgOIAEoCzIaLnZpZXd3aXJlLnYxLlN1YnRyZWVFZmZlY3QSLAoQYmFja2dyb3VuZF9pbWFnZRgPIAEoCzISLnZpZXd3aXJlLnYxLkltYWdlEiAKE3BvaW50ZXJfdHJhbnNwYXJlbnQYECABKAhIBYgBARIbCg5jbGlwc19jaGlsZHJlbhgRIAEoCEgGiAEBEiIKFXN1cHByZXNzX2NvbnRleHRfbWVudRgSIAEoCEgHiAEBEhkKDHdoZWVsX2V2ZW50cxgTIAEoCEgIiAEBQgoKCF9vcGFjaXR5QhQKEl9jaGlsZF9wZXJzcGVjdGl2ZUITChFfYmFja2ZhY2VfdmlzaWJsZUIQCg5fY29ybmVyX3JhZGl1c0INCgtfYmxlbmRfbW9kZUIWChRfcG9pbnRlcl90cmFuc3BhcmVudEIRCg9fY2xpcHNfY2hpbGRyZW5CGAoWX3N1cHByZXNzX2NvbnRleHRfbWVudUIPCg1fd2hlZWxfZXZlbnRzIhQKBUltYWdlEgsKA3VybBgBIAEoCSJACg1TdWJ0cmVlRWZmZWN0EicKBGxlbnMYASABKAsyFy52aWV3d2lyZS52MS5MZW5zRWZmZWN0SABCBgoEa2luZCJmCgpMZW5zRWZmZWN0EhAKCHN0cmVuZ3RoGAEgASgCEhUKCHJhZGl1c194GAIgASgCSACIAQESFQoIcmFkaXVzX3kYAyABKAJIAYgBAUILCglfcmFkaXVzX3hCCwoJX3JhZGl1c195IpsBCghHcmFkaWVudBItCgZsaW5lYXIYASABKAsyGy52aWV3d2lyZS52MS5MaW5lYXJHcmFkaWVudEgAEi0KBnJhZGlhbBgCIAEoCzIbLnZpZXd3aXJlLnYxLlJhZGlhbEdyYWRpZW50SAASKAoFc3RvcHMYAyADKAsyGS52aWV3d2lyZS52MS5HcmFkaWVudFN0b3BCBwoFc2hhcGUiUAoOTGluZWFyR3JhZGllbnQSDwoHc3RhcnRfeBgBIAEoAhIPCgdzdGFydF95GAIgASgCEg0KBWVuZF94GAMgASgCEg0KBWVuZF95GAQgASgCIlgKDlJhZGlhbEdyYWRpZW50EhAKCGNlbnRlcl94GAEgASgCEhAKCGNlbnRlcl95GAIgASgCEhAKCHJhZGl1c194GAMgASgCEhAKCHJhZGl1c195GAQgASgCIkMKDEdyYWRpZW50U3RvcBIQCghwb3NpdGlvbhgBIAEoAhIhCgVjb2xvchgCIAEoCzISLnZpZXd3aXJlLnYxLkNvbG9yIl8KBlNoYWRvdxIhCgVjb2xvchgBIAEoCzISLnZpZXd3aXJlLnYxLkNvbG9yEhAKCG9mZnNldF94GAIgASgCEhAKCG9mZnNldF95GAMgASgCEg4KBnJhZGl1cxgEIAEoAiKQAgoFTGlnaHQSEwoLZGlyZWN0aW9uX3gYASABKAISEwoLZGlyZWN0aW9uX3kYAiABKAISEwoLZGlyZWN0aW9uX3oYAyABKAISFAoHZGlmZnVzZRgEIAEoAkgAiAEBEhQKB2FtYmllbnQYBSABKAJIAYgBARIVCghzcGVjdWxhchgGIAEoAkgCiAEBEhYKCXNoaW5pbmVzcxgHIAEoAkgDiAEBEiEKFGhpZ2hsaWdodF9icmlnaHRuZXNzGAggASgCSASIAQFCCgoIX2RpZmZ1c2VCCgoIX2FtYmllbnRCCwoJX3NwZWN1bGFyQgwKCl9zaGluaW5lc3NCFwoVX2hpZ2hsaWdodF9icmlnaHRuZXNzIowCCglUcmFuc2Zvcm0SEwoLdHJhbnNsYXRlX3gYASABKAISEwoLdHJhbnNsYXRlX3kYAiABKAISEwoLdHJhbnNsYXRlX3oYAyABKAISEAoIcm90YXRlX3gYBCABKAISEAoIcm90YXRlX3kYBSABKAISEAoIcm90YXRlX3oYBiABKAISFAoHc2NhbGVfeBgHIAEoAkgAiAEBEhQKB3NjYWxlX3kYCCABKAJIAYgBARIVCghhbmNob3JfeBgJIAEoAkgCiAEBEhUKCGFuY2hvcl95GAogASgCSAOIAQFCCgoIX3NjYWxlX3hCCgoIX3NjYWxlX3lCCwoJX2FuY2hvcl94QgsKCV9hbmNob3JfeSLyAQoEVGV4dBIPCgdjb250ZW50GAEgASgJEh8KBGZvbnQYAiABKAsyES52aWV3d2lyZS52MS5Gb250Ej4KFGhvcml6b250YWxfYWxpZ25tZW50GAMgASgOMiAudmlld3dpcmUudjEuSG9yaXpvbnRhbEFsaWdubWVudBI6ChJ2ZXJ0aWNhbF9hbGlnbm1lbnQYBCABKA4yHi52aWV3d2lyZS52MS5WZXJ0aWNhbEFsaWdubWVudBISCgpjZWxsX3dpZHRoGAUgASgCEhMKC2NlbGxfaGVpZ2h0GAcgASgCEhMKC3JlcG9ydF9zaXplGAYgASgIIkQKBEZvbnQSDgoGZmFtaWx5GAEgASgJEgwKBHNpemUYAiABKAISDgoGd2VpZ2h0GAMgASgNEg4KBml0YWxpYxgEIAEoCCJyCghTZXRMYXllchIKCgJpZBgBIAEoDRIwCgpwcm9wZXJ0aWVzGAIgASgLMhwudmlld3dpcmUudjEuTGF5ZXJQcm9wZXJ0aWVzEigKCGNoaWxkcmVuGAMgASgLMhYudmlld3dpcmUudjEuTGF5ZXJMaXN0IhgKCUxheWVyTGlzdBILCgNpZHMYASADKA0iGQoLUmVtb3ZlTGF5ZXISCgoCaWQYASABKA0iFQoHU2V0Um9vdBIKCgJpZBgBIAEoDSJiCghTZXRMb29rcxIQCghsYXllcl9pZBgBIAEoDRIgCgVob3ZlchgCIAEoCzIRLnZpZXd3aXJlLnYxLkxvb2sSIgoHcHJlc3NlZBgDIAEoCzIRLnZpZXd3aXJlLnYxLkxvb2siugEKBExvb2sSMAoKcHJvcGVydGllcxgBIAEoCzIcLnZpZXd3aXJlLnYxLkxheWVyUHJvcGVydGllcxIQCghlbnRlcl9tcxgCIAEoDRIuCgxlbnRlcl9lYXNpbmcYAyABKAsyGC52aWV3d2lyZS52MS5DdWJpY0JlemllchIPCgdleGl0X21zGAQgASgNEi0KC2V4aXRfZWFzaW5nGAUgASgLMhgudmlld3dpcmUudjEuQ3ViaWNCZXppZXIi4AMKD1NldEdlc3R1cmVWYWx1ZRIQCghsYXllcl9pZBgBIAEoDRIvCgRheGlzGAIgASgOMiEudmlld3dpcmUudjEuU2V0R2VzdHVyZVZhbHVlLkF4aXMSDQoFc3RhcnQYAyABKAISCwoDZW5kGAQgASgCEg0KBXZhbHVlGAUgASgCEi0KCGJpbmRpbmdzGAYgAygLMhsudmlld3dpcmUudjEuR2VzdHVyZUJpbmRpbmcSEAoIcmVsYXRpdmUYByABKAgSEwoLc25hcF9wb2ludHMYCCADKAISLQoDdGFwGAkgASgOMiAudmlld3dpcmUudjEuU2V0R2VzdHVyZVZhbHVlLlRhcBIVCg10cmFuc2l0aW9uX21zGAogASgNEjMKEXRyYW5zaXRpb25fZWFzaW5nGAsgASgLMhgudmlld3dpcmUudjEuQ3ViaWNCZXppZXISGQoRZGVjZWxlcmF0aW9uX3JhdGUYDCABKAISDQoFd2hlZWwYDSABKAgSEwoLcnViYmVyX2JhbmQYDiABKAIiHgoEQXhpcxIKCgZBWElTX1gQABIKCgZBWElTX1kQASIvCgNUYXASDwoLVEFQX05FQVJFU1QQABIXChNUQVBfTkVYVF9TTkFQX1BPSU5UEAEigAEKDkdlc3R1cmVCaW5kaW5nEhAKCGxheWVyX2lkGAEgASgNEi4KCGF0X3N0YXJ0GAIgASgLMhwudmlld3dpcmUudjEuTGF5ZXJQcm9wZXJ0aWVzEiwKBmF0X2VuZBgDIAEoCzIcLnZpZXd3aXJlLnYxLkxheWVyUHJvcGVydGllcyIkChBTZXRLZXlib2FyZEZvY3VzEhAKCGxheWVyX2lkGAEgASgNIuMCCgdBbmltYXRlEhAKCGxheWVyX2lkGAEgASgNEigKAnRvGAIgASgLMhwudmlld3dpcmUudjEuTGF5ZXJQcm9wZXJ0aWVzEioKBGZyb20YAyABKAsyHC52aWV3d2lyZS52MS5MYXllclByb3BlcnRpZXMSEwoLZHVyYXRpb25fbXMYBCABKA0SEAoIZGVsYXlfbXMYBSABKA0SKAoGZWFzaW5nGAYgASgLMhgudmlld3dpcmUudjEuQ3ViaWNCZXppZXISFAoMcmVwZWF0X2NvdW50GAcgASgNEhYKDnJlcGVhdF9mb3JldmVyGAggASgIEhMKC2F1dG9yZXZlcnNlGAkgASgIEigKCWtleWZyYW1lcxgKIAMoCzIVLnZpZXd3aXJlLnYxLktleWZyYW1lEjIKEGtleWZyYW1lX2Vhc2luZ3MYCyADKAsyGC52aWV3d2lyZS52MS5DdWJpY0JlemllciJICghLZXlmcmFtZRIOCgZvZmZzZXQYASABKAISLAoGdmFsdWVzGAIgASgLMhwudmlld3dpcmUudjEuTGF5ZXJQcm9wZXJ0aWVzIj0KC0N1YmljQmV6aWVyEgoKAngxGAEgASgCEgoKAnkxGAIgASgCEgoKAngyGAMgASgCEgoKAnkyGAQgASgCIikKCFZpZXdwb3J0Eg0KBXdpZHRoGAEgASgCEg4KBmhlaWdodBgCIAEoAiKxBAoMQ2FwYWJpbGl0aWVzEhAKCGZlYXR1cmVzGAEgAygJEicKH3NjcmVlbl9waXhlbHNfcGVyX2xvZ2ljYWxfcGl4ZWwYAiABKAISIwoWc2NyZWVuX3BpeGVsc19wZXJfaW5jaBgDIAEoAkgAiAEBEicKBWZvbnRzGAQgAygLMhgudmlld3dpcmUudjEuRm9udE1ldHJpY3MSRQoRc2hvcnRjdXRfbW9kaWZpZXIYBSABKA4yKi52aWV3d2lyZS52MS5DYXBhYmlsaXRpZXMuU2hvcnRjdXRNb2RpZmllchIRCgl0aW1lX3pvbmUYBiABKAkSDgoGbG9jYWxlGAcgASgJEhkKEWZpcnN0X2RheV9vZl93ZWVrGAggASgNEjcKCmhvdXJfY3ljbGUYCSABKA4yIy52aWV3d2lyZS52MS5DYXBhYmlsaXRpZXMuSG91ckN5Y2xlInAKEFNob3J0Y3V0TW9kaWZpZXISIQodU0hPUlRDVVRfTU9ESUZJRVJfVU5TUEVDSUZJRUQQABIdChlTSE9SVENVVF9NT0RJRklFUl9DT05UUk9MEAESGgoWU0hPUlRDVVRfTU9ESUZJRVJfTUVUQRACIk0KCUhvdXJDeWNsZRIaChZIT1VSX0NZQ0xFX1VOU1BFQ0lGSUVEEAASEQoNSE9VUl9DWUNMRV8xMhABEhEKDUhPVVJfQ1lDTEVfMjQQAkIZChdfc2NyZWVuX3BpeGVsc19wZXJfaW5jaCJpCgtGb250TWV0cmljcxIOCgZmYW1pbHkYASABKAkSFAoMemVyb19hZHZhbmNlGAIgASgCEg4KBmFzY2VudBgDIAEoAhIPCgdkZXNjZW50GAQgASgCEhMKC2xpbmVfaGVpZ2h0GAUgASgCIsIBCgxHZXN0dXJlRXZlbnQSLgoFcGhhc2UYASABKA4yHy52aWV3d2lyZS52MS5HZXN0dXJlRXZlbnQuUGhhc2USEAoIbGF5ZXJfaWQYAiABKA0SDQoFdmFsdWUYAyABKAISDAoEc3BhbhgEIAEoAiJTCgVQaGFzZRIVChFQSEFTRV9VTlNQRUNJRklFRBAAEg8KC1BIQVNFX0JFR0FOEAESEQoNUEhBU0VfQ0hBTkdFRBACEg8KC1BIQVNFX0VOREVEEAMiUgoNVGV4dFNpemVFdmVudBIQCghsYXllcl9pZBgBIAEoDRINCgV3aWR0aBgCIAEoAhIOCgZoZWlnaHQYAyABKAISEAoIYmFzZWxpbmUYBCABKAIi+gEKCEtleUV2ZW50EioKBXBoYXNlGAEgASgOMhsudmlld3dpcmUudjEuS2V5RXZlbnQuUGhhc2USEAoIbGF5ZXJfaWQYAiABKA0SDAoEY29kZRgDIAEoCRILCgNrZXkYBCABKAkSDQoFc2hpZnQYBSABKAgSDwoHY29udHJvbBgGIAEoCBILCgNhbHQYByABKAgSDAoEbWV0YRgIIAEoCBIOCgZyZXBlYXQYCSABKAgSDAoEdGV4dBgKIAEoCSI8CgVQaGFzZRIVChFQSEFTRV9VTlNQRUNJRklFRBAAEg4KClBIQVNFX0RPV04QARIMCghQSEFTRV9VUBACIvQCCgxQb2ludGVyRXZlbnQSLgoFcGhhc2UYASABKA4yHy52aWV3d2lyZS52MS5Qb2ludGVyRXZlbnQuUGhhc2USEgoKcG9pbnRlcl9pZBgCIAEoDRIJCgF4GAMgASgCEgkKAXkYBCABKAISEAoIbGF5ZXJfaWQYBSABKA0SDgoGYnV0dG9uGAYgASgNEg8KB2J1dHRvbnMYByABKA0SDQoFc2hpZnQYCCABKAgSDwoHY29udHJvbBgJIAEoCBILCgNhbHQYCiABKAgSDAoEbWV0YRgLIAEoCCKbAQoFUGhhc2USFQoRUEhBU0VfVU5TUEVDSUZJRUQQABIOCgpQSEFTRV9ET1dOEAESDAoIUEhBU0VfVVAQAhIQCgxQSEFTRV9DQU5DRUwQAxIOCgpQSEFTRV9NT1ZFEAQSDwoLUEhBU0VfTEVBVkUQBRIVChFQSEFTRV9CVVRUT05fRE9XThAGEhMKD1BIQVNFX0JVVFRPTl9VUBAHIpUCCgpXaGVlbEV2ZW50EhAKCGxheWVyX2lkGAEgASgNEgkKAXgYAiABKAISCQoBeRgDIAEoAhIPCgdkZWx0YV94GAQgASgCEg8KB2RlbHRhX3kYBSABKAISNQoKZGVsdGFfbW9kZRgGIAEoDjIhLnZpZXd3aXJlLnYxLldoZWVsRXZlbnQuRGVsdGFNb2RlEg0KBXNoaWZ0GAcgASgIEg8KB2NvbnRyb2wYCCABKAgSCwoDYWx0GAkgASgIEgwKBG1ldGEYCiABKAgiSwoJRGVsdGFNb2RlEhQKEERFTFRBX01PREVfUElYRUwQABITCg9ERUxUQV9NT0RFX0xJTkUQARITCg9ERUxUQV9NT0RFX1BBR0UQAiI7CgRSZWN0EgkKAXgYASABKAISCQoBeRgCIAEoAhINCgV3aWR0aBgDIAEoAhIOCgZoZWlnaHQYBCABKAIiQAoFQ29sb3ISCwoDcmVkGAEgASgCEg0KBWdyZWVuGAIgASgCEgwKBGJsdWUYAyABKAISDQoFYWxwaGEYBCABKAIqNgoJQmxlbmRNb2RlEhUKEUJMRU5EX01PREVfTk9STUFMEAASEgoOQkxFTkRfTU9ERV9BREQQASp1ChNIb3Jpem9udGFsQWxpZ25tZW50Eh0KGUhPUklaT05UQUxfQUxJR05NRU5UX0xFRlQQABIfChtIT1JJWk9OVEFMX0FMSUdOTUVOVF9DRU5URVIQARIeChpIT1JJWk9OVEFMX0FMSUdOTUVOVF9SSUdIVBACKm0KEVZlcnRpY2FsQWxpZ25tZW50Eh0KGVZFUlRJQ0FMX0FMSUdOTUVOVF9NSURETEUQABIaChZWRVJUSUNBTF9BTElHTk1FTlRfVE9QEAESHQoZVkVSVElDQUxfQUxJR05NRU5UX0JPVFRPTRACYgZwcm90bzM");
+  fileDesc("Chp2aWV3d2lyZS92MS92aWV3d2lyZS5wcm90bxILdmlld3dpcmUudjEiRwoMQXBwVG9EaXNwbGF5Ei8KC3RyYW5zYWN0aW9uGAEgASgLMhgudmlld3dpcmUudjEuVHJhbnNhY3Rpb25IAEIGCgRib2R5IoQDCgxEaXNwbGF5VG9BcHASKQoIdmlld3BvcnQYASABKAsyFS52aWV3d2lyZS52MS5WaWV3cG9ydEgAEiwKB3BvaW50ZXIYAiABKAsyGS52aWV3d2lyZS52MS5Qb2ludGVyRXZlbnRIABIsCgdnZXN0dXJlGAMgASgLMhkudmlld3dpcmUudjEuR2VzdHVyZUV2ZW50SAASJAoDa2V5GAQgASgLMhUudmlld3dpcmUudjEuS2V5RXZlbnRIABIxCgxjYXBhYmlsaXRpZXMYBSABKAsyGS52aWV3d2lyZS52MS5DYXBhYmlsaXRpZXNIABIvCgl0ZXh0X3NpemUYBiABKAsyGi52aWV3d2lyZS52MS5UZXh0U2l6ZUV2ZW50SAASKAoFd2hlZWwYByABKAsyFy52aWV3d2lyZS52MS5XaGVlbEV2ZW50SAASMQoKdGV4dF9maWVsZBgIIAEoCzIbLnZpZXd3aXJlLnYxLlRleHRGaWVsZEV2ZW50SABCBgoEYm9keSI5CgtUcmFuc2FjdGlvbhIqCgpvcGVyYXRpb25zGAEgAygLMhYudmlld3dpcmUudjEuT3BlcmF0aW9uIp8DCglPcGVyYXRpb24SKgoJc2V0X2xheWVyGAEgASgLMhUudmlld3dpcmUudjEuU2V0TGF5ZXJIABIwCgxyZW1vdmVfbGF5ZXIYAiABKAsyGC52aWV3d2lyZS52MS5SZW1vdmVMYXllckgAEigKCHNldF9yb290GAMgASgLMhQudmlld3dpcmUudjEuU2V0Um9vdEgAEicKB2FuaW1hdGUYBCABKAsyFC52aWV3d2lyZS52MS5BbmltYXRlSAASKgoJc2V0X2xvb2tzGAUgASgLMhUudmlld3dpcmUudjEuU2V0TG9va3NIABI5ChFzZXRfZ2VzdHVyZV92YWx1ZRgGIAEoCzIcLnZpZXd3aXJlLnYxLlNldEdlc3R1cmVWYWx1ZUgAEjsKEnNldF9rZXlib2FyZF9mb2N1cxgHIAEoCzIdLnZpZXd3aXJlLnYxLlNldEtleWJvYXJkRm9jdXNIABI1Cg9lZGl0X3RleHRfZmllbGQYCCABKAsyGi52aWV3d2lyZS52MS5FZGl0VGV4dEZpZWxkSABCBgoEa2luZCKzBwoPTGF5ZXJQcm9wZXJ0aWVzEiAKBWZyYW1lGAEgASgLMhEudmlld3dpcmUudjEuUmVjdBIUCgdvcGFjaXR5GAIgASgCSACIAQESLAoQYmFja2dyb3VuZF9jb2xvchgDIAEoCzISLnZpZXd3aXJlLnYxLkNvbG9yEh8KBHRleHQYBCABKAsyES52aWV3d2lyZS52MS5UZXh0EiYKCnRleHRfY29sb3IYBSABKAsyEi52aWV3d2lyZS52MS5Db2xvchIpCgl0cmFuc2Zvcm0YBiABKAsyFi52aWV3d2lyZS52MS5UcmFuc2Zvcm0SHgoRY2hpbGRfcGVyc3BlY3RpdmUYByABKAJIAYgBARIdChBiYWNrZmFjZV92aXNpYmxlGAggASgISAKIAQESIwoGc2hhZG93GAkgASgLMhMudmlld3dpcmUudjEuU2hhZG93EicKC2NoaWxkX2xpZ2h0GAogASgLMhIudmlld3dpcmUudjEuTGlnaHQSGgoNY29ybmVyX3JhZGl1cxgLIAEoAkgDiAEBEjIKE2JhY2tncm91bmRfZ3JhZGllbnQYDCABKAsyFS52aWV3d2lyZS52MS5HcmFkaWVudBIvCgpibGVuZF9tb2RlGA0gASgOMhYudmlld3dpcmUudjEuQmxlbmRNb2RlSASIAQESMgoOc3VidHJlZV9lZmZlY3QYDiABKAsyGi52aWV3d2lyZS52MS5TdWJ0cmVlRWZmZWN0EiwKEGJhY2tncm91bmRfaW1hZ2UYDyABKAsyEi52aWV3d2lyZS52MS5JbWFnZRIgChNwb2ludGVyX3RyYW5zcGFyZW50GBAgASgISAWIAQESGwoOY2xpcHNfY2hpbGRyZW4YESABKAhIBogBARIiChVzdXBwcmVzc19jb250ZXh0X21lbnUYEiABKAhIB4gBARIZCgx3aGVlbF9ldmVudHMYEyABKAhICIgBARIqCgp0ZXh0X2ZpZWxkGBQgASgLMhYudmlld3dpcmUudjEuVGV4dEZpZWxkQgoKCF9vcGFjaXR5QhQKEl9jaGlsZF9wZXJzcGVjdGl2ZUITChFfYmFja2ZhY2VfdmlzaWJsZUIQCg5fY29ybmVyX3JhZGl1c0INCgtfYmxlbmRfbW9kZUIWChRfcG9pbnRlcl90cmFuc3BhcmVudEIRCg9fY2xpcHNfY2hpbGRyZW5CGAoWX3N1cHByZXNzX2NvbnRleHRfbWVudUIPCg1fd2hlZWxfZXZlbnRzIvYDCglUZXh0RmllbGQSKQoEa2luZBgBIAEoDjIbLnZpZXd3aXJlLnYxLlRleHRGaWVsZC5LaW5kEi8KB3B1cnBvc2UYAiABKA4yHi52aWV3d2lyZS52MS5UZXh0RmllbGQuUHVycG9zZRINCgV2YWx1ZRgDIAEoCRIQCghyZXZpc2lvbhgEIAEoBBITCgtwbGFjZWhvbGRlchgFIAEoCRIfCgRmb250GAYgASgLMhEudmlld3dpcmUudjEuRm9udBIhCgVjb2xvchgHIAEoCzISLnZpZXd3aXJlLnYxLkNvbG9yEjMKCWFsaWdubWVudBgIIAEoDjIgLnZpZXd3aXJlLnYxLkhvcml6b250YWxBbGlnbm1lbnQSEQoJcGFkZGluZ194GAkgASgCEhEKCXBhZGRpbmdfeRgKIAEoAiJPCgRLaW5kEg0KCUtJTkRfTk9ORRAAEhQKEEtJTkRfU0lOR0xFX0xJTkUQARITCg9LSU5EX01VTFRJX0xJTkUQAhINCglLSU5EX1JJQ0gQAyJnCgdQdXJwb3NlEhAKDFBVUlBPU0VfVEVYVBAAEhIKDlBVUlBPU0VfTlVNQkVSEAESEgoOUFVSUE9TRV9TRUFSQ0gQAhIRCg1QVVJQT1NFX0VNQUlMEAMSDwoLUFVSUE9TRV9VUkwQBCIUCgVJbWFnZRILCgN1cmwYASABKAkiQAoNU3VidHJlZUVmZmVjdBInCgRsZW5zGAEgASgLMhcudmlld3dpcmUudjEuTGVuc0VmZmVjdEgAQgYKBGtpbmQiZgoKTGVuc0VmZmVjdBIQCghzdHJlbmd0aBgBIAEoAhIVCghyYWRpdXNfeBgCIAEoAkgAiAEBEhUKCHJhZGl1c195GAMgASgCSAGIAQFCCwoJX3JhZGl1c194QgsKCV9yYWRpdXNfeSKbAQoIR3JhZGllbnQSLQoGbGluZWFyGAEgASgLMhsudmlld3dpcmUudjEuTGluZWFyR3JhZGllbnRIABItCgZyYWRpYWwYAiABKAsyGy52aWV3d2lyZS52MS5SYWRpYWxHcmFkaWVudEgAEigKBXN0b3BzGAMgAygLMhkudmlld3dpcmUudjEuR3JhZGllbnRTdG9wQgcKBXNoYXBlIlAKDkxpbmVhckdyYWRpZW50Eg8KB3N0YXJ0X3gYASABKAISDwoHc3RhcnRfeRgCIAEoAhINCgVlbmRfeBgDIAEoAhINCgVlbmRfeRgEIAEoAiJYCg5SYWRpYWxHcmFkaWVudBIQCghjZW50ZXJfeBgBIAEoAhIQCghjZW50ZXJfeRgCIAEoAhIQCghyYWRpdXNfeBgDIAEoAhIQCghyYWRpdXNfeRgEIAEoAiJDCgxHcmFkaWVudFN0b3ASEAoIcG9zaXRpb24YASABKAISIQoFY29sb3IYAiABKAsyEi52aWV3d2lyZS52MS5Db2xvciJfCgZTaGFkb3cSIQoFY29sb3IYASABKAsyEi52aWV3d2lyZS52MS5Db2xvchIQCghvZmZzZXRfeBgCIAEoAhIQCghvZmZzZXRfeRgDIAEoAhIOCgZyYWRpdXMYBCABKAIikAIKBUxpZ2h0EhMKC2RpcmVjdGlvbl94GAEgASgCEhMKC2RpcmVjdGlvbl95GAIgASgCEhMKC2RpcmVjdGlvbl96GAMgASgCEhQKB2RpZmZ1c2UYBCABKAJIAIgBARIUCgdhbWJpZW50GAUgASgCSAGIAQESFQoIc3BlY3VsYXIYBiABKAJIAogBARIWCglzaGluaW5lc3MYByABKAJIA4gBARIhChRoaWdobGlnaHRfYnJpZ2h0bmVzcxgIIAEoAkgEiAEBQgoKCF9kaWZmdXNlQgoKCF9hbWJpZW50QgsKCV9zcGVjdWxhckIMCgpfc2hpbmluZXNzQhcKFV9oaWdobGlnaHRfYnJpZ2h0bmVzcyKMAgoJVHJhbnNmb3JtEhMKC3RyYW5zbGF0ZV94GAEgASgCEhMKC3RyYW5zbGF0ZV95GAIgASgCEhMKC3RyYW5zbGF0ZV96GAMgASgCEhAKCHJvdGF0ZV94GAQgASgCEhAKCHJvdGF0ZV95GAUgASgCEhAKCHJvdGF0ZV96GAYgASgCEhQKB3NjYWxlX3gYByABKAJIAIgBARIUCgdzY2FsZV95GAggASgCSAGIAQESFQoIYW5jaG9yX3gYCSABKAJIAogBARIVCghhbmNob3JfeRgKIAEoAkgDiAEBQgoKCF9zY2FsZV94QgoKCF9zY2FsZV95QgsKCV9hbmNob3JfeEILCglfYW5jaG9yX3ki8gEKBFRleHQSDwoHY29udGVudBgBIAEoCRIfCgRmb250GAIgASgLMhEudmlld3dpcmUudjEuRm9udBI+ChRob3Jpem9udGFsX2FsaWdubWVudBgDIAEoDjIgLnZpZXd3aXJlLnYxLkhvcml6b250YWxBbGlnbm1lbnQSOgoSdmVydGljYWxfYWxpZ25tZW50GAQgASgOMh4udmlld3dpcmUudjEuVmVydGljYWxBbGlnbm1lbnQSEgoKY2VsbF93aWR0aBgFIAEoAhITCgtjZWxsX2hlaWdodBgHIAEoAhITCgtyZXBvcnRfc2l6ZRgGIAEoCCJECgRGb250Eg4KBmZhbWlseRgBIAEoCRIMCgRzaXplGAIgASgCEg4KBndlaWdodBgDIAEoDRIOCgZpdGFsaWMYBCABKAgicgoIU2V0TGF5ZXISCgoCaWQYASABKA0SMAoKcHJvcGVydGllcxgCIAEoCzIcLnZpZXd3aXJlLnYxLkxheWVyUHJvcGVydGllcxIoCghjaGlsZHJlbhgDIAEoCzIWLnZpZXd3aXJlLnYxLkxheWVyTGlzdCIYCglMYXllckxpc3QSCwoDaWRzGAEgAygNIhkKC1JlbW92ZUxheWVyEgoKAmlkGAEgASgNIhUKB1NldFJvb3QSCgoCaWQYASABKA0iYgoIU2V0TG9va3MSEAoIbGF5ZXJfaWQYASABKA0SIAoFaG92ZXIYAiABKAsyES52aWV3d2lyZS52MS5Mb29rEiIKB3ByZXNzZWQYAyABKAsyES52aWV3d2lyZS52MS5Mb29rIroBCgRMb29rEjAKCnByb3BlcnRpZXMYASABKAsyHC52aWV3d2lyZS52MS5MYXllclByb3BlcnRpZXMSEAoIZW50ZXJfbXMYAiABKA0SLgoMZW50ZXJfZWFzaW5nGAMgASgLMhgudmlld3dpcmUudjEuQ3ViaWNCZXppZXISDwoHZXhpdF9tcxgEIAEoDRItCgtleGl0X2Vhc2luZxgFIAEoCzIYLnZpZXd3aXJlLnYxLkN1YmljQmV6aWVyIuADCg9TZXRHZXN0dXJlVmFsdWUSEAoIbGF5ZXJfaWQYASABKA0SLwoEYXhpcxgCIAEoDjIhLnZpZXd3aXJlLnYxLlNldEdlc3R1cmVWYWx1ZS5BeGlzEg0KBXN0YXJ0GAMgASgCEgsKA2VuZBgEIAEoAhINCgV2YWx1ZRgFIAEoAhItCghiaW5kaW5ncxgGIAMoCzIbLnZpZXd3aXJlLnYxLkdlc3R1cmVCaW5kaW5nEhAKCHJlbGF0aXZlGAcgASgIEhMKC3NuYXBfcG9pbnRzGAggAygCEi0KA3RhcBgJIAEoDjIgLnZpZXd3aXJlLnYxLlNldEdlc3R1cmVWYWx1ZS5UYXASFQoNdHJhbnNpdGlvbl9tcxgKIAEoDRIzChF0cmFuc2l0aW9uX2Vhc2luZxgLIAEoCzIYLnZpZXd3aXJlLnYxLkN1YmljQmV6aWVyEhkKEWRlY2VsZXJhdGlvbl9yYXRlGAwgASgCEg0KBXdoZWVsGA0gASgIEhMKC3J1YmJlcl9iYW5kGA4gASgCIh4KBEF4aXMSCgoGQVhJU19YEAASCgoGQVhJU19ZEAEiLwoDVGFwEg8KC1RBUF9ORUFSRVNUEAASFwoTVEFQX05FWFRfU05BUF9QT0lOVBABIoABCg5HZXN0dXJlQmluZGluZxIQCghsYXllcl9pZBgBIAEoDRIuCghhdF9zdGFydBgCIAEoCzIcLnZpZXd3aXJlLnYxLkxheWVyUHJvcGVydGllcxIsCgZhdF9lbmQYAyABKAsyHC52aWV3d2lyZS52MS5MYXllclByb3BlcnRpZXMiJAoQU2V0S2V5Ym9hcmRGb2N1cxIQCghsYXllcl9pZBgBIAEoDSLwAwoNRWRpdFRleHRGaWVsZBIQCghsYXllcl9pZBgBIAEoDRIzCgdjb21tYW5kGAIgASgOMiIudmlld3dpcmUudjEuRWRpdFRleHRGaWVsZC5Db21tYW5kIpcDCgdDb21tYW5kEhcKE0NPTU1BTkRfVU5TUEVDSUZJRUQQABIQCgxDT01NQU5EX1VORE8QARIQCgxDT01NQU5EX1JFRE8QAhIQCgxDT01NQU5EX0JPTEQQAxISCg5DT01NQU5EX0lUQUxJQxAEEhUKEUNPTU1BTkRfVU5ERVJMSU5FEAUSGQoVQ09NTUFORF9TVFJJS0VUSFJPVUdIEAYSEQoNQ09NTUFORF9USVRMRRAHEhMKD0NPTU1BTkRfSEVBRElORxAIEhYKEkNPTU1BTkRfU1VCSEVBRElORxAJEhAKDENPTU1BTkRfQk9EWRAKEhYKEkNPTU1BTkRfTU9OT1NQQUNFRBALEhkKFUNPTU1BTkRfQlVMTEVURURfTElTVBAMEhcKE0NPTU1BTkRfREFTSEVEX0xJU1QQDRIZChVDT01NQU5EX05VTUJFUkVEX0xJU1QQDhIVChFDT01NQU5EX0NIRUNLTElTVBAPEhIKDkNPTU1BTkRfSU5ERU5UEBASEwoPQ09NTUFORF9PVVRERU5UEBEi4wIKB0FuaW1hdGUSEAoIbGF5ZXJfaWQYASABKA0SKAoCdG8YAiABKAsyHC52aWV3d2lyZS52MS5MYXllclByb3BlcnRpZXMSKgoEZnJvbRgDIAEoCzIcLnZpZXd3aXJlLnYxLkxheWVyUHJvcGVydGllcxITCgtkdXJhdGlvbl9tcxgEIAEoDRIQCghkZWxheV9tcxgFIAEoDRIoCgZlYXNpbmcYBiABKAsyGC52aWV3d2lyZS52MS5DdWJpY0JlemllchIUCgxyZXBlYXRfY291bnQYByABKA0SFgoOcmVwZWF0X2ZvcmV2ZXIYCCABKAgSEwoLYXV0b3JldmVyc2UYCSABKAgSKAoJa2V5ZnJhbWVzGAogAygLMhUudmlld3dpcmUudjEuS2V5ZnJhbWUSMgoQa2V5ZnJhbWVfZWFzaW5ncxgLIAMoCzIYLnZpZXd3aXJlLnYxLkN1YmljQmV6aWVyIkgKCEtleWZyYW1lEg4KBm9mZnNldBgBIAEoAhIsCgZ2YWx1ZXMYAiABKAsyHC52aWV3d2lyZS52MS5MYXllclByb3BlcnRpZXMiPQoLQ3ViaWNCZXppZXISCgoCeDEYASABKAISCgoCeTEYAiABKAISCgoCeDIYAyABKAISCgoCeTIYBCABKAIiKQoIVmlld3BvcnQSDQoFd2lkdGgYASABKAISDgoGaGVpZ2h0GAIgASgCIrEECgxDYXBhYmlsaXRpZXMSEAoIZmVhdHVyZXMYASADKAkSJwofc2NyZWVuX3BpeGVsc19wZXJfbG9naWNhbF9waXhlbBgCIAEoAhIjChZzY3JlZW5fcGl4ZWxzX3Blcl9pbmNoGAMgASgCSACIAQESJwoFZm9udHMYBCADKAsyGC52aWV3d2lyZS52MS5Gb250TWV0cmljcxJFChFzaG9ydGN1dF9tb2RpZmllchgFIAEoDjIqLnZpZXd3aXJlLnYxLkNhcGFiaWxpdGllcy5TaG9ydGN1dE1vZGlmaWVyEhEKCXRpbWVfem9uZRgGIAEoCRIOCgZsb2NhbGUYByABKAkSGQoRZmlyc3RfZGF5X29mX3dlZWsYCCABKA0SNwoKaG91cl9jeWNsZRgJIAEoDjIjLnZpZXd3aXJlLnYxLkNhcGFiaWxpdGllcy5Ib3VyQ3ljbGUicAoQU2hvcnRjdXRNb2RpZmllchIhCh1TSE9SVENVVF9NT0RJRklFUl9VTlNQRUNJRklFRBAAEh0KGVNIT1JUQ1VUX01PRElGSUVSX0NPTlRST0wQARIaChZTSE9SVENVVF9NT0RJRklFUl9NRVRBEAIiTQoJSG91ckN5Y2xlEhoKFkhPVVJfQ1lDTEVfVU5TUEVDSUZJRUQQABIRCg1IT1VSX0NZQ0xFXzEyEAESEQoNSE9VUl9DWUNMRV8yNBACQhkKF19zY3JlZW5fcGl4ZWxzX3Blcl9pbmNoImkKC0ZvbnRNZXRyaWNzEg4KBmZhbWlseRgBIAEoCRIUCgx6ZXJvX2FkdmFuY2UYAiABKAISDgoGYXNjZW50GAMgASgCEg8KB2Rlc2NlbnQYBCABKAISEwoLbGluZV9oZWlnaHQYBSABKAIiwgEKDEdlc3R1cmVFdmVudBIuCgVwaGFzZRgBIAEoDjIfLnZpZXd3aXJlLnYxLkdlc3R1cmVFdmVudC5QaGFzZRIQCghsYXllcl9pZBgCIAEoDRINCgV2YWx1ZRgDIAEoAhIMCgRzcGFuGAQgASgCIlMKBVBoYXNlEhUKEVBIQVNFX1VOU1BFQ0lGSUVEEAASDwoLUEhBU0VfQkVHQU4QARIRCg1QSEFTRV9DSEFOR0VEEAISDwoLUEhBU0VfRU5ERUQQAyJSCg1UZXh0U2l6ZUV2ZW50EhAKCGxheWVyX2lkGAEgASgNEg0KBXdpZHRoGAIgASgCEg4KBmhlaWdodBgDIAEoAhIQCghiYXNlbGluZRgEIAEoAiKCAgoOVGV4dEZpZWxkRXZlbnQSEAoIbGF5ZXJfaWQYASABKA0SLgoEa2luZBgCIAEoDjIgLnZpZXd3aXJlLnYxLlRleHRGaWVsZEV2ZW50LktpbmQSDQoFdmFsdWUYAyABKAkSEAoIcmV2aXNpb24YBCABKAQSFwoPc2VsZWN0aW9uX3N0YXJ0GAUgASgNEhUKDXNlbGVjdGlvbl9lbmQYBiABKA0iXQoES2luZBIUChBLSU5EX1VOU1BFQ0lGSUVEEAASDwoLS0lORF9DSEFOR0UQARIOCgpLSU5EX0ZPQ1VTEAISDQoJS0lORF9CTFVSEAMSDwoLS0lORF9TVUJNSVQQBCL6AQoIS2V5RXZlbnQSKgoFcGhhc2UYASABKA4yGy52aWV3d2lyZS52MS5LZXlFdmVudC5QaGFzZRIQCghsYXllcl9pZBgCIAEoDRIMCgRjb2RlGAMgASgJEgsKA2tleRgEIAEoCRINCgVzaGlmdBgFIAEoCBIPCgdjb250cm9sGAYgASgIEgsKA2FsdBgHIAEoCBIMCgRtZXRhGAggASgIEg4KBnJlcGVhdBgJIAEoCBIMCgR0ZXh0GAogASgJIjwKBVBoYXNlEhUKEVBIQVNFX1VOU1BFQ0lGSUVEEAASDgoKUEhBU0VfRE9XThABEgwKCFBIQVNFX1VQEAIi9AIKDFBvaW50ZXJFdmVudBIuCgVwaGFzZRgBIAEoDjIfLnZpZXd3aXJlLnYxLlBvaW50ZXJFdmVudC5QaGFzZRISCgpwb2ludGVyX2lkGAIgASgNEgkKAXgYAyABKAISCQoBeRgEIAEoAhIQCghsYXllcl9pZBgFIAEoDRIOCgZidXR0b24YBiABKA0SDwoHYnV0dG9ucxgHIAEoDRINCgVzaGlmdBgIIAEoCBIPCgdjb250cm9sGAkgASgIEgsKA2FsdBgKIAEoCBIMCgRtZXRhGAsgASgIIpsBCgVQaGFzZRIVChFQSEFTRV9VTlNQRUNJRklFRBAAEg4KClBIQVNFX0RPV04QARIMCghQSEFTRV9VUBACEhAKDFBIQVNFX0NBTkNFTBADEg4KClBIQVNFX01PVkUQBBIPCgtQSEFTRV9MRUFWRRAFEhUKEVBIQVNFX0JVVFRPTl9ET1dOEAYSEwoPUEhBU0VfQlVUVE9OX1VQEAcilQIKCldoZWVsRXZlbnQSEAoIbGF5ZXJfaWQYASABKA0SCQoBeBgCIAEoAhIJCgF5GAMgASgCEg8KB2RlbHRhX3gYBCABKAISDwoHZGVsdGFfeRgFIAEoAhI1CgpkZWx0YV9tb2RlGAYgASgOMiEudmlld3dpcmUudjEuV2hlZWxFdmVudC5EZWx0YU1vZGUSDQoFc2hpZnQYByABKAgSDwoHY29udHJvbBgIIAEoCBILCgNhbHQYCSABKAgSDAoEbWV0YRgKIAEoCCJLCglEZWx0YU1vZGUSFAoQREVMVEFfTU9ERV9QSVhFTBAAEhMKD0RFTFRBX01PREVfTElORRABEhMKD0RFTFRBX01PREVfUEFHRRACIjsKBFJlY3QSCQoBeBgBIAEoAhIJCgF5GAIgASgCEg0KBXdpZHRoGAMgASgCEg4KBmhlaWdodBgEIAEoAiJACgVDb2xvchILCgNyZWQYASABKAISDQoFZ3JlZW4YAiABKAISDAoEYmx1ZRgDIAEoAhINCgVhbHBoYRgEIAEoAio2CglCbGVuZE1vZGUSFQoRQkxFTkRfTU9ERV9OT1JNQUwQABISCg5CTEVORF9NT0RFX0FERBABKnUKE0hvcml6b250YWxBbGlnbm1lbnQSHQoZSE9SSVpPTlRBTF9BTElHTk1FTlRfTEVGVBAAEh8KG0hPUklaT05UQUxfQUxJR05NRU5UX0NFTlRFUhABEh4KGkhPUklaT05UQUxfQUxJR05NRU5UX1JJR0hUEAIqbQoRVmVydGljYWxBbGlnbm1lbnQSHQoZVkVSVElDQUxfQUxJR05NRU5UX01JRERMRRAAEhoKFlZFUlRJQ0FMX0FMSUdOTUVOVF9UT1AQARIdChlWRVJUSUNBTF9BTElHTk1FTlRfQk9UVE9NEAJiBnByb3RvMw");
 
 /**
  * Describes the message viewwire.v1.AppToDisplay.
@@ -58,143 +58,177 @@ export const LayerPropertiesSchema = /*@__PURE__*/
   messageDesc(file_viewwire_v1_viewwire, 4);
 
 /**
+ * Describes the message viewwire.v1.TextField.
+ * Use `create(TextFieldSchema)` to create a new message.
+ */
+export const TextFieldSchema = /*@__PURE__*/
+  messageDesc(file_viewwire_v1_viewwire, 5);
+
+/**
+ * Describes the enum viewwire.v1.TextField.Kind.
+ */
+export const TextField_KindSchema = /*@__PURE__*/
+  enumDesc(file_viewwire_v1_viewwire, 5, 0);
+
+/**
+ * @generated from enum viewwire.v1.TextField.Kind
+ */
+export const TextField_Kind = /*@__PURE__*/
+  tsEnum(TextField_KindSchema);
+
+/**
+ * Describes the enum viewwire.v1.TextField.Purpose.
+ */
+export const TextField_PurposeSchema = /*@__PURE__*/
+  enumDesc(file_viewwire_v1_viewwire, 5, 1);
+
+/**
+ * What the text is, which chooses a soft keyboard; a display does not
+ * refuse other text.
+ *
+ * @generated from enum viewwire.v1.TextField.Purpose
+ */
+export const TextField_Purpose = /*@__PURE__*/
+  tsEnum(TextField_PurposeSchema);
+
+/**
  * Describes the message viewwire.v1.Image.
  * Use `create(ImageSchema)` to create a new message.
  */
 export const ImageSchema = /*@__PURE__*/
-  messageDesc(file_viewwire_v1_viewwire, 5);
+  messageDesc(file_viewwire_v1_viewwire, 6);
 
 /**
  * Describes the message viewwire.v1.SubtreeEffect.
  * Use `create(SubtreeEffectSchema)` to create a new message.
  */
 export const SubtreeEffectSchema = /*@__PURE__*/
-  messageDesc(file_viewwire_v1_viewwire, 6);
+  messageDesc(file_viewwire_v1_viewwire, 7);
 
 /**
  * Describes the message viewwire.v1.LensEffect.
  * Use `create(LensEffectSchema)` to create a new message.
  */
 export const LensEffectSchema = /*@__PURE__*/
-  messageDesc(file_viewwire_v1_viewwire, 7);
+  messageDesc(file_viewwire_v1_viewwire, 8);
 
 /**
  * Describes the message viewwire.v1.Gradient.
  * Use `create(GradientSchema)` to create a new message.
  */
 export const GradientSchema = /*@__PURE__*/
-  messageDesc(file_viewwire_v1_viewwire, 8);
+  messageDesc(file_viewwire_v1_viewwire, 9);
 
 /**
  * Describes the message viewwire.v1.LinearGradient.
  * Use `create(LinearGradientSchema)` to create a new message.
  */
 export const LinearGradientSchema = /*@__PURE__*/
-  messageDesc(file_viewwire_v1_viewwire, 9);
+  messageDesc(file_viewwire_v1_viewwire, 10);
 
 /**
  * Describes the message viewwire.v1.RadialGradient.
  * Use `create(RadialGradientSchema)` to create a new message.
  */
 export const RadialGradientSchema = /*@__PURE__*/
-  messageDesc(file_viewwire_v1_viewwire, 10);
+  messageDesc(file_viewwire_v1_viewwire, 11);
 
 /**
  * Describes the message viewwire.v1.GradientStop.
  * Use `create(GradientStopSchema)` to create a new message.
  */
 export const GradientStopSchema = /*@__PURE__*/
-  messageDesc(file_viewwire_v1_viewwire, 11);
+  messageDesc(file_viewwire_v1_viewwire, 12);
 
 /**
  * Describes the message viewwire.v1.Shadow.
  * Use `create(ShadowSchema)` to create a new message.
  */
 export const ShadowSchema = /*@__PURE__*/
-  messageDesc(file_viewwire_v1_viewwire, 12);
+  messageDesc(file_viewwire_v1_viewwire, 13);
 
 /**
  * Describes the message viewwire.v1.Light.
  * Use `create(LightSchema)` to create a new message.
  */
 export const LightSchema = /*@__PURE__*/
-  messageDesc(file_viewwire_v1_viewwire, 13);
+  messageDesc(file_viewwire_v1_viewwire, 14);
 
 /**
  * Describes the message viewwire.v1.Transform.
  * Use `create(TransformSchema)` to create a new message.
  */
 export const TransformSchema = /*@__PURE__*/
-  messageDesc(file_viewwire_v1_viewwire, 14);
+  messageDesc(file_viewwire_v1_viewwire, 15);
 
 /**
  * Describes the message viewwire.v1.Text.
  * Use `create(TextSchema)` to create a new message.
  */
 export const TextSchema = /*@__PURE__*/
-  messageDesc(file_viewwire_v1_viewwire, 15);
+  messageDesc(file_viewwire_v1_viewwire, 16);
 
 /**
  * Describes the message viewwire.v1.Font.
  * Use `create(FontSchema)` to create a new message.
  */
 export const FontSchema = /*@__PURE__*/
-  messageDesc(file_viewwire_v1_viewwire, 16);
+  messageDesc(file_viewwire_v1_viewwire, 17);
 
 /**
  * Describes the message viewwire.v1.SetLayer.
  * Use `create(SetLayerSchema)` to create a new message.
  */
 export const SetLayerSchema = /*@__PURE__*/
-  messageDesc(file_viewwire_v1_viewwire, 17);
+  messageDesc(file_viewwire_v1_viewwire, 18);
 
 /**
  * Describes the message viewwire.v1.LayerList.
  * Use `create(LayerListSchema)` to create a new message.
  */
 export const LayerListSchema = /*@__PURE__*/
-  messageDesc(file_viewwire_v1_viewwire, 18);
+  messageDesc(file_viewwire_v1_viewwire, 19);
 
 /**
  * Describes the message viewwire.v1.RemoveLayer.
  * Use `create(RemoveLayerSchema)` to create a new message.
  */
 export const RemoveLayerSchema = /*@__PURE__*/
-  messageDesc(file_viewwire_v1_viewwire, 19);
+  messageDesc(file_viewwire_v1_viewwire, 20);
 
 /**
  * Describes the message viewwire.v1.SetRoot.
  * Use `create(SetRootSchema)` to create a new message.
  */
 export const SetRootSchema = /*@__PURE__*/
-  messageDesc(file_viewwire_v1_viewwire, 20);
+  messageDesc(file_viewwire_v1_viewwire, 21);
 
 /**
  * Describes the message viewwire.v1.SetLooks.
  * Use `create(SetLooksSchema)` to create a new message.
  */
 export const SetLooksSchema = /*@__PURE__*/
-  messageDesc(file_viewwire_v1_viewwire, 21);
+  messageDesc(file_viewwire_v1_viewwire, 22);
 
 /**
  * Describes the message viewwire.v1.Look.
  * Use `create(LookSchema)` to create a new message.
  */
 export const LookSchema = /*@__PURE__*/
-  messageDesc(file_viewwire_v1_viewwire, 22);
+  messageDesc(file_viewwire_v1_viewwire, 23);
 
 /**
  * Describes the message viewwire.v1.SetGestureValue.
  * Use `create(SetGestureValueSchema)` to create a new message.
  */
 export const SetGestureValueSchema = /*@__PURE__*/
-  messageDesc(file_viewwire_v1_viewwire, 23);
+  messageDesc(file_viewwire_v1_viewwire, 24);
 
 /**
  * Describes the enum viewwire.v1.SetGestureValue.Axis.
  */
 export const SetGestureValue_AxisSchema = /*@__PURE__*/
-  enumDesc(file_viewwire_v1_viewwire, 23, 0);
+  enumDesc(file_viewwire_v1_viewwire, 24, 0);
 
 /**
  * @generated from enum viewwire.v1.SetGestureValue.Axis
@@ -206,7 +240,7 @@ export const SetGestureValue_Axis = /*@__PURE__*/
  * Describes the enum viewwire.v1.SetGestureValue.Tap.
  */
 export const SetGestureValue_TapSchema = /*@__PURE__*/
-  enumDesc(file_viewwire_v1_viewwire, 23, 1);
+  enumDesc(file_viewwire_v1_viewwire, 24, 1);
 
 /**
  * @generated from enum viewwire.v1.SetGestureValue.Tap
@@ -219,55 +253,74 @@ export const SetGestureValue_Tap = /*@__PURE__*/
  * Use `create(GestureBindingSchema)` to create a new message.
  */
 export const GestureBindingSchema = /*@__PURE__*/
-  messageDesc(file_viewwire_v1_viewwire, 24);
+  messageDesc(file_viewwire_v1_viewwire, 25);
 
 /**
  * Describes the message viewwire.v1.SetKeyboardFocus.
  * Use `create(SetKeyboardFocusSchema)` to create a new message.
  */
 export const SetKeyboardFocusSchema = /*@__PURE__*/
-  messageDesc(file_viewwire_v1_viewwire, 25);
+  messageDesc(file_viewwire_v1_viewwire, 26);
+
+/**
+ * Describes the message viewwire.v1.EditTextField.
+ * Use `create(EditTextFieldSchema)` to create a new message.
+ */
+export const EditTextFieldSchema = /*@__PURE__*/
+  messageDesc(file_viewwire_v1_viewwire, 27);
+
+/**
+ * Describes the enum viewwire.v1.EditTextField.Command.
+ */
+export const EditTextField_CommandSchema = /*@__PURE__*/
+  enumDesc(file_viewwire_v1_viewwire, 27, 0);
+
+/**
+ * @generated from enum viewwire.v1.EditTextField.Command
+ */
+export const EditTextField_Command = /*@__PURE__*/
+  tsEnum(EditTextField_CommandSchema);
 
 /**
  * Describes the message viewwire.v1.Animate.
  * Use `create(AnimateSchema)` to create a new message.
  */
 export const AnimateSchema = /*@__PURE__*/
-  messageDesc(file_viewwire_v1_viewwire, 26);
+  messageDesc(file_viewwire_v1_viewwire, 28);
 
 /**
  * Describes the message viewwire.v1.Keyframe.
  * Use `create(KeyframeSchema)` to create a new message.
  */
 export const KeyframeSchema = /*@__PURE__*/
-  messageDesc(file_viewwire_v1_viewwire, 27);
+  messageDesc(file_viewwire_v1_viewwire, 29);
 
 /**
  * Describes the message viewwire.v1.CubicBezier.
  * Use `create(CubicBezierSchema)` to create a new message.
  */
 export const CubicBezierSchema = /*@__PURE__*/
-  messageDesc(file_viewwire_v1_viewwire, 28);
+  messageDesc(file_viewwire_v1_viewwire, 30);
 
 /**
  * Describes the message viewwire.v1.Viewport.
  * Use `create(ViewportSchema)` to create a new message.
  */
 export const ViewportSchema = /*@__PURE__*/
-  messageDesc(file_viewwire_v1_viewwire, 29);
+  messageDesc(file_viewwire_v1_viewwire, 31);
 
 /**
  * Describes the message viewwire.v1.Capabilities.
  * Use `create(CapabilitiesSchema)` to create a new message.
  */
 export const CapabilitiesSchema = /*@__PURE__*/
-  messageDesc(file_viewwire_v1_viewwire, 30);
+  messageDesc(file_viewwire_v1_viewwire, 32);
 
 /**
  * Describes the enum viewwire.v1.Capabilities.ShortcutModifier.
  */
 export const Capabilities_ShortcutModifierSchema = /*@__PURE__*/
-  enumDesc(file_viewwire_v1_viewwire, 30, 0);
+  enumDesc(file_viewwire_v1_viewwire, 32, 0);
 
 /**
  * The modifier that the platform's shortcuts are made with: Meta
@@ -282,7 +335,7 @@ export const Capabilities_ShortcutModifier = /*@__PURE__*/
  * Describes the enum viewwire.v1.Capabilities.HourCycle.
  */
 export const Capabilities_HourCycleSchema = /*@__PURE__*/
-  enumDesc(file_viewwire_v1_viewwire, 30, 1);
+  enumDesc(file_viewwire_v1_viewwire, 32, 1);
 
 /**
  * Whether the user reads the time of day on a clock of 12 hours or of
@@ -298,20 +351,20 @@ export const Capabilities_HourCycle = /*@__PURE__*/
  * Use `create(FontMetricsSchema)` to create a new message.
  */
 export const FontMetricsSchema = /*@__PURE__*/
-  messageDesc(file_viewwire_v1_viewwire, 31);
+  messageDesc(file_viewwire_v1_viewwire, 33);
 
 /**
  * Describes the message viewwire.v1.GestureEvent.
  * Use `create(GestureEventSchema)` to create a new message.
  */
 export const GestureEventSchema = /*@__PURE__*/
-  messageDesc(file_viewwire_v1_viewwire, 32);
+  messageDesc(file_viewwire_v1_viewwire, 34);
 
 /**
  * Describes the enum viewwire.v1.GestureEvent.Phase.
  */
 export const GestureEvent_PhaseSchema = /*@__PURE__*/
-  enumDesc(file_viewwire_v1_viewwire, 32, 0);
+  enumDesc(file_viewwire_v1_viewwire, 34, 0);
 
 /**
  * @generated from enum viewwire.v1.GestureEvent.Phase
@@ -324,20 +377,39 @@ export const GestureEvent_Phase = /*@__PURE__*/
  * Use `create(TextSizeEventSchema)` to create a new message.
  */
 export const TextSizeEventSchema = /*@__PURE__*/
-  messageDesc(file_viewwire_v1_viewwire, 33);
+  messageDesc(file_viewwire_v1_viewwire, 35);
+
+/**
+ * Describes the message viewwire.v1.TextFieldEvent.
+ * Use `create(TextFieldEventSchema)` to create a new message.
+ */
+export const TextFieldEventSchema = /*@__PURE__*/
+  messageDesc(file_viewwire_v1_viewwire, 36);
+
+/**
+ * Describes the enum viewwire.v1.TextFieldEvent.Kind.
+ */
+export const TextFieldEvent_KindSchema = /*@__PURE__*/
+  enumDesc(file_viewwire_v1_viewwire, 36, 0);
+
+/**
+ * @generated from enum viewwire.v1.TextFieldEvent.Kind
+ */
+export const TextFieldEvent_Kind = /*@__PURE__*/
+  tsEnum(TextFieldEvent_KindSchema);
 
 /**
  * Describes the message viewwire.v1.KeyEvent.
  * Use `create(KeyEventSchema)` to create a new message.
  */
 export const KeyEventSchema = /*@__PURE__*/
-  messageDesc(file_viewwire_v1_viewwire, 34);
+  messageDesc(file_viewwire_v1_viewwire, 37);
 
 /**
  * Describes the enum viewwire.v1.KeyEvent.Phase.
  */
 export const KeyEvent_PhaseSchema = /*@__PURE__*/
-  enumDesc(file_viewwire_v1_viewwire, 34, 0);
+  enumDesc(file_viewwire_v1_viewwire, 37, 0);
 
 /**
  * @generated from enum viewwire.v1.KeyEvent.Phase
@@ -350,13 +422,13 @@ export const KeyEvent_Phase = /*@__PURE__*/
  * Use `create(PointerEventSchema)` to create a new message.
  */
 export const PointerEventSchema = /*@__PURE__*/
-  messageDesc(file_viewwire_v1_viewwire, 35);
+  messageDesc(file_viewwire_v1_viewwire, 38);
 
 /**
  * Describes the enum viewwire.v1.PointerEvent.Phase.
  */
 export const PointerEvent_PhaseSchema = /*@__PURE__*/
-  enumDesc(file_viewwire_v1_viewwire, 35, 0);
+  enumDesc(file_viewwire_v1_viewwire, 38, 0);
 
 /**
  * @generated from enum viewwire.v1.PointerEvent.Phase
@@ -369,13 +441,13 @@ export const PointerEvent_Phase = /*@__PURE__*/
  * Use `create(WheelEventSchema)` to create a new message.
  */
 export const WheelEventSchema = /*@__PURE__*/
-  messageDesc(file_viewwire_v1_viewwire, 36);
+  messageDesc(file_viewwire_v1_viewwire, 39);
 
 /**
  * Describes the enum viewwire.v1.WheelEvent.DeltaMode.
  */
 export const WheelEvent_DeltaModeSchema = /*@__PURE__*/
-  enumDesc(file_viewwire_v1_viewwire, 36, 0);
+  enumDesc(file_viewwire_v1_viewwire, 39, 0);
 
 /**
  * @generated from enum viewwire.v1.WheelEvent.DeltaMode
@@ -388,14 +460,14 @@ export const WheelEvent_DeltaMode = /*@__PURE__*/
  * Use `create(RectSchema)` to create a new message.
  */
 export const RectSchema = /*@__PURE__*/
-  messageDesc(file_viewwire_v1_viewwire, 37);
+  messageDesc(file_viewwire_v1_viewwire, 40);
 
 /**
  * Describes the message viewwire.v1.Color.
  * Use `create(ColorSchema)` to create a new message.
  */
 export const ColorSchema = /*@__PURE__*/
-  messageDesc(file_viewwire_v1_viewwire, 38);
+  messageDesc(file_viewwire_v1_viewwire, 41);
 
 /**
  * Describes the enum viewwire.v1.BlendMode.

@@ -76,6 +76,7 @@ A layer has sixteen visual properties and three for input, grouped in
 | `clips_children` | bool | false | Whether the layer clips its descendants to its frame and rounded corners |
 | `suppress_context_menu` | bool | false | Whether the platform's context menu is kept away over the layer and its descendants ([Buttons and modifiers](#buttons-and-modifiers)) |
 | `wheel_events` | bool | false | Whether a wheel over the layer and its descendants is sent to the app instead of moving gesture values ([The wheel](#the-wheel)) |
+| `text_field` | TextField | none | Makes the layer a text field, which the display edits with its platform's own control ([Text fields](#text-fields)) |
 
 Every property is optional in the message. `SetLayer` uses this to send only
 what changed: a property that is absent takes its default when the layer is
@@ -877,8 +878,8 @@ The following are invalid:
 - Animating a layer that does not exist, an `Animate` whose `to` contains no
   properties, or an `Animate` whose `to` or `from` contains text,
   `backface_visible`, `blend_mode`, `background_image`,
-  `pointer_transparent`, `clips_children`, `suppress_context_menu`, or
-  `wheel_events`
+  `pointer_transparent`, `clips_children`, `suppress_context_menu`,
+  `wheel_events`, or `text_field`
 - Setting looks on a layer that does not exist, or a look whose
   properties include anything other than `opacity`, `background_color`,
   `text_color`, `transform`, and `shadow`
@@ -889,6 +890,8 @@ The following are invalid:
   than 16 snap points or bindings, or with a binding of a layer that does not exist, whose ends
   set different properties, or that sets a property a look may not set
 - A `SetKeyboardFocus` on a layer that does not exist, other than 0
+- An `EditTextField` on a layer that is no rich text field, and a
+  `text_field` whose value, placeholder, or padding breaks its limit
 - A negative `child_perspective` or `corner_radius`
 - A shadow radius outside 0 to 1000, a light strength (diffuse, ambient, or
   specular) outside 0 to 10, a light shininess outside 1 to 1000, or a
@@ -1087,7 +1090,8 @@ sends no key event and leaves every key to its platform, so a page that
 shows an app without text input keeps all of its browser's shortcuts.
 
 `SetKeyboardFocus` gives the focus to a layer, or with layer 0 to none.
-Nothing else moves it: the display does not focus what the user presses,
+Nothing else moves it, but for a text field, which takes it when pressed
+([Text fields](#text-fields)): the display does not focus what the user presses,
 and an app that wants that sends the operation when it hears the press.
 At most one layer has the focus, no layer has it when a session starts,
 and removing the focused layer leaves none focused. The layer need not be
@@ -1189,6 +1193,103 @@ appear, and an input method cannot compose
   editor, pasted text, and soft keyboards need more than key events; see
   [open question 11](open-questions.md#11-how-does-text-from-an-input-method-editor-reach-the-app).
 
+### Text fields
+
+A layer that sets `text_field` is a **text field**: the display puts its
+platform's own control for editing text over the layer, where the
+screen shows it, and the control draws the text, the caret, the
+selection, and what an input method composes, and does the clipboard,
+spell checking, right-to-left text, and the soft keyboard, as the
+platform does them for its own apps. The app does not edit text key by
+key and does not place a caret. The layer draws what any layer draws,
+such as the field's background and border; the control is transparent
+over it.
+
+| Field | Meaning |
+|---|---|
+| `kind` | `KIND_SINGLE_LINE`, one line, where Enter submits; `KIND_MULTI_LINE`, lines that wrap at the layer's width, where Enter starts a line; `KIND_RICH`, rich text whose value is Markdown ([Rich text](#rich-text)); `KIND_NONE`, or a kind the display does not know, makes the layer no text field |
+| `purpose` | Text, a number, a search, an email address, or a URL, which chooses a soft keyboard; the display does not refuse other text |
+| `value`, `revision` | The text the app sets, at most 1 MiB, and the revision it sets it in; see below |
+| `placeholder` | Shown, dimmed, while the field is empty; at most 1024 bytes |
+| `font`, `color`, `alignment` | The text's font, as a `Text` has it, its color, black if absent, and its horizontal alignment |
+| `padding_x`, `padding_y` | The space between the layer's edges and the text, at the sides and above and below, from 0 to 10,000 |
+
+The property is set whole, and cannot be animated or be part of a look.
+
+**Whose the text is.** While the user types, the text is the display's:
+it sends each change, and the app keeps what it hears. The display
+shows a field's `value` only when its `revision` is greater than any it
+has shown for the layer, so an app that sends back the value it last
+heard, or describes the field again unchanged, never takes back what
+the user typed in the meantime. An app raises the revision when it
+changes the text itself, as when it clears a field after a submit or
+shows another note; that text replaces what the user typed.
+
+A `TextFieldEvent` names the field's layer, and has:
+
+| Field | Meaning |
+|---|---|
+| `kind` | `KIND_CHANGE`: the user changed the text or the selection; the display sends at most one a frame. `KIND_FOCUS` and `KIND_BLUR`: the field took the keyboard focus, or lost it. `KIND_SUBMIT`: Enter in a single line |
+| `value` | The text now, at most 1 MiB; Markdown in a rich text field |
+| `revision` | The last revision of the app's that the display had shown before the change. An app that has since set a greater one may drop the event: the user typed into text that the app has replaced |
+| `selection_start`, `selection_end` | The selection, counted in Unicode scalar values of `value`; both at the caret when nothing is selected. 0 in a rich text field |
+
+An app ignores a kind it does not know, and drops an event that breaks
+a limit. A host passes the event on only to the app whose layer it
+names, as it passes a key.
+
+**Focus.** `SetKeyboardFocus` on a text field gives its control the
+platform's focus, and taking the keyboard focus from it takes that
+away. A press on the control gives the field the keyboard focus, which
+is the one move of the focus that the display makes itself, and a
+control that loses the platform's focus loses the keyboard focus too;
+the display sends `KIND_FOCUS` and `KIND_BLUR` for both. Keys typed
+into a focused control are the control's, not `KeyEvent`s, except
+Escape and Tab, and keys held with the shortcut modifier that the
+control does not use itself for editing (select all, copy, cut, paste,
+undo, redo, and, in rich text, bold, italic, and underline): those come
+as keys, so that an app's shortcuts work while a field has the focus.
+
+**The control is above every layer.** The scene graph cannot draw over
+it: a layer drawn over a text field does not cover the field's text,
+and a field is shown only where it is visible at all. The display clips
+it to the innermost layer that clips it, and hides it while it, or an
+ancestor, is transparent or faces away.
+
+### Rich text
+
+The value of a rich text field is Markdown, of this subset, which the
+display shows as styled text and turns the user's edits back into. Text
+outside the subset is shown as it is written, as plain text.
+
+| Markdown | Shown as |
+|---|---|
+| `# `, `## `, `### ` at the start of a line | A title, a heading, a subheading |
+| A fenced code block, between lines of three backquotes | Monospaced paragraphs |
+| `**bold**`, `*italic*`, `~~struck~~`, `<u>underlined</u>` | Bold, italic, strikethrough, underline; `<u>` is the only HTML, and any other is plain text |
+| `* ` | An item of a bulleted list |
+| `- ` | An item of a dashed list |
+| `1. ` | An item of a numbered list |
+| `- [ ] `, `- [x] ` | An item of a checklist, unchecked or checked; a tap on its box checks it |
+| Two spaces before a list item's marker for each level | A nested item |
+| A blank line | The end of a paragraph |
+| `\` before a character | That character, not markup |
+
+`EditTextField` changes a rich text field at its selection with a
+command, as the platform's own menu would, so that the app's toolbar
+or menu can drive it, and the change joins the field's undo history:
+undo and redo; bold, italic, underline, and strikethrough, each turned
+on, or off where all the selection has it; a paragraph style, title,
+heading, subheading, body, or monospaced; a bulleted, dashed, or
+numbered list, or a checklist, made of the paragraphs or taken away
+from them; and indenting and outdenting list items. A command the
+display does not know is ignored; one sent to a layer that is no rich
+text field is invalid.
+
+The display builds the field's content from the Markdown itself, and
+never from markup the app sends. What the user pastes is reduced to
+the subset first.
+
 ### Capabilities
 
 Some facts only the display knows, and an app that knows them lays out
@@ -1234,6 +1335,7 @@ supports it:
 | `box-drawing` | Honors `cell_height`, and draws box drawing, block elements, and Braille in fixed-pitch text as shapes that fill the cell ([Text](#text)) |
 | `pointer-buttons` | Reports every button with `button` and `buttons`, and the modifiers, with each pointer event, and honors `suppress_context_menu` ([Buttons and modifiers](#buttons-and-modifiers)) |
 | `wheel-events` | Sends `WheelEvent`s to layers that set `wheel_events` ([The wheel](#the-wheel)) |
+| `text-fields` | Edits layers that set `text_field` with its platform's controls, applies `EditTextField`, and sends `TextFieldEvent`s ([Text fields](#text-fields)) |
 
 A name the app does not know comes from a newer display, and is
 ignored. A display that sends no `Capabilities` is older than them, and

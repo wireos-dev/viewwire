@@ -12,7 +12,8 @@ use crate::{CubicBezier, Error};
 
 use super::gestures::Gesture;
 use super::looks::Looks;
-use super::{Layer, MAX_DEPTH, MAX_LAYERS, Scene};
+use super::{EditCommand, Layer, MAX_DEPTH, MAX_LAYERS, Scene};
+use crate::TextFieldKind;
 
 impl Scene {
     /// Applies a transaction at time `now` (milliseconds on the display's
@@ -46,6 +47,8 @@ struct Journal {
     layers: HashMap<u32, Option<Layer>>,
     root: Option<Option<u32>>,
     keyboard_focus: Option<Option<u32>>,
+    /// How many text field commands were queued before the transaction.
+    text_field_commands: Option<usize>,
 }
 
 /// A transaction in progress. Every mutation goes through a method that
@@ -113,6 +116,9 @@ impl Txn<'_> {
         if let Some(focus) = journal.keyboard_focus {
             scene.keyboard_focus = focus;
         }
+        if let Some(queued) = journal.text_field_commands {
+            scene.text_field_commands.truncate(queued);
+        }
     }
 
     fn apply(&mut self, operation: &v1::Operation, now: f64) -> Result<(), Error> {
@@ -124,6 +130,7 @@ impl Txn<'_> {
             Some(Kind::SetLooks(op)) => self.set_looks(op),
             Some(Kind::SetGestureValue(op)) => self.set_gesture_value(op, now),
             Some(Kind::SetKeyboardFocus(op)) => self.focus(op.layer_id),
+            Some(Kind::EditTextField(op)) => self.edit_text_field(op),
             // An operation from a newer protocol version that this display
             // does not know.
             None => Ok(()),
@@ -238,6 +245,21 @@ impl Txn<'_> {
         Ok(())
     }
 
+    fn edit_text_field(&mut self, op: &v1::EditTextField) -> Result<(), Error> {
+        let rich = self.layer(op.layer_id)?.text_field.as_ref();
+        if rich.is_none_or(|field| field.kind != TextFieldKind::Rich) {
+            return Err(Error::NotARichTextField(op.layer_id));
+        }
+        let Some(command) = EditCommand::from_value(op.command) else {
+            // A command from a newer protocol version.
+            return Ok(());
+        };
+        let queued = self.scene.text_field_commands.len();
+        self.journal.text_field_commands.get_or_insert(queued);
+        self.scene.text_field_commands.push((op.layer_id, command));
+        Ok(())
+    }
+
     fn focus(&mut self, id: u32) -> Result<(), Error> {
         if id == 0 {
             self.set_keyboard_focus(None);
@@ -328,6 +350,9 @@ impl Txn<'_> {
         }
         if to.wheel_events.is_some() || from.wheel_events.is_some() {
             return Err(Error::NotAnimatable(op.layer_id, "wheel_events"));
+        }
+        if to.text_field.is_some() || from.text_field.is_some() {
+            return Err(Error::NotAnimatable(op.layer_id, "text_field"));
         }
         if to.blend_mode.is_some() || from.blend_mode.is_some() {
             return Err(Error::NotAnimatable(op.layer_id, "blend_mode"));

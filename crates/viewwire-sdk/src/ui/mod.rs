@@ -222,6 +222,7 @@ impl Props {
             clips_children: self.clips_children,
             suppress_context_menu: self.suppress_context_menu,
             wheel_events: self.wheel_events,
+            text_field: None,
         };
         crate::checks::props(&message);
         message

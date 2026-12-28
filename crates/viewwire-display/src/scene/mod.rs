@@ -11,7 +11,7 @@ use crate::animation::{Animation, displayed};
 use crate::value::{
     BlendMode, Gradient, Light, Perspective, Properties, Shadow, SubtreeEffect, Transform,
 };
-use crate::{Color, Rect, Text};
+use crate::{Color, Rect, Text, TextField};
 use gestures::{Binding, Gesture};
 use looks::{Looks, Pointers};
 
@@ -20,6 +20,7 @@ mod gestures;
 mod keys;
 mod looks;
 mod pointer;
+mod text_fields;
 mod text_sizes;
 mod transaction;
 
@@ -29,6 +30,7 @@ mod tests;
 pub use draw::{Clip, DrawCommand, Eye, Highlight, MAX_CLIPS, Quad};
 pub use gestures::{GestureEvent, GesturePhase, MAX_BINDINGS, MAX_SNAP_POINTS};
 pub use looks::PointerPhase;
+pub use text_fields::{EditCommand, PlacedTextField};
 pub use text_sizes::TextExtent;
 use text_sizes::TextSizes;
 
@@ -69,6 +71,9 @@ struct Layer {
     /// Whether the app hears the wheel over the layer and its
     /// descendants.
     wheel_events: bool,
+    /// What the platform's text control over the layer is, if it is a
+    /// text field.
+    text_field: Option<Arc<TextField>>,
     frame_animation: Option<Animation<Rect>>,
     opacity_animation: Option<Animation<f32>>,
     background_color_animation: Option<Animation<Color>>,
@@ -112,6 +117,7 @@ impl Default for Layer {
             clips_children: false,
             suppress_context_menu: false,
             wheel_events: false,
+            text_field: None,
             frame_animation: None,
             opacity_animation: None,
             background_color_animation: None,
@@ -180,6 +186,9 @@ impl Layer {
         }
         if let Some(wheel) = properties.wheel_events {
             self.wheel_events = wheel;
+        }
+        if let Some(field) = &properties.text_field {
+            self.text_field = field.clone();
         }
         if let Some(shadow) = properties.shadow {
             self.shadow = shadow;
@@ -296,6 +305,9 @@ pub struct Scene {
     keyboard_focus: Option<u32>,
     /// Text whose size the app asked for.
     text_sizes: TextSizes,
+    /// The commands of `EditTextField` operations that the display has
+    /// not applied yet, with their layers.
+    text_field_commands: Vec<(u32, EditCommand)>,
 }
 
 /// The most layers a scene holds, which bounds the memory an app can make

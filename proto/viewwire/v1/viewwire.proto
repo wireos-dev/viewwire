@@ -35,6 +35,7 @@ message DisplayToApp {
     Capabilities capabilities = 5;
     TextSizeEvent text_size = 6;
     WheelEvent wheel = 7;
+    TextFieldEvent text_field = 8;
   }
 }
 
@@ -63,6 +64,7 @@ message Operation {
     SetLooks set_looks = 5;
     SetGestureValue set_gesture_value = 6;
     SetKeyboardFocus set_keyboard_focus = 7;
+    EditTextField edit_text_field = 8;
   }
 }
 
@@ -243,6 +245,62 @@ message LayerProperties {
   // animated: an Animate whose `to` or `from` contains it is invalid.
   // Default: false.
   optional bool wheel_events = 19;
+
+  // Makes the layer a text field, which the display edits with its
+  // platform's own control, placed over the layer: its text, caret,
+  // selection, input methods, clipboard, and soft keyboard are the
+  // platform's. The layer draws what it draws as any other layer, such as
+  // the field's background; the control draws the text, above every
+  // layer. A field of KIND_NONE makes the layer no text field. Set whole,
+  // and never animated. A display without the feature "text-fields"
+  // ignores it.
+  TextField text_field = 20;
+}
+
+// A text field: see LayerProperties.text_field.
+message TextField {
+  enum Kind {
+    KIND_NONE = 0;
+    // One line; Enter submits.
+    KIND_SINGLE_LINE = 1;
+    // Lines that wrap at the layer's width; Enter starts a line.
+    KIND_MULTI_LINE = 2;
+    // Rich text whose value is Markdown, of the subset in protocol.md,
+    // which the display shows as styled text and changes with
+    // EditTextField.
+    KIND_RICH = 3;
+  }
+  Kind kind = 1;
+
+  // What the text is, which chooses a soft keyboard; a display does not
+  // refuse other text.
+  enum Purpose {
+    PURPOSE_TEXT = 0;
+    PURPOSE_NUMBER = 1;
+    PURPOSE_SEARCH = 2;
+    PURPOSE_EMAIL = 3;
+    PURPOSE_URL = 4;
+  }
+  Purpose purpose = 2;
+
+  // The text the app sets, at most 1 MiB, and the revision it sets it in.
+  // The display shows `value` only when `revision` is greater than any it
+  // has shown for the layer, so that an app which sends the value it
+  // last heard again, unchanged, never takes back what the user typed
+  // since. An app raises the revision when it changes the text itself.
+  string value = 3;
+  uint64 revision = 4;
+
+  // Shown, dimmed, while the field is empty; at most 1024 bytes.
+  string placeholder = 5;
+
+  // The text's font, color, and alignment, and the space between the
+  // layer's edges and the text, in logical pixels, at most 10,000.
+  Font font = 6;
+  Color color = 7;
+  HorizontalAlignment alignment = 8;
+  float padding_x = 9;
+  float padding_y = 10;
 }
 
 // An image that the display downloads; see LayerProperties.background_image.
@@ -787,14 +845,51 @@ message GestureBinding {
 // giving it to a layer takes it from the layer that had it. No layer has
 // it when a session starts.
 //
-// Only this operation moves the focus. The display never moves it by
-// itself, not even on a press: an app that focuses what the user presses
+// Only this operation moves the focus, but for a text field
+// (LayerProperties.text_field), which takes it when the user presses its
+// control and loses it when the control loses the platform's focus. The
+// display never moves it by itself otherwise, not even on a press: an app that focuses what the user presses
 // sends this operation when it hears the press. Removing the focused
 // layer leaves no layer focused. Whether the layer is displayed does not
 // matter.
 message SetKeyboardFocus {
   // The layer, or 0 for none. A layer that does not exist is invalid.
   uint32 layer_id = 1;
+}
+
+// Changes the rich text field `layer_id` (TextField.KIND_RICH) at its
+// selection, as the platform's own commands do, and records the change in
+// its undo history. A layer that is no rich text field is invalid; a
+// command this version does not know is ignored.
+message EditTextField {
+  uint32 layer_id = 1;
+  enum Command {
+    COMMAND_UNSPECIFIED = 0;
+    COMMAND_UNDO = 1;
+    COMMAND_REDO = 2;
+    // Turn the style on, or off if all the selection has it.
+    COMMAND_BOLD = 3;
+    COMMAND_ITALIC = 4;
+    COMMAND_UNDERLINE = 5;
+    COMMAND_STRIKETHROUGH = 6;
+    // Make the paragraphs of the selection of this style.
+    COMMAND_TITLE = 7;
+    COMMAND_HEADING = 8;
+    COMMAND_SUBHEADING = 9;
+    COMMAND_BODY = 10;
+    COMMAND_MONOSPACED = 11;
+    // Make the paragraphs of the selection items of this list, or take
+    // them out of it if they are already.
+    COMMAND_BULLETED_LIST = 12;
+    COMMAND_DASHED_LIST = 13;
+    COMMAND_NUMBERED_LIST = 14;
+    COMMAND_CHECKLIST = 15;
+    // Nest the list items of the selection one level deeper, or one
+    // less.
+    COMMAND_INDENT = 16;
+    COMMAND_OUTDENT = 17;
+  }
+  Command command = 2;
 }
 
 // ---------------------------------------------------------------------------
@@ -1096,6 +1191,33 @@ message TextSizeEvent {
 //
 // The display must not send, and the app must drop, an event that breaks
 // a limit given below.
+// What happened in the text field that a layer is (LayerProperties
+// .text_field).
+message TextFieldEvent {
+  uint32 layer_id = 1;
+  enum Kind {
+    KIND_UNSPECIFIED = 0;
+    // The user changed the text, or the selection. The display sends at
+    // most one a frame.
+    KIND_CHANGE = 1;
+    // The field took the keyboard focus, or lost it.
+    KIND_FOCUS = 2;
+    KIND_BLUR = 3;
+    // Enter in a single line.
+    KIND_SUBMIT = 4;
+  }
+  Kind kind = 2;
+  // The text now, at most 1 MiB, Markdown in a rich text field, and the
+  // last revision of the app's that the display showed before it.
+  string value = 3;
+  uint64 revision = 4;
+  // The selection, from its start to its end, counted in Unicode scalar
+  // values of a plain field's `value`; both are where the caret is when
+  // nothing is selected. 0 in a rich text field.
+  uint32 selection_start = 5;
+  uint32 selection_end = 6;
+}
+
 message KeyEvent {
   enum Phase {
     PHASE_UNSPECIFIED = 0;

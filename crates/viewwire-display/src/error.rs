@@ -47,12 +47,15 @@ pub enum Error {
     /// An image path does not start with a single "/", is too long, or
     /// contains a disallowed character.
     InvalidImageUrl,
+    /// An `EditTextField` names a layer that is no rich text field.
+    NotARichTextField(u32),
 }
 
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Error::ZeroLayerId => write!(f, "layer ID 0 is not valid"),
+            Error::NotARichTextField(id) => write!(f, "layer {id} is no rich text field"),
             Error::UnknownLayer(id) => write!(f, "layer {id} does not exist"),
             Error::DuplicateChild(id) => write!(f, "layer {id} is listed twice"),
             Error::Cycle(id) => write!(f, "layer {id} would become its own ancestor"),

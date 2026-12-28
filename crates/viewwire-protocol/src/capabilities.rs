@@ -23,6 +23,9 @@ pub const POINTER_BUTTONS: &str = "pointer-buttons";
 /// The display sends wheel events to layers that ask for them with
 /// `wheel_events`.
 pub const WHEEL_EVENTS: &str = "wheel-events";
+/// Edits layers that set `text_field` with the platform's own
+/// controls, and sends `TextFieldEvent`s.
+pub const TEXT_FIELDS: &str = "text-fields";
 
 /// The most feature names in `Capabilities.features`.
 pub const MAX_FEATURES: usize = 64;
