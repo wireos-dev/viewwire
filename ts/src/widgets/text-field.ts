@@ -91,7 +91,6 @@ const PADDING = { x: 10, y: 8 } as const;
  * typed, as when the app clears a field after a submit.
  */
 export class TextField<Msg> implements WidgetView<Msg> {
-  readonly kind: TextFieldKind;
   readonly options: TextFieldOptions<Msg>;
   /** The text, as the app last gave it or the display last sent it. */
   private value: string;
@@ -102,7 +101,12 @@ export class TextField<Msg> implements WidgetView<Msg> {
   constructor(text: string, options: TextFieldOptions<Msg> = {}) {
     this.value = text;
     this.options = options;
-    this.kind = options.kind ?? "singleLine";
+  }
+
+  /** What the field is; a field that becomes another kind as the app's
+   * view changes is shown as that kind. */
+  get kind(): TextFieldKind {
+    return this.options.kind ?? "singleLine";
   }
 
   /** The text, as the app last gave it or the user last typed it. */

@@ -132,3 +132,27 @@ test("commands focus a field and format rich text", () => {
   bench.typeInto("Title", "!focus");
   expect(bench.display.keyboardFocus).toBe(bench.field("Title").layer);
 });
+
+test("a field that becomes another kind is shown as that kind", () => {
+  let rich = false;
+  const app: App<never> = {
+    update() {},
+    view: () =>
+      element(new Column(), {
+        children: [
+          element(
+            new TextField<never>(rich ? "# Note" : "", {
+              kind: rich ? "rich" : "singleLine",
+            }),
+          ),
+        ],
+      }),
+  };
+  const bench = new Bench(app);
+  expect(bench.fields().map((field) => field.kind)).toEqual(["SingleLine"]);
+  rich = true;
+  bench.resize(800, 500);
+  expect(bench.fields().map((field) => [field.kind, field.value])).toEqual([
+    ["Rich", "# Note"],
+  ]);
+});
