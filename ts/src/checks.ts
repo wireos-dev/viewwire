@@ -22,6 +22,7 @@ const MAX_LIGHT_STRENGTH = 10;
 const MAX_SHININESS = 1000;
 const MAX_GRADIENT_STOPS = 8;
 const MAX_LENS_STRENGTH = 0.9;
+const MAX_BACKDROP_BLUR = 100;
 const MAX_TEXT_BYTES = 4096;
 const MAX_FAMILY_BYTES = 64;
 const MAX_FONT_SIZE = 1024;
@@ -96,6 +97,9 @@ export function checkProps(props: LayerProperties): void {
         within("lens radius", radius, 0, 1);
       }
     }
+  }
+  if (props.backdropBlur !== undefined) {
+    within("backdrop blur", props.backdropBlur, 0, MAX_BACKDROP_BLUR);
   }
   if (props.backgroundImage) {
     const path = props.backgroundImage.url;

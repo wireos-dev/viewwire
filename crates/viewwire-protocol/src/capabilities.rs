@@ -26,6 +26,8 @@ pub const WHEEL_EVENTS: &str = "wheel-events";
 /// Edits layers that set `text_field` with the platform's own
 /// controls, and sends `TextFieldEvent`s.
 pub const TEXT_FIELDS: &str = "text-fields";
+/// Blurs what is drawn beneath layers that set `backdrop_blur`.
+pub const BACKDROP_BLUR: &str = "backdrop-blur";
 
 /// The most feature names in `Capabilities.features`.
 pub const MAX_FEATURES: usize = 64;

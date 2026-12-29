@@ -2079,3 +2079,64 @@ worth nothing. So this is option 1: a platform control over the canvas.
   as the browser copies the item; and the browser's `execCommand`,
   which is deprecated but the only one that edits with undo, may
   change. Both are for later.
+
+## 32. Frosted glass blurs the backdrop, not the subtree
+
+**Decided:** 2026-12-29, for WireOS 0.7.2: frosted glass, and not glass
+that bends what lies behind it.
+
+### Context
+
+The system menu, which the system UI draws over the app in front, the
+launcher's open folder over the home screen, and the bar over every app
+should look like frosted glass: what lies behind each shows through,
+blurred, under a translucent tint. Design decision 6 made effects that
+read pixels apply to a layer's own subtree, and planned a blur among them.
+A subtree does not contain what lies behind it, which here is often
+another app's.
+
+### Decision
+
+- **`backdrop_blur`, a layer property,** blurs with a Gaussian everything
+  drawn before the layer into the same image, the screen or the image of
+  the nearest ancestor with a subtree effect, and draws it in the layer's
+  frame, rounded corners, and clips, under its background. Its radius is
+  from 0 to 100 logical pixels and animates. It does not affect hit
+  testing. Displays that do it name the feature `backdrop-blur`.
+- **Its cost is bounded.** The region is shrunk by an integer factor
+  before the Gaussian, so the passes read a bounded number of texels per
+  pixel whatever the radius; a frame blurs at most 16 backdrops, and a
+  display may draw more without their blur.
+- **No blur subtree effect** for now: nothing needs one.
+- **Only blur.** Effects that move what lies behind a layer, such as
+  refraction, are not added while Apple's patents on such materials stand.
+- The details are in [backdrop-blur.md](backdrop-blur.md).
+
+### Rationale
+
+- Frosted glass is defined by what is behind it. Only the display has
+  every app's layers at hand, and it never gives their pixels to the app
+  that asks for the blur.
+- Decision 6 avoided the backdrop because the result depends on drawing
+  order and unrelated layers. A blur is a low-pass filter: what shows
+  through is meant to be vague, so that dependence does no harm here,
+  while it would for a lens.
+- Shrinking before blurring is what every frosted-glass implementation
+  does; it makes a large radius cheaper than a small one at full size.
+
+### Alternatives considered
+
+| Alternative | Why not |
+|---|---|
+| A blur subtree effect, as decision 6 planned | Cannot blur another app's layers, or the home screen under a folder without a copy of it |
+| Apps draw a blurred copy of their own background | Works only for what the app draws itself, and costs a second copy of the background |
+| A full-resolution Gaussian | Its cost grows with the radius |
+| Refraction, as Liquid Glass | Apple's patents |
+
+### Consequences
+
+- What a frosted layer shows depends on what is drawn before it; a layer
+  that should not show through glass is drawn after it.
+- Each blurred layer splits the pass it is drawn in, and costs a copy of
+  its region and three small passes.
+- Decision 6 stands for effects that move pixels.

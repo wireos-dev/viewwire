@@ -16,6 +16,7 @@ const MAX_LIGHT_STRENGTH: f32 = 10.0;
 const MAX_SHININESS: f32 = 1000.0;
 const MAX_GRADIENT_STOPS: usize = 8;
 const MAX_LENS_STRENGTH: f32 = 0.9;
+const MAX_BACKDROP_BLUR: f32 = 100.0;
 const MAX_TEXT_BYTES: usize = 4096;
 const MAX_FAMILY_BYTES: usize = 64;
 const MAX_FONT_SIZE: f32 = 1024.0;
@@ -96,6 +97,9 @@ pub(crate) fn props(props: &v1::LayerProperties) {
             }
             None => {}
         }
+    }
+    if let Some(radius) = props.backdrop_blur {
+        within("backdrop blur", radius, 0.0, MAX_BACKDROP_BLUR);
     }
     if let Some(image) = &props.background_image {
         let path = image.url.as_str();
@@ -261,6 +265,12 @@ mod tests {
     #[should_panic(expected = "lens strength")]
     fn a_lens_too_strong() {
         SceneProxy::new().create_layer(Props::new().subtree_effect(SubtreeEffect::lens(0.95)));
+    }
+
+    #[test]
+    #[should_panic(expected = "backdrop blur")]
+    fn a_backdrop_blur_too_large() {
+        SceneProxy::new().create_layer(Props::new().backdrop_blur(101.0));
     }
 
     #[test]

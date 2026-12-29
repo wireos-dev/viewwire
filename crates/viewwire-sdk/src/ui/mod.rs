@@ -88,6 +88,10 @@ pub struct Props {
     ///
     /// [`SceneGraphApp::text_field`]: crate::SceneGraphApp::text_field
     pub text_field: Option<v1::TextField>,
+    /// Blurs what is drawn beneath the layer, inside its frame, for
+    /// frosted glass: the radius in logical pixels, from 0 to 100; 0
+    /// removes the blur.
+    pub backdrop_blur: Option<f32>,
 }
 
 impl Props {
@@ -212,6 +216,11 @@ impl Props {
         self
     }
 
+    pub fn backdrop_blur(mut self, radius: f32) -> Self {
+        self.backdrop_blur = Some(radius);
+        self
+    }
+
     fn into_message(self) -> LayerProperties {
         let message = LayerProperties {
             frame: self.frame,
@@ -234,6 +243,7 @@ impl Props {
             suppress_context_menu: self.suppress_context_menu,
             wheel_events: self.wheel_events,
             text_field: self.text_field,
+            backdrop_blur: self.backdrop_blur,
         };
         crate::checks::props(&message);
         message
@@ -624,7 +634,7 @@ fn assert_animatable(props: &Props) {
 }
 
 /// Which properties a message sets.
-fn present(props: &LayerProperties) -> [bool; 20] {
+fn present(props: &LayerProperties) -> [bool; 21] {
     [
         props.frame.is_some(),
         props.opacity.is_some(),
@@ -646,6 +656,7 @@ fn present(props: &LayerProperties) -> [bool; 20] {
         props.suppress_context_menu.is_some(),
         props.wheel_events.is_some(),
         props.text_field.is_some(),
+        props.backdrop_blur.is_some(),
     ]
 }
 

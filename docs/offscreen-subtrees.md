@@ -1,6 +1,6 @@
 # Offscreen subtrees and subtree effects
 
-**Status:** Lens implemented; blur planned\
+**Status:** Lens implemented\
 **Date:** 2026-12-20
 
 This document specifies how a layer can have its subtree rendered into an
@@ -80,7 +80,6 @@ SubtreeEffect subtree_effect = 14;
 message SubtreeEffect {
   oneof kind {
     LensEffect lens = 1;
-    // Planned: BlurEffect blur = 2;
   }
 }
 ```
@@ -142,16 +141,9 @@ d                                   for r >= 1
 The mapping is continuous at the rim, so the lens has no visible edge of
 its own: its shape comes from the layers drawn over it.
 
-#### Blur (planned)
-
-A Gaussian blur of the image, for frosted glass.
-
-| Field | Type | Default | Meaning |
-|---|---|---|---|
-| `radius` | float, logical pixels, 0 to 100 | 0 | The standard deviation is half the radius, as for shadows |
-
-The image is extended past the frame by the blur's reach before it is
-clipped, so that edges fade instead of darkening.
+Frosted glass is not a subtree effect: it blurs what lies behind a
+layer, which its subtree does not contain. See
+[backdrop-blur.md](backdrop-blur.md).
 
 ## Rendering
 
@@ -196,8 +188,6 @@ rasterized at that scale.
 - Both use ports of the same shader: the image is one more kind of quad,
   which samples its texture through the lens and is clipped to the frame's
   rounded corners.
-- A blur, when implemented, is two more passes over the texture, horizontal
-  and vertical.
 
 ### Cost
 

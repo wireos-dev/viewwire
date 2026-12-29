@@ -460,6 +460,25 @@ export declare type LayerProperties = Message<"viewwire.v1.LayerProperties"> & {
    * @generated from field: viewwire.v1.TextField text_field = 20;
    */
   textField?: TextField | undefined;
+
+  /**
+   * Blurs what is drawn beneath the layer, inside its frame and rounded
+   * corners, for frosted glass: a Gaussian blur, with a standard deviation
+   * of half this radius, in logical pixels, of everything drawn before the
+   * layer into the same image (the screen, or the image of the nearest
+   * ancestor with a subtree effect), drawn over it beneath the layer's
+   * background, with the layer's opacity and clips. The radius is scaled
+   * with the layer on screen. It does not affect hit testing, and the
+   * layer's blend mode does not apply to it. A display may draw a layer
+   * without the blur when a frame has more blurred layers than it can
+   * afford; it then draws the rest of the layer as usual. Must be from 0
+   * to 100. Can be animated. A display without the feature
+   * "backdrop-blur" ignores it.
+   * Default: 0, no blur.
+   *
+   * @generated from field: optional float backdrop_blur = 21;
+   */
+  backdropBlur?: number | undefined;
 };
 
 /**

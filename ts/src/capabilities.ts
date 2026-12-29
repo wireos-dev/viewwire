@@ -34,6 +34,8 @@ export const Feature = {
   /** The display edits layers that set `textField` with its platform's
    * own controls, and sends text field events. */
   TEXT_FIELDS: "text-fields",
+  /** The display blurs what is beneath layers that set `backdropBlur`. */
+  BACKDROP_BLUR: "backdrop-blur",
 } as const;
 
 export const MAX_FEATURES = 64;

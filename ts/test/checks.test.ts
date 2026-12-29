@@ -42,6 +42,10 @@ test("a lens too strong", () => {
   expect(create({ subtreeEffect: lens(0.95) })).toThrow("lens strength");
 });
 
+test("a backdrop blur too large", () => {
+  expect(create({ backdropBlur: 101 })).toThrow("backdrop blur");
+});
+
 test("a color too bright", () => {
   expect(create({ backgroundColor: rgba(17, 0, 0, 1) })).toThrow(
     "background color",
@@ -139,6 +143,7 @@ test("the display accepts the values at the limits", () => {
     },
     subtreeEffect: { kind: "lens", strength: 0.9, radius: [1, 1] },
     backgroundImage: `/${"a".repeat(2047)}`,
+    backdropBlur: 100,
   });
   ui.setRoot(layer);
   apply(ui, new Display());

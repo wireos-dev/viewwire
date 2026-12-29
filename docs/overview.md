@@ -41,6 +41,8 @@ WebGPU and HDR.
 
 - [Offscreen subtrees and subtree effects](offscreen-subtrees.md), such as
   the glass lens on the launcher's icons
+- [Backdrop blur](backdrop-blur.md): frosted glass over what is drawn
+  beneath a layer
 - [Direct manipulation](direct-manipulation.md): moving layers with the
   finger on the display, without a round trip
 - [Improving the widgets](widget-roadmap.md): what current UI frameworks

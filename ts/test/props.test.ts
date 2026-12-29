@@ -57,9 +57,10 @@ test("every property reaches the wire", () => {
     suppressContextMenu: true,
     wheelEvents: true,
     textField: { kind: "rich", value: "# Hi", revision: 2, paddingX: 4 },
+    backdropBlur: 20,
   };
   expect(present(everything).every(Boolean)).toBe(true);
-  expect(present(everything).length).toBe(20);
+  expect(present(everything).length).toBe(21);
   const message = sent(everything);
   expect(message.frame).toMatchObject(rect(1, 2, 3, 4));
   expect(message.text?.content).toBe("Hi");
@@ -77,6 +78,7 @@ test("every property reaches the wire", () => {
   expect(message.clipsChildren).toBe(true);
   expect(message.suppressContextMenu).toBe(true);
   expect(message.wheelEvents).toBe(true);
+  expect(message.backdropBlur).toBe(20);
 });
 
 test("what properties are set can be compared", () => {

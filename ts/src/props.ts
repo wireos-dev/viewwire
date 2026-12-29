@@ -86,6 +86,10 @@ export interface Props {
    * `SceneGraphApp.textField` and the widget that owns the layer. Cannot
    * be animated. */
   readonly textField?: TextField;
+  /** Blurs what is drawn beneath the layer, inside its frame, for frosted
+   * glass: the radius in logical pixels, from 0 to 100; 0 removes the
+   * blur. A display without the feature `backdrop-blur` ignores it. */
+  readonly backdropBlur?: number;
 }
 
 /** Every property, in the order of the protocol's fields. */
@@ -110,6 +114,7 @@ const KEYS = [
   "suppressContextMenu",
   "wheelEvents",
   "textField",
+  "backdropBlur",
 ] as const satisfies readonly (keyof Props)[];
 
 /** What a look or a gesture binding may set. */
@@ -177,6 +182,7 @@ export function propsMessage(props: Props): LayerProperties {
     suppressContextMenu: props.suppressContextMenu,
     wheelEvents: props.wheelEvents,
     textField: props.textField && textFieldMessage(props.textField),
+    backdropBlur: props.backdropBlur,
   });
   checkProps(message);
   return message;

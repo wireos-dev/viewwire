@@ -52,7 +52,7 @@ There are seven operations:
 A layer is a rectangle in a tree. It is identified by a 32-bit ID chosen by
 the app; ID 0 is not a valid layer.
 
-A layer has sixteen visual properties and three for input, grouped in
+A layer has seventeen visual properties and three for input, grouped in
 `LayerProperties`:
 
 | Property | Type | Default | Meaning |
@@ -77,6 +77,7 @@ A layer has sixteen visual properties and three for input, grouped in
 | `suppress_context_menu` | bool | false | Whether the platform's context menu is kept away over the layer and its descendants ([Buttons and modifiers](#buttons-and-modifiers)) |
 | `wheel_events` | bool | false | Whether a wheel over the layer and its descendants is sent to the app instead of moving gesture values ([The wheel](#the-wheel)) |
 | `text_field` | TextField | none | Makes the layer a text field, which the display edits with its platform's own control ([Text fields](#text-fields)) |
+| `backdrop_blur` | float, 0 to 100 | 0 | Blurs what is drawn beneath the layer, inside its frame, for frosted glass ([Backdrop blur](#backdrop-blur)) |
 
 Every property is optional in the message. `SetLayer` uses this to send only
 what changed: a property that is absent takes its default when the layer is
@@ -547,6 +548,40 @@ An effect animates only between two effects of the same kind. A
   layer on screen and one more draw of it. Plain layers stay single-pass.
   The full design is in [offscreen-subtrees.md](offscreen-subtrees.md).
 
+### Backdrop blur
+
+A layer with `backdrop_blur` above 0 is frosted glass: the display blurs
+what is drawn beneath it and shows that inside the layer's frame. It
+takes everything drawn before the layer into the same image, the screen,
+or the image of the nearest ancestor with a subtree effect, blurs it with
+a Gaussian whose standard deviation is half the radius, and draws it in
+the frame, with the layer's transform, rounded corners, clips, and
+opacity, after the layer's shadow and before its background. A
+translucent background color then tints the glass. The radius is in
+logical pixels of the layer, from 0 to 100, so it grows with the layer's
+scale on screen, and it animates as a number.
+
+- **Normal blending.** The blur ignores the layer's blend mode.
+- **Hit testing is unchanged.**
+- **The edges** of the image read from are extended, so the blur does not
+  darken toward them.
+- **Optional.** A display draws a layer without its blur when a frame
+  has more blurred layers than it can afford (the web display blurs 16),
+  and a display without the feature `backdrop-blur` ignores the property.
+  An app keeps text on glass readable without the blur too, with a
+  background that is opaque enough.
+
+#### Design notes
+
+- **The backdrop, not the subtree.** Unlike a subtree effect, the result
+  depends on what was drawn before the layer, even by another app, such
+  as the app beneath the system menu. A blur hides detail by design, so
+  that does no harm; effects that move pixels stay subtree effects. The
+  app never sees the pixels.
+- **Bounded cost.** The display shrinks the region before blurring it, so
+  a large radius costs no more than a small one. The full design is in
+  [backdrop-blur.md](backdrop-blur.md).
+
 ## The scene graph
 
 The scene graph is a tree of layers. Its structure is defined only by each
@@ -610,7 +645,7 @@ transform, shadow, light, or gradient. `text`, `backface_visible`,
 `blend_mode`, `background_image`, `pointer_transparent`, and
 `clips_children` cannot be animated; `text_color`,
 `child_perspective`, `shadow`, `child_light`, `corner_radius`,
-`background_gradient`, and `subtree_effect` can, though a light only
+`background_gradient`, `subtree_effect`, and `backdrop_blur` can, though a light only
 between two lights, a gradient
 only between two of the same form, and an effect only between two of the
 same kind.
@@ -912,6 +947,7 @@ The following are invalid:
   bytes, or contains anything other than printable ASCII without spaces and
   backslashes
 - A lens strength outside 0 to 0.9, or a lens radius outside 0 to 1
+- A `backdrop_blur` outside 0 to 100
 - An `Animate` of `subtree_effect` whose start or target is no effect, or
   whose start and target differ in kind
 - Text content longer than 4096 bytes
@@ -1352,6 +1388,7 @@ supports it:
 | `pointer-buttons` | Reports every button with `button` and `buttons`, and the modifiers, with each pointer event, and honors `suppress_context_menu` ([Buttons and modifiers](#buttons-and-modifiers)) |
 | `wheel-events` | Sends `WheelEvent`s to layers that set `wheel_events` ([The wheel](#the-wheel)) |
 | `text-fields` | Edits layers that set `text_field` with its platform's controls, applies `EditTextField`, and sends `TextFieldEvent`s ([Text fields](#text-fields)) |
+| `backdrop-blur` | Blurs what is beneath layers that set `backdrop_blur` ([Backdrop blur](#backdrop-blur)) |
 
 A name the app does not know comes from a newer display, and is
 ignored. A display that sends no `Capabilities` is older than them, and
