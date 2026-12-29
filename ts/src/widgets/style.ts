@@ -31,6 +31,7 @@ const ANIMATED = [
   "childPerspective",
   "shadow",
   "cornerRadius",
+  "backdropBlur",
 ] as const satisfies readonly (keyof Props)[];
 
 /** The properties that cannot be animated, or animate only between

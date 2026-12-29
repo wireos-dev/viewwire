@@ -14,7 +14,8 @@ export interface Drawn {
     | "image"
     | "text"
     | "beginOffscreen"
-    | "endOffscreen";
+    | "endOffscreen"
+    | "backdrop";
   /** `[x, y, width, height]` on the screen. */
   rect?: [number, number, number, number];
   cornerRadius?: number;
@@ -44,6 +45,9 @@ export interface Drawn {
   fontSize?: number;
   url?: string;
   opacity?: number;
+  /** Of a blurred backdrop: the standard deviation of the blur, in
+   * logical pixels on the screen. */
+  sigma?: number;
 }
 
 /** A gesture value that a pointer or a wheel changed on the display, as

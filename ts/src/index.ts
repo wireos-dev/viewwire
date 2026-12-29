@@ -104,6 +104,20 @@ export {
 export { Commands } from "./widgets/commands.ts";
 export { DRAG_SLOP, Drag, type DragChange } from "./widgets/drag.ts";
 export {
+  FROSTED_BLUR,
+  FROSTED_TINT,
+  type FrostedOptions,
+  GLOSS_FOLLOW,
+  GLOSS_LENS_STRENGTH,
+  GLOSS_RELEASE,
+  GLOSS_REST_LIGHT,
+  Gloss,
+  type GlossOptions,
+  SHINE_PERIOD_MS,
+  frosted,
+  glossReflection,
+} from "./widgets/glass.ts";
+export {
   Cell,
   Grid,
   GridLayout,
