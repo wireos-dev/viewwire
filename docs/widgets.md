@@ -232,22 +232,41 @@ view.
 
 Layout computes in double precision, except where an integer number of
 pixels or a value the display reports back depends on it: a label's
-estimated size, a scroll view's offset, and the particles are computed
+size, a scroll view's offset, and the particles are computed
 in single precision, the precision of the protocol's numbers.
 
-### Text has no measured size yet
+### Text is measured by the display
 
 The display lays out text with its own fonts, and the app, which has
 no fonts (principle 1), cannot know how wide a string will be. A `Label`
-whose width is `"fit"` needs that width. For now:
+whose width is `"fit"` needs that width, and so does a `Button`. Both
+ask the display to report the size of their text
+([design decision 28](design-decisions.md#28-the-display-reports-the-size-of-text-that-asks-for-it)):
 
-- A label's height is known: one line of its font size.
-- A label's `Fit` width is an estimate from the font size and the number
-  of characters, which the display's alignment hides when the estimate is
-  close. Labels whose width matters, such as the calculator's readout,
-  fill their space or take a fixed width instead.
+- Until the first report, and on a display that does not report, the
+  width is an estimate from the font size and the number of
+  characters, and the height one line, 1.25 times the font size.
+- When a report arrives, the widget that owns the layer takes its width,
+  rounded up to a whole pixel, and its height if that is taller than
+  the line, and the tree is laid out again. A report that does not
+  change the size lays out nothing, and a report for a layer that is
+  gone is dropped.
+- When the text changes, the size reported last stays until the
+  display reports the new text's, which it does only if the size
+  differs: so the last report is right once the display has applied
+  what the app sent, and the size is that of the old text in between.
+- Each widget keeps one size, its last report, so what is stored is
+  bounded by the widgets of the tree.
+- Layout cannot loop on reports: the size of a text depends on its
+  content and its font, not on the frame it is laid out in, so laying
+  out again sends no new text and brings no new report. A widget that
+  changes its text by its frame, such as one that shortens it to fit,
+  must stop on its own.
 
-This is the first of the [open questions](#open-questions) below.
+The first frame shows the estimate, so a label may change size a
+round trip after it appears. Labels whose width must not move at all,
+such as the calculator's readout, fill their space or take a fixed
+width.
 
 ## Input
 
@@ -639,8 +658,9 @@ repository's history, last in version 0.3.0.
    [design decision 21](design-decisions.md#21-the-app-lays-out-widgets)
    has since chosen (b), and
    [design decision 28](design-decisions.md#28-the-display-reports-the-size-of-text-that-asks-for-it)
-   built it as reports the display sends for text that asks, which no
-   widget uses yet.
+   built it as reports the display sends for text that asks, which
+   `Label` and `Button` use
+   ([above](#text-is-measured-by-the-display)).
 2. **Positions under transforms.** Should pointer positions be
    translated through 3D transforms, so a rotated card gets positions on
    its own surface? The display hit-tests through transforms already; it

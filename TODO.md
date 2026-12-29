@@ -109,11 +109,11 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
   pointer capture, hover, and messages; stacks, rows, columns, grids,
   labels, images, buttons, particles, app views, and layers. (P1)
 - [x] Dragging (`Drag`), with `Slider` and `Toggle`. (P1)
-- [ ] `Label` and the other widgets with text lay out by text size
-  reports instead of estimates
-  ([design decision 28](docs/design-decisions.md#28-the-display-reports-the-size-of-text-that-asks-for-it)),
-  and the jump from estimate to report is smoothed, for example by
-  keeping the old size or hiding the text until the first report. (P1)
+- [x] `Label` and `Button` lay out by text size reports instead of
+  estimates
+  ([design decision 28](docs/design-decisions.md#28-the-display-reports-the-size-of-text-that-asks-for-it)). (P1)
+- [ ] The jump from estimate to report is smoothed, for example by
+  hiding a label's text until its first report. (P2)
 - [ ] Decide which widgets let presses through by default: today each
   widget that covers others sets `pointer_transparent` itself
   ([open points](docs/scene-graph.md#open-points)). (P1)

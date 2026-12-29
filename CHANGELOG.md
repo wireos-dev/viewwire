@@ -9,6 +9,23 @@ a one-line summary.
 
 ## [Unreleased]
 
+### Fixed
+
+- `Label` and `Button` are as wide as the display measures their text,
+  not as an estimate of 0.55 em a character, which cut off text in
+  wider fonts, such as `⌘0` in a Mac's: each asks with `reportSize`,
+  keeps the last `TextSizeEvent` of its layer, and is laid out again
+  when it changes, with the estimate until the first report and on a
+  display that does not report
+  ([widgets](docs/widgets.md#text-is-measured-by-the-display)).
+
+### Added
+
+- `Bench.advance(cluster, ems)` gives a grapheme cluster an advance of
+  its own in the bench's fonts, as another display's may, and
+  `Bench.reportsTextSizes` stands for a display that does not report,
+  so that apps' tests can check layout by measured text.
+
 ## [0.8.1] - 2026-12-29
 
 The round-trip time, measured with a ping of the protocol, and a text

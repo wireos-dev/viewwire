@@ -1,6 +1,7 @@
 // Labels: one line of text.
 
 import { type Transition, checkTransition } from "../animation.ts";
+import type { TextSizeEvent } from "../app.ts";
 import type { LayerId } from "../layer-id.ts";
 import type { SceneProxy } from "../scene-proxy.ts";
 import {
@@ -11,7 +12,12 @@ import {
 } from "../text.ts";
 import { type Color, hex, sameColor } from "../values.ts";
 import { type Size, size } from "./layout.ts";
-import { type Borrowed, WidgetMut, type WidgetView } from "./widget.ts";
+import {
+  type Borrowed,
+  type EventCx,
+  WidgetMut,
+  type WidgetView,
+} from "./widget.ts";
 
 /** The width of an average character, as a share of the font size. The
  * app cannot measure text, since only the display has the fonts, so a
@@ -35,6 +41,48 @@ export function estimate(text: string, font: Font): Size {
   );
 }
 
+/**
+ * The size of a widget's line of text: the estimate until the display
+ * reports the size it laid the text out at, and the last report after
+ * that.
+ *
+ * The last report is right once the display has applied what the app
+ * sent, since the display reports again whenever the size differs from
+ * the last report (see `TextSizeEvent`). So it is kept when the text
+ * changes, and a report that describes text replaced since is followed
+ * by one for the new text, if its size differs. Between a change and
+ * its report, the size is that of the text before. Only the width is
+ * taken whole, rounded up to a whole pixel as an estimate is; the
+ * height stays the estimated line, unless the display's is taller, so
+ * that rows do not move by a fraction of a pixel when reports come.
+ */
+export class MeasuredText {
+  private reported: Size | undefined;
+
+  /** The size of `text` in `font`. */
+  size(text: string, font: Font): Size {
+    const estimated = estimate(text, font);
+    const { reported } = this;
+    if (!reported) {
+      return estimated;
+    }
+    return size(reported.width, Math.max(estimated.height, reported.height));
+  }
+
+  /** Takes a report of the text's size, and returns whether the size
+   * changed, so that the widget is laid out again. */
+  heard(event: TextSizeEvent): boolean {
+    const width = Math.ceil(event.width);
+    const height = Math.ceil(event.height);
+    const { reported } = this;
+    if (reported?.width === width && reported.height === height) {
+      return false;
+    }
+    this.reported = size(width, height);
+    return true;
+  }
+}
+
 /** Whether two fonts ask for the same font, with what they leave out
  * filled in. */
 export function sameFont(a: Font, b: Font): boolean {
@@ -56,15 +104,19 @@ export interface LabelOptions {
  * One line of text.
  *
  * The display lays the text out in the label's frame with its own fonts.
- * Its height fits one line; its width, when it fits its content, is only
- * an estimate, so a label whose width matters should fill its space or
- * have a fixed width, and be aligned within it.
+ * Its height fits one line. Its width, when it fits its content, is an
+ * estimate at first; the label asks the display for the size of its
+ * text, and once the display reports it the label is as wide as the
+ * text is, and laid out again. A display that does not report leaves
+ * the estimate.
  */
 export class Label implements WidgetView<never> {
   readonly text: string;
   readonly font: Font;
   readonly alignment: HorizontalAlignment;
   readonly color: Color;
+  /** The size of the text, once the label is in a tree. */
+  private readonly measured = new MeasuredText();
 
   /** Black text in the default font, aligned to the left, unless
    * `options` say otherwise. */
@@ -78,7 +130,8 @@ export class Label implements WidgetView<never> {
   /** The text as the label's layer shows it. */
   get content(): Text {
     const { text, font, alignment } = this;
-    return { content: text, font, horizontalAlignment: alignment };
+    const horizontalAlignment = alignment;
+    return { content: text, font, horizontalAlignment, reportSize: true };
   }
 
   mount(ui: SceneProxy, layer: LayerId): void {
@@ -86,7 +139,13 @@ export class Label implements WidgetView<never> {
   }
 
   measure(): Size {
-    return estimate(this.text, this.font);
+    return this.measured.size(this.text, this.font);
+  }
+
+  textSize(cx: EventCx<never>, event: TextSizeEvent): void {
+    if (event.layer === cx.layer && this.measured.heard(event)) {
+      cx.requestLayout();
+    }
   }
 
   edit(borrowed: Borrowed<Label>): LabelMut {

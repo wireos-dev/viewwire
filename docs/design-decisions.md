@@ -1750,7 +1750,9 @@ open question 5. Widgets estimate text sizes until then.
   widget hears the reports of its own layers in its `textSize` method.
 - **No widget uses it yet.** `Label` still estimates; making it use
   reports is the next step ([TODO](../TODO.md#widgets)), and the jump
-  from estimate to report that it causes is to be solved then.
+  from estimate to report that it causes is to be solved then. (Since
+  0.8.2, `Label` and `Button` lay out by reports, and the jump is
+  accepted; see [widgets](widgets.md#text-is-measured-by-the-display).)
 - **The feature is named `text-size-reports`.**
 
 This supersedes the batch query of decision 21: the app does not ask

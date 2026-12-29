@@ -40,7 +40,7 @@ Four problems follow:
 | B | Fixed-pitch text: the display places each cluster on a grid of cells | Adopted, for monospaced text only |
 | C | Fonts shipped with the display | Not done: the download grows too much |
 | D | A font file the app names, downloaded by the display | Not done for now: a font parser is attack surface |
-| E | The display reports the size of text that asks | Adopted, with no widget using it yet |
+| E | The display reports the size of text that asks | Adopted, and `Label` and `Button` lay out by it |
 | F | The app shapes text and sends glyph IDs | Not done: the same problem as D |
 | G | The app asks the display to measure, and waits for the answer | Rejected |
 
@@ -153,11 +153,15 @@ embedded app hears only those of its own layers.
   size a frame or two after it appears; layout must not depend on a
   report to be correct. The display measures every text that asks,
   once, which is bounded by the scene's limits.
-- **Status: adopted, with no widget using it yet.** `Label` still
-  estimates. Making it use reports is the next step
-  ([TODO](../TODO.md#widgets)); the visible jump from estimate to report
-  is accepted for now and can be smoothed later, for example by keeping
-  a label hidden or its old size until the first report.
+- **Status: adopted.** `Label` and `Button` ask for the size of their
+  text and lay out by the last report, with the estimate until the
+  first one ([widgets](widgets.md#text-is-measured-by-the-display)).
+  The visible jump from estimate to report, a round trip after a label
+  appears, is accepted for now and can be smoothed later, for example
+  by keeping a label hidden until the first report
+  ([TODO](../TODO.md#widgets)). It was seen first in WireOS's system
+  menu on a Mac in Chrome, whose `⌘` is nearly an em wide: a shortcut
+  `⌘0` estimated at 0.55 em a character was cut after the `⌘`.
 
 ### F. The app shapes text
 

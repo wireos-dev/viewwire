@@ -30,7 +30,9 @@ the survey found them before views; the first is now mostly solved:
    an operation, so sending only diffs is up to the app.
 3. **Text has no measured size** ([widgets, open question 1](widgets.md#open-questions)),
    so every layout that depends on content, such as wrapping or buttons
-   as wide as the widest, is approximate.
+   as wide as the widest, is approximate. (Since 0.8.2, labels and
+   buttons take their widths from
+   [the display's reports](widgets.md#text-is-measured-by-the-display).)
 4. **Every layout change propagates to the root**: there are no layout
    boundaries.
 5. **A scroll view holds all its rows.** The List demo mounts 60 buttons;

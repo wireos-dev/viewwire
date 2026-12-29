@@ -1,6 +1,7 @@
 // Buttons: text that sends a message when tapped.
 
 import { type Transition, checkTransition } from "../animation.ts";
+import type { TextSizeEvent } from "../app.ts";
 import { EASE_IN_OUT, EASE_OUT } from "../easing.ts";
 import type { LayerId } from "../layer-id.ts";
 import { Look } from "../look.ts";
@@ -8,7 +9,7 @@ import type { SceneProxy } from "../scene-proxy.ts";
 import { type Font, HorizontalAlignment, type Text } from "../text.ts";
 import { type Color, sameColor } from "../values.ts";
 import { Gloss } from "./glass.ts";
-import { estimate, sameFont } from "./label.ts";
+import { MeasuredText, sameFont } from "./label.ts";
 import { Insets, type Size, size } from "./layout.ts";
 import { Press } from "./press.ts";
 import {
@@ -90,6 +91,8 @@ export class Button<Msg> implements WidgetView<Msg> {
   glass: Gloss | undefined;
   /** The size the button was last placed at. */
   private placed: Size = size(0, 0);
+  /** The size of the text, as the display reports it once it does. */
+  private readonly measured = new MeasuredText();
 
   constructor(
     text: string,
@@ -123,7 +126,8 @@ export class Button<Msg> implements WidgetView<Msg> {
   /** The text as the button's layer shows it. */
   get content(): Text {
     const horizontalAlignment = HorizontalAlignment.CENTER;
-    return { content: this.text, font: this.font, horizontalAlignment };
+    const { text: content, font } = this;
+    return { content, font, horizontalAlignment, reportSize: true };
   }
 
   mount(ui: SceneProxy, layer: LayerId): void {
@@ -147,11 +151,18 @@ export class Button<Msg> implements WidgetView<Msg> {
   }
 
   measure(): Size {
-    const text = estimate(this.text, this.font);
+    const text = this.measured.size(this.text, this.font);
     return size(
       text.width + Insets.horizontal(this.padding),
       text.height + Insets.vertical(this.padding),
     );
+  }
+
+  textSize(cx: EventCx<Msg>, event: TextSizeEvent): void {
+    const surface = this.surface(cx.layer);
+    if (event.layer === surface && this.measured.heard(event)) {
+      cx.requestLayout();
+    }
   }
 
   pointer(cx: EventCx<Msg>, event: WidgetPointer): Response {

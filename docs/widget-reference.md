@@ -203,11 +203,13 @@ One line of text.
 | Editor | `LabelMut`: `setText(text)`, `setFont(font)`, `setAlignment(alignment)`, `setColor(color)`, `animateColor(color, transition)` |
 
 Its height fits one line, 1.25 times the font size. Its width, when it
-fits its content, is estimated from the number of characters, since the
-display measures text with its own fonts
-([widgets](widgets.md#text-has-no-measured-size-yet)): a label whose
-width matters fills its space or has a fixed width, and is aligned
-within it. The text is centered vertically and clipped to the frame.
+fits its content, is the width the display reports for its text, which
+it measures with its own fonts
+([widgets](widgets.md#text-is-measured-by-the-display)): until the
+report comes, and on a display that does not report, it is estimated
+from the number of characters, and the label is laid out again when the
+report arrives. The text is centered vertically and clipped to the
+frame.
 
 ```ts
 const total = element(
@@ -249,6 +251,7 @@ the app
 ### Button
 
 Centered text on a background, which sends a message when tapped. It is
+as wide as its text, as a label is, and its padding. It is
 one layer, a rounded rectangle unless its `cornerRadius` says otherwise;
 a style that names a corner radius wins over it.
 
