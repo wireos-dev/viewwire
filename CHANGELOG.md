@@ -9,6 +9,11 @@ a one-line summary.
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-29
+
+Frosted glass, with a backdrop blur, and gloss as widgets; a rich text
+field keeps its selection while a toolbar is tapped, in WebKit too.
+
 ### Added
 
 - `backdrop_blur`, a layer property for frosted glass: the display
@@ -25,7 +30,8 @@ a one-line summary.
 - `Gloss`, the glass of WireOS's launcher icons in the library: a face
   under a lens, a lighter edge, a dome whose highlight follows a
   hovering pointer, and a band of light that sweeps across every half
-  minute. A `Button` made with `gloss`, also in TSX, is under it. The
+  minute, lit from straight above at rest so that a centered glyph looks
+  centered. A `Button` made with `gloss`, also in TSX, is under it. The
   widget reference says to use gloss on at most one widget on a screen.
 
 ### Fixed
@@ -1047,7 +1053,8 @@ First version: the protocol, a viewer core, and a WebGL web viewer.
   WebSocket, reconnecting when the connection drops.
 - `viewwire-demo-server`: serves the viewer and runs an animation demo.
 
-[Unreleased]: https://github.com/wireos-dev/viewwire/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/wireos-dev/viewwire/compare/v0.7.2...HEAD
+[0.7.2]: https://github.com/wireos-dev/viewwire/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/wireos-dev/viewwire/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/wireos-dev/viewwire/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/wireos-dev/viewwire/compare/v0.5.1...v0.6.0
