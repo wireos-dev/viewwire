@@ -74,6 +74,9 @@ struct Layer {
     /// What the platform's text control over the layer is, if it is a
     /// text field.
     text_field: Option<Arc<TextField>>,
+    /// The radius of the blur of what is drawn beneath the layer; 0 for
+    /// none.
+    backdrop_blur: f32,
     frame_animation: Option<Animation<Rect>>,
     opacity_animation: Option<Animation<f32>>,
     background_color_animation: Option<Animation<Color>>,
@@ -85,6 +88,7 @@ struct Layer {
     corner_radius_animation: Option<Animation<f32>>,
     background_gradient_animation: Option<Animation<Gradient>>,
     subtree_effect_animation: Option<Animation<SubtreeEffect>>,
+    backdrop_blur_animation: Option<Animation<f32>>,
     /// The hover and pressed looks, if the layer has any.
     looks: Option<Box<Looks>>,
     /// The gesture value the layer is the handle of, if any.
@@ -118,6 +122,7 @@ impl Default for Layer {
             suppress_context_menu: false,
             wheel_events: false,
             text_field: None,
+            backdrop_blur: 0.0,
             frame_animation: None,
             opacity_animation: None,
             background_color_animation: None,
@@ -129,6 +134,7 @@ impl Default for Layer {
             corner_radius_animation: None,
             background_gradient_animation: None,
             subtree_effect_animation: None,
+            backdrop_blur_animation: None,
             looks: None,
             gesture: None,
             binding: None,
@@ -213,6 +219,10 @@ impl Layer {
             self.subtree_effect = effect;
             self.subtree_effect_animation = None;
         }
+        if let Some(radius) = properties.backdrop_blur {
+            self.backdrop_blur = radius;
+            self.backdrop_blur_animation = None;
+        }
     }
 
     fn is_animating(&self, now: f64) -> bool {
@@ -261,6 +271,10 @@ impl Layer {
                 .is_some_and(|a| a.is_running(now))
             || self
                 .subtree_effect_animation
+                .as_ref()
+                .is_some_and(|a| a.is_running(now))
+            || self
+                .backdrop_blur_animation
                 .as_ref()
                 .is_some_and(|a| a.is_running(now))
     }

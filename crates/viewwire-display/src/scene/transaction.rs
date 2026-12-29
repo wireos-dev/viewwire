@@ -436,6 +436,7 @@ impl Txn<'_> {
         animate_property!(child_perspective, child_perspective_animation);
         animate_property!(shadow, shadow_animation);
         animate_property!(corner_radius, corner_radius_animation);
+        animate_property!(backdrop_blur, backdrop_blur_animation);
         if let Some(target) = to.child_light {
             // Lights animate only between two lights.
             let start_value = match from.child_light {

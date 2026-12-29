@@ -244,6 +244,7 @@ pub(crate) struct Properties {
     pub wheel_events: Option<bool>,
     /// `Some(None)` makes the layer no text field.
     pub text_field: Option<Option<Arc<TextField>>>,
+    pub backdrop_blur: Option<f32>,
 }
 
 impl Properties {
@@ -315,13 +316,22 @@ impl Properties {
                 .as_ref()
                 .map(text_field_from_message)
                 .transpose()?,
+            backdrop_blur: message
+                .backdrop_blur
+                .map(|radius| {
+                    if !(0.0..=MAX_BACKDROP_BLUR).contains(&finite(radius, "backdrop_blur")?) {
+                        return Err(Error::OutOfRange("backdrop_blur"));
+                    }
+                    Ok(radius)
+                })
+                .transpose()?,
         })
     }
 
     /// The name of the first property that is set, in the order of
     /// [`Properties::present`], or an empty string if none is.
     pub fn first_name(&self) -> &'static str {
-        const NAMES: [&str; 20] = [
+        const NAMES: [&str; 21] = [
             "frame",
             "opacity",
             "background_color",
@@ -342,6 +352,7 @@ impl Properties {
             "suppress_context_menu",
             "wheel_events",
             "text_field",
+            "backdrop_blur",
         ];
         self.present()
             .iter()
@@ -351,7 +362,7 @@ impl Properties {
 
     /// Which properties are set, one flag each, for comparing the sets of
     /// properties that two messages set.
-    pub fn present(&self) -> [bool; 20] {
+    pub fn present(&self) -> [bool; 21] {
         [
             self.frame.is_some(),
             self.opacity.is_some(),
@@ -373,6 +384,7 @@ impl Properties {
             self.suppress_context_menu.is_some(),
             self.wheel_events.is_some(),
             self.text_field.is_some(),
+            self.backdrop_blur.is_some(),
         ]
     }
 
@@ -397,6 +409,7 @@ impl Properties {
             && self.suppress_context_menu.is_none()
             && self.wheel_events.is_none()
             && self.text_field.is_none()
+            && self.backdrop_blur.is_none()
     }
 }
 

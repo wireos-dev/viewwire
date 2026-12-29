@@ -325,6 +325,8 @@ impl Frame {
                         });
                     }
                 }
+                // Drawn from the next commit on.
+                DrawCommand::Backdrop { .. } => {}
                 DrawCommand::BeginOffscreen {
                     width,
                     height,

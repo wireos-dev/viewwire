@@ -5,6 +5,7 @@ use super::*;
 use crate::Error;
 
 mod animation;
+mod backdrop;
 mod clipping;
 mod content;
 mod effects;
@@ -313,6 +314,14 @@ fn outline(scene: &Scene, now: f64) -> Vec<String> {
             DrawCommand::Fill { quad, color, .. } => {
                 let r = screen_rect(&quad);
                 Some(format!("fill {},{} {}", r.x, r.y, color.alpha))
+            }
+            DrawCommand::Backdrop {
+                quad,
+                sigma,
+                opacity,
+            } => {
+                let r = screen_rect(&quad);
+                Some(format!("backdrop {},{} {sigma} {opacity}", r.x, r.y))
             }
             DrawCommand::BeginOffscreen {
                 width,

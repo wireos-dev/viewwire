@@ -285,12 +285,23 @@ fn pointer_phase(name: &str) -> Result<PointerPhase, String> {
 /// it is blended, `normal` or `add`, its `shape`, and how many `stops` it
 /// has. A fill that a light gives a highlight has the highlight at its
 /// `center`, and its `brightness`. An image drawn offscreen has its
-/// `opacity`, and the strength of its `lens` if it has one.
+/// `opacity`, and the strength of its `lens` if it has one. A blurred
+/// backdrop has its standard deviation, `sigma`, and its `opacity`.
 fn describe(command: &DrawCommand) -> String {
     match command {
         DrawCommand::Shadow { quad, color, .. } => {
             format!(r#"{{"kind":"shadow",{},{}}}"#, rect(quad), rgba(color))
         }
+        DrawCommand::Backdrop {
+            quad,
+            sigma,
+            opacity,
+        } => format!(
+            r#"{{"kind":"backdrop",{},"sigma":{},"opacity":{}}}"#,
+            rect(quad),
+            number(*sigma),
+            number(*opacity)
+        ),
         DrawCommand::Fill {
             quad,
             color,

@@ -4,6 +4,8 @@ use super::*;
 
 /// Largest allowed shadow blur radius, in logical pixels.
 pub const MAX_SHADOW_RADIUS: f32 = 1000.0;
+/// Largest allowed backdrop blur radius, in logical pixels.
+pub const MAX_BACKDROP_BLUR: f32 = 100.0;
 /// Largest allowed diffuse, ambient, or specular strength of a light.
 pub const MAX_LIGHT_STRENGTH: f32 = 10.0;
 

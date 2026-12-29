@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use crate::animation::displayed;
 use crate::matrix::Mat4;
-use crate::value::{BlendMode, Gradient, Light, SubtreeEffect};
+use crate::value::{BlendMode, Gradient, Light, MAX_BACKDROP_BLUR, SubtreeEffect};
 use crate::{Color, Rect, Text};
 
 use super::{Layer, Scene};
@@ -232,6 +232,17 @@ pub enum DrawCommand {
         color: Color,
         blend: BlendMode,
     },
+    /// Blur what was drawn before this command into the same image, the
+    /// screen or the open offscreen image, with a Gaussian whose standard
+    /// deviation is `sigma` logical pixels on screen, and draw the result
+    /// on the quad, clipped to it, with normal blending, mixed with what
+    /// is beneath by `opacity`. A renderer that cannot afford it draws
+    /// nothing for it.
+    Backdrop {
+        quad: Quad,
+        sigma: f32,
+        opacity: f32,
+    },
     /// Fill the quad with a color.
     Fill {
         quad: Quad,
@@ -289,6 +300,7 @@ impl DrawCommand {
     pub(super) fn quad_mut(&mut self) -> Option<&mut Quad> {
         match self {
             DrawCommand::Shadow { quad, .. }
+            | DrawCommand::Backdrop { quad, .. }
             | DrawCommand::Fill { quad, .. }
             | DrawCommand::Gradient { quad, .. }
             | DrawCommand::Image { quad, .. }
@@ -732,6 +744,7 @@ impl Scene {
                 };
                 let Placed {
                     layer,
+                    quad: on_screen,
                     drawn: quad,
                     opacity,
                     shows_content,
@@ -768,6 +781,18 @@ impl Scene {
                         sigma: shadow.radius / 2.0,
                         color,
                         blend: layer.blend_mode,
+                    });
+                }
+                // The blurred backdrop goes where the shadow goes, under
+                // the layer's background or its image.
+                let blur = displayed(layer.backdrop_blur, &layer.backdrop_blur_animation, now)
+                    .clamp(0.0, MAX_BACKDROP_BLUR);
+                if blur > 0.0 {
+                    out.push(DrawCommand::Backdrop {
+                        quad: shadow_quad,
+                        sigma: blur / 2.0
+                            * screen_scale(&on_screen.transform, quad.width, quad.height),
+                        opacity: shadow_opacity,
                     });
                 }
                 // Inside its own image, a layer's content blends normally:

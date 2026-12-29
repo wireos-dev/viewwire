@@ -29,7 +29,7 @@ pub use scene::{
 };
 pub use value::{
     BlendMode, Cell, Color, Font, Gradient, GradientShape, GradientStop, HorizontalAlignment, Lens,
-    Light, MAX_COLOR_COMPONENT, MAX_GRADIENT_STOPS, MAX_LENS_STRENGTH, MAX_MAGNITUDE, Rect, Shadow,
-    SubtreeEffect, Text, TextField, TextFieldKind, TextFieldPurpose, Transform, VerticalAlignment,
-    cells,
+    Light, MAX_BACKDROP_BLUR, MAX_COLOR_COMPONENT, MAX_GRADIENT_STOPS, MAX_LENS_STRENGTH,
+    MAX_MAGNITUDE, Rect, Shadow, SubtreeEffect, Text, TextField, TextFieldKind, TextFieldPurpose,
+    Transform, VerticalAlignment, cells,
 };
