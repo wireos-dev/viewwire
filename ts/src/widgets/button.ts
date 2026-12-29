@@ -35,6 +35,8 @@ const RELEASE: Transition = { durationMs: 250, easing: EASE_OUT };
 const RESTYLE: Transition = { durationMs: 150, easing: EASE_IN_OUT };
 /** Space between the text and the edges, unless set otherwise. */
 const PADDING = Insets.symmetric(16, 8);
+/** The radius of the corners, unless set otherwise: a rounded rectangle. */
+export const BUTTON_CORNER_RADIUS = 8;
 
 /** What a button is made with, besides its text and its colors. */
 export interface ButtonOptions<Msg> {
@@ -42,6 +44,9 @@ export interface ButtonOptions<Msg> {
   /** Space between the text and the edges; 16 at the sides and 8 above
    * and below if left out. */
   readonly padding?: Insets;
+  /** The radius of the corners; `BUTTON_CORNER_RADIUS` if left out, and 0
+   * for square corners. A style that names a corner radius wins over it. */
+  readonly cornerRadius?: number;
   /** The message the button sends when tapped. Left out, it sends
    * none; present, it is sent whatever it is, `undefined` included. */
   readonly onTap?: Msg;
@@ -56,8 +61,8 @@ function setLooks(ui: SceneProxy, layer: LayerId, style: ButtonStyle): void {
 /**
  * Shows centered text, and sends a message when tapped.
  *
- * The whole button is one layer, so a screen of buttons stays light. Its
- * shape comes from its style, such as a corner radius. Its pressed
+ * The whole button is one layer, so a screen of buttons stays light. It
+ * is a rounded rectangle unless its corner radius is set otherwise. Its pressed
  * background is a look, which the display shows as soon as the button is
  * pressed, without waiting for the app.
  */
@@ -66,6 +71,7 @@ export class Button<Msg> implements WidgetView<Msg> {
   readonly font: Font;
   readonly style: ButtonStyle;
   readonly padding: Insets;
+  readonly cornerRadius: number;
   /** What the button sends when tapped, if anything: the message, in a
    * list of its own so that none differs from a message of `undefined`. */
   readonly onTap: readonly [] | readonly [message: Msg];
@@ -80,6 +86,12 @@ export class Button<Msg> implements WidgetView<Msg> {
     this.font = options.font ?? {};
     this.style = style;
     this.padding = options.padding ?? PADDING;
+    this.cornerRadius = options.cornerRadius ?? BUTTON_CORNER_RADIUS;
+    if (!(this.cornerRadius >= 0 && Number.isFinite(this.cornerRadius))) {
+      throw new RangeError(
+        "a button's corner radius is finite and not negative",
+      );
+    }
     this.onTap = "onTap" in options ? [options.onTap as Msg] : [];
   }
 
@@ -96,7 +108,8 @@ export class Button<Msg> implements WidgetView<Msg> {
   mount(ui: SceneProxy, layer: LayerId): void {
     const { background, text } = this.style;
     const content = { text: this.content, textColor: text };
-    ui.set(layer, { backgroundColor: background, ...content });
+    const { cornerRadius } = this;
+    ui.set(layer, { backgroundColor: background, cornerRadius, ...content });
     setLooks(ui, layer, this.style);
   }
 
@@ -126,10 +139,11 @@ export class Button<Msg> implements WidgetView<Msg> {
   }
 
   makeWidget(): Button<Msg> {
-    const { font, padding } = this;
+    const { font, padding, cornerRadius } = this;
     const [onTap] = this.onTap;
     const sends = this.onTap.length > 0 ? { onTap } : {};
-    return new Button(this.text, this.style, { font, padding, ...sends });
+    const options = { font, padding, cornerRadius, ...sends };
+    return new Button(this.text, this.style, options);
   }
 
   /** With a transition, the colors change with it, instead of the
@@ -142,6 +156,7 @@ export class Button<Msg> implements WidgetView<Msg> {
     widget.setText(this.text);
     widget.setFont(this.font);
     widget.setPadding(this.padding);
+    widget.setCornerRadius(this.cornerRadius);
     widget.animateStyle(this.style, transition ?? RESTYLE);
     if (this.onTap.length > 0) {
       widget.setOnTap(this.onTap[0] as Msg);
@@ -190,6 +205,14 @@ export class ButtonMut<Msg> extends WidgetMut<Button<Msg>> {
     if (!Insets.same(this.widget.padding, padding)) {
       this.state.padding = padding;
       this.requestLayout();
+    }
+  }
+
+  /** Sets the radius of the corners at once. */
+  setCornerRadius(cornerRadius: number): void {
+    if (this.widget.cornerRadius !== cornerRadius) {
+      this.state.cornerRadius = cornerRadius;
+      this.ui.set(this.layer, { cornerRadius });
     }
   }
 

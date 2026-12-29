@@ -135,6 +135,7 @@ export interface ButtonProps<Msg> extends Placement {
   readonly text?: string;
   readonly font?: Font;
   readonly padding?: Insets;
+  readonly cornerRadius?: number;
   readonly onTap?: Msg;
   readonly children?: string | number | (string | number)[];
 }
@@ -196,9 +197,9 @@ export function Label(props: LabelProps): View<never> {
 }
 
 export function Button<Msg>(props: ButtonProps<Msg>): View<Msg> {
-  const { font, padding } = props;
+  const { font, padding, cornerRadius } = props;
   const options = {
-    ...definedOnly({ font, padding }),
+    ...definedOnly({ font, padding, cornerRadius }),
     ...("onTap" in props ? { onTap: props.onTap as Msg } : {}),
   };
   const text = textOf(props.text, props.children);

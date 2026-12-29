@@ -95,6 +95,7 @@ export {
 } from "./values.ts";
 export { Cx, ImperativeAdapter, type ImperativeApp } from "./widgets/app.ts";
 export {
+  BUTTON_CORNER_RADIUS,
   Button,
   ButtonMut,
   type ButtonOptions,

@@ -269,6 +269,11 @@ enter, sent to the layer that has the keyboard focus.
 
 ### Changed
 
+- A `Button` is a rounded rectangle by default, with corners of
+  `BUTTON_CORNER_RADIUS`, 8; the option and prop `cornerRadius` and
+  `ButtonMut.setCornerRadius` change it, 0 for square corners, and a
+  style that names a corner radius still wins.
+
 - Open question 1, on drawing inside a layer, leans to a shape layer,
   with SVG parsed into shapes by the SDK.
 

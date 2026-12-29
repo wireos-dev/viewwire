@@ -249,7 +249,8 @@ the app
 ### Button
 
 Centered text on a background, which sends a message when tapped. It is
-one layer; its shape comes from its style, such as a corner radius.
+one layer, a rounded rectangle unless its `cornerRadius` says otherwise;
+a style that names a corner radius wins over it.
 
 | | |
 |---|---|
@@ -257,10 +258,11 @@ one layer; its shape comes from its style, such as a corner radius.
 | `style` | A `ButtonStyle`, required: `{ background, pressedBackground, text }`, three colors |
 | `font` | A `Font`; `DEFAULT_FONT` |
 | `padding` | Space between the text and the edges; `Insets.symmetric(16, 8)` |
+| `cornerRadius` | The radius of the corners; `BUTTON_CORNER_RADIUS`, 8, and 0 for square corners |
 | `onTap` | The message to send; if omitted, the button sends none |
 | Sends | The `onTap` message, when a press is released over it |
 | `animate` | New colors change with the view's transition; without it, with the button's own of 150 ms |
-| Editor | `ButtonMut`: `setText(text)`, `setFont(font)`, `setPadding(padding)`, `setStyle(style)`, `animateStyle(style, transition)`, `setOnTap(message)`, `clearOnTap()` |
+| Editor | `ButtonMut`: `setText(text)`, `setFont(font)`, `setPadding(padding)`, `setCornerRadius(radius)`, `setStyle(style)`, `animateStyle(style, transition)`, `setOnTap(message)`, `clearOnTap()` |
 
 ```ts
 const style: ButtonStyle = {

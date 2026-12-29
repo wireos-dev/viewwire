@@ -7,7 +7,11 @@ import {
   hex,
   rect,
 } from "../../src/index.ts";
-import { Button, type ButtonStyle } from "../../src/widgets/button.ts";
+import {
+  BUTTON_CORNER_RADIUS,
+  Button,
+  type ButtonStyle,
+} from "../../src/widgets/button.ts";
 import { Insets } from "../../src/widgets/layout.ts";
 import { Stack } from "../../src/widgets/stack.ts";
 import { Widgets } from "../../src/widgets/tree.ts";
@@ -65,6 +69,12 @@ class Harness {
     const drawn = this.display.draw(this.now);
     const fill = drawn.find((command) => command.kind === "fill");
     return Math.fround(fill?.color?.[0] ?? NaN);
+  }
+
+  /** The corner radius of the button's fill. */
+  cornerRadius(): number | undefined {
+    const drawn = this.display.draw(this.now);
+    return drawn.find((command) => command.kind === "fill")?.cornerRadius;
   }
 
   isPressed(): boolean {
@@ -156,4 +166,16 @@ test("font, padding, and message can change", () => {
   harness.widgets.get(harness.ui, harness.button).clearOnTap();
   harness.pointer("down", 1, CENTER);
   expect(harness.pointer("up", 1, CENTER)).toEqual([]);
+});
+
+test("a button is a rounded rectangle unless told otherwise", () => {
+  const harness = new Harness();
+  expect(harness.cornerRadius()).toBe(BUTTON_CORNER_RADIUS);
+  const button = harness.widgets.get(harness.ui, harness.button);
+  button.setCornerRadius(0);
+  harness.sync();
+  expect(harness.cornerRadius() ?? 0).toBe(0);
+  expect(new Button("a", STYLE, { cornerRadius: 3 }).cornerRadius).toBe(3);
+  expect(() => new Button("a", STYLE, { cornerRadius: -1 })).toThrow();
+  expect(() => new Button("a", STYLE, { cornerRadius: NaN })).toThrow();
 });
