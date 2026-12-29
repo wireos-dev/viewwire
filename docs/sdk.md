@@ -1025,7 +1025,9 @@ What the example shows:
   So a widget's internal state, such as its layers and its `Press`,
   belongs to that instance, and `reconcileWidget` copies over everything
   the description specifies.
-- **`reconcileWidget` runs after every message**, for every widget. It
+- **`reconcileWidget` runs after every event**, for every widget, once
+  the messages that the widgets sent in answer to it are handled, and
+  after every message from outside the display or from a timer. It
   changes only what differs, through the editor's setters, which
   compare first.
 - **The editor is how a widget changes.** It extends `WidgetMut<T>`:
