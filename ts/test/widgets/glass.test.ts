@@ -3,6 +3,8 @@
 import { expect, test } from "bun:test";
 import {
   type App,
+  Button,
+  type ButtonStyle,
   FROSTED_BLUR,
   FROSTED_TINT,
   GLOSS_LENS_STRENGTH,
@@ -102,4 +104,65 @@ test("a dome reflects the light on the pointer's side", () => {
   expect(far).toBeLessThan(1);
   expect(glossReflection(0, 0.5)[0]).toBeCloseTo(1 - far, 6);
   expect(GLOSS_REST_LIGHT[0] < 0.5 && GLOSS_REST_LIGHT[1] < 0.5).toBe(true);
+});
+
+const STYLE: ButtonStyle = {
+  background: hex(0x2f6fed),
+  pressedBackground: hex(0x1f4fb5),
+  text: hex(0xffffff),
+};
+
+type Msg = "go";
+
+/** A glossy button, alone in the middle. */
+function glossyApp(sent: Msg[]): App<Msg> {
+  return {
+    view: (): View<Msg> =>
+      element(new Stack(), {
+        sizing: Sizing.FILL,
+        children: element(
+          new Button<Msg>("Go", STYLE, { onTap: "go", gloss: true }),
+          { sizing: Sizing.fixed(120, 40) },
+        ),
+      }),
+    update: (message) => {
+      sent.push(message);
+    },
+  };
+}
+
+test("a glossy button shows its text on a face under glass", () => {
+  const sent: Msg[] = [];
+  const bench = new Bench(glossyApp(sent));
+  const [face] = bench.display.offscreens(0);
+  expect(face?.lens).toBe(GLOSS_LENS_STRENGTH);
+  // The face and the glass over it are as large as the button.
+  expect(face?.rect).toEqual([340, 280, 120, 40]);
+  expect(bench.texts()).toEqual(["Go"]);
+  // The edge, the dome, and the band of light; the light the dome
+  // focuses shows only under a pointer.
+  const glass = bench.draw().filter((one) => one.kind === "gradient");
+  expect(glass.length).toBe(3);
+  for (const one of glass) {
+    expect(one.rect).toEqual([340, 280, 120, 40]);
+    expect(one.cornerRadius).toBe(8);
+  }
+  bench.tap(400, 300);
+  expect(sent).toEqual(["go"]);
+});
+
+test("a pointer over a glossy button lights its glass", () => {
+  const bench = new Bench(glossyApp([]));
+  const highlight = () =>
+    bench
+      .draw()
+      .filter((one) => one.kind === "gradient" && one.stops === 6)
+      .map((one) => one.shape?.center?.[0] ?? NaN)[0] ?? NaN;
+  expect(highlight()).toBeCloseTo(GLOSS_REST_LIGHT[0], 3);
+  bench.pointer("move", 450, 300);
+  bench.now += 1000;
+  expect(highlight()).toBeCloseTo(glossReflection(110 / 120, 0.5)[0], 3);
+  bench.pointer("leave", 0, 0);
+  bench.now += 1000;
+  expect(highlight()).toBeCloseTo(GLOSS_REST_LIGHT[0], 3);
 });

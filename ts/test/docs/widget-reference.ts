@@ -39,8 +39,11 @@ import {
   type WidgetRef,
   easing,
   element,
+  frosted,
   hex,
   rect,
+  rgba,
+  shadow,
 } from "viewwire";
 
 /** What the widgets of the examples send. */
@@ -184,6 +187,36 @@ export function button(): View<Msg> {
   );
   // #endregion
   return save;
+}
+
+export function frostedPanel(): View<Msg> {
+  // #region frosted
+  const menu: View<Msg> = element(
+    new Column({ gap: 4, padding: Insets.all(12) }),
+    {
+      style: {
+        ...frosted({ blur: 30 }),
+        cornerRadius: 14,
+        shadow: shadow(rgba(0, 0, 0, 0.35), 0, 8, 24),
+      },
+      children: [
+        new Label("New Window", { color: hex(0xffffff) }),
+        new Label("Close", { color: hex(0xffffff) }),
+      ],
+    },
+  );
+  // #endregion
+  return menu;
+}
+
+export function glossy(): View<Msg> {
+  // #region gloss
+  const create = new Button<Msg>("New Note", BUTTON, {
+    gloss: true,
+    onTap: { kind: "save" },
+  });
+  // #endregion
+  return create;
 }
 
 export function slider(volume: number): View<Msg> {

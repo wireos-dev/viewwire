@@ -260,6 +260,7 @@ a style that names a corner radius wins over it.
 | `padding` | Space between the text and the edges; `Insets.symmetric(16, 8)` |
 | `cornerRadius` | The radius of the corners; `BUTTON_CORNER_RADIUS`, 8, and 0 for square corners |
 | `onTap` | The message to send; if omitted, the button sends none |
+| `gloss` | Whether the button is under glass, a [gloss](#gloss) in its background color; `false`. At most one button on a screen. Set when the button is made |
 | Sends | The `onTap` message, when a press is released over it |
 | `animate` | New colors change with the view's transition; without it, with the button's own of 150 ms |
 | Editor | `ButtonMut`: `setText(text)`, `setFont(font)`, `setPadding(padding)`, `setCornerRadius(radius)`, `setStyle(style)`, `animateStyle(style, transition)`, `setOnTap(message)`, `clearOnTap()` |
@@ -371,6 +372,78 @@ const toggle: View<Msg> = new Toggle(muted, colors, {
   onChange: (on) => ({ kind: "mute", on }),
 });
 ```
+
+## Glass
+
+Two materials, each for a few places only. Frosted glass is for what
+floats over other content, such as a menu, a sheet, or a panel. Gloss
+is for the one thing on a screen that should stand out, such as the
+button that does what the screen is for, and for the icons of a home
+screen: **at most one glossy widget on a screen** outside a home
+screen. On every button, gloss is noise, and the eye no longer finds
+the one that matters.
+
+### Frosted glass
+
+`frosted(options)` is a [style](sdk.md#style): what lies behind the
+widget shows through, blurred, under a translucent tint. It sets
+`backdropBlur`, which blurs what the display has drawn beneath the
+widget, other apps' layers included, and `backgroundColor`. Spread it
+into the style of a panel, with a corner radius and a shadow if the
+panel floats. The blur costs the display a copy and three small passes
+of the area beneath, so it suits a few panels, not every row of a list.
+
+| | |
+|---|---|
+| `blur` | The blur's radius, from 0 to 100; `FROSTED_BLUR`, 30 |
+| `tint` | The color over the blur; `FROSTED_TINT`, a dark gray at 62% opacity, which keeps text readable on a display without the feature `backdrop-blur`, which shows only the tint |
+
+```ts
+const menu: View<Msg> = element(
+  new Column({ gap: 4, padding: Insets.all(12) }),
+  {
+    style: {
+      ...frosted({ blur: 30 }),
+      cornerRadius: 14,
+      shadow: shadow(rgba(0, 0, 0, 0.35), 0, 8, 24),
+    },
+    children: [
+      new Label("New Window", { color: hex(0xffffff) }),
+      new Label("Close", { color: hex(0xffffff) }),
+    ],
+  },
+);
+```
+
+### Gloss
+
+A tile under glass: its face, in the tile's color, magnified toward the
+middle by a lens; an edge that reflects more light, as glass does at a
+low angle; a dome whose highlight follows a hovering pointer, with the
+light it focuses gathering on the far side; and a band of light that
+sweeps across every 30 seconds, `SHINE_PERIOD_MS`. The display plays the
+band by itself. A glossy button is `new Button(text, style, { gloss:
+true })`:
+
+```ts
+const create = new Button<Msg>("New Note", BUTTON, {
+  gloss: true,
+  onTap: { kind: "save" },
+});
+```
+
+A widget that draws itself makes a `Gloss` from its layers, as WireOS's
+launcher does for its icons:
+
+| | |
+|---|---|
+| Made | `new Gloss(ui, options, [width, height], tile)`: the layers in `tile`, the widget's own layer, or in a new layer if it is left out |
+| `color` | The face's color, required |
+| `cornerRadius` | The radius of the corners; 0 |
+| `lens` | How much the face is magnified, 1 / (1 - lens) in the middle; `GLOSS_LENS_STRENGTH`, 0.2 |
+| `shineDelayMs` | When the band first crosses, so that it crosses tiles shown together one after another; 0 |
+| Layers | `tile`, which holds the rest; `face`, under the lens, for what the tile shows |
+| Methods | `setSize(width, height, setFrame)`, with `LayoutCx.setFrame`; `lightFrom(ui, u, v)`, a pointer at fractions of the tile's size; `rest(ui)`, when it leaves; `setColor(ui, color, transition)`, for the light the dome focuses; `setCornerRadius(ui, radius)` |
 
 ## Containers with behavior
 

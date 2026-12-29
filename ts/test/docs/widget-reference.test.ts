@@ -32,6 +32,8 @@ function gallery(sent: Msg[]): App<Msg> {
         examples.grid(),
         examples.image(),
         examples.button(),
+        examples.frostedPanel(),
+        examples.glossy(),
         examples.slider(0.5),
         examples.toggle(false),
         examples.scroll(id, ["First line", "Second line"], new Commands()),

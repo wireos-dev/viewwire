@@ -457,6 +457,7 @@ layer that neither layout nor the widget owns. All are optional:
 | `backfaceVisible` | Whether the layer shows when its back faces the screen |
 | `blendMode` | `BlendMode.NORMAL` or `BlendMode.ADD` |
 | `subtreeEffect` | Renders the widget and its subtree offscreen as one image, through an effect, such as `lens(0.5)`; see [offscreen subtrees](offscreen-subtrees.md). `SUBTREE_EFFECT_NONE` removes it |
+| `backdropBlur` | Blurs what is drawn beneath the widget, inside its frame, by this radius, from 0 to 100, for frosted glass; `frosted()` gives it with a tint. See [backdrop blur](backdrop-blur.md) |
 | `pointerTransparent` | Presses pass through the widget's own layer to what lies beneath; its children are still hit-tested |
 | `clipsChildren` | The layer clips its descendants to its frame and corners |
 | `suppressContextMenu` | The display's platform shows no context menu over the widget, so that it can handle the secondary button itself |
