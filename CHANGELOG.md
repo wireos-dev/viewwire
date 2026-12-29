@@ -28,6 +28,15 @@ a one-line summary.
   minute. A `Button` made with `gloss`, also in TSX, is under it. The
   widget reference says to use gloss on at most one widget on a screen.
 
+### Fixed
+
+- A rich text field keeps its selection while a toolbar on the canvas
+  is tapped, in WebKit too: there a tap took the selection out of the
+  field before the field lost the focus, until the field had been
+  touched once, and the command went to the start of the text, as on
+  an iPad. The field keeps the selection as it changes, and puts it
+  back for a command whenever it is not in the field.
+
 ## [0.7.1] - 2026-12-29
 
 A scroll view can be held where it is.

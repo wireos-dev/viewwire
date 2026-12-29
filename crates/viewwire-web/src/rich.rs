@@ -322,9 +322,9 @@ fn walk(
 /// the browser's focus, as when a toolbar on the canvas is pressed.
 pub type Saved = Rc<RefCell<Option<Range>>>;
 
-/// Keeps the selection, if it is inside `element`.
-pub fn save(document: &Document, element: &HtmlElement, saved: &Saved) {
-    let range = document
+/// The selection's range, if it is inside `element`.
+fn selection_in(document: &Document, element: &HtmlElement) -> Option<Range> {
+    document
         .get_selection()
         .ok()
         .flatten()
@@ -334,8 +334,18 @@ pub fn save(document: &Document, element: &HtmlElement, saved: &Saved) {
             range
                 .common_ancestor_container()
                 .is_ok_and(|node| element.contains(Some(&node)))
-        });
-    *saved.borrow_mut() = range;
+        })
+}
+
+/// Keeps a copy of the selection, if it is inside `element`, and the
+/// one kept before otherwise: WebKit takes the selection out of a field
+/// that loses the focus to a touch before the field hears of it, so the
+/// selection is kept as it changes, not only as the focus leaves. The
+/// copy follows the content as it changes.
+pub fn save(document: &Document, element: &HtmlElement, saved: &Saved) {
+    if let Some(range) = selection_in(document, element) {
+        *saved.borrow_mut() = Some(range.clone_range());
+    }
 }
 
 /// The browser's editing commands that the display uses, and no other:
@@ -408,14 +418,14 @@ pub fn insert_text(document: &Document, text: &str) {
 /// Applies `command` to `element` at its selection, or at the selection
 /// it had when it lost the focus, with the browser's editing commands.
 pub fn apply(document: &Document, element: &HtmlElement, saved: &Saved, command: EditCommand) {
-    if document.active_element().as_ref() != Some(element.as_ref()) {
+    let focused = document.active_element().as_ref() == Some(element.as_ref());
+    if !focused {
         let _ = element.focus();
-        if let (Some(range), Ok(Some(selection))) =
-            (saved.borrow().as_ref(), document.get_selection())
-        {
-            let _ = selection.remove_all_ranges();
-            let _ = selection.add_range(range);
-        }
+    }
+    // Focusing the field may have put the caret at its start, and the
+    // selection may have left it without its losing the focus.
+    if !focused || selection_in(document, element).is_none() {
+        restore(document, saved);
     }
     let run = |command| exec(document, command, "");
     match command {
@@ -436,6 +446,15 @@ pub fn apply(document: &Document, element: &HtmlElement, saved: &Saved, command:
         EditCommand::BulletedList => unordered(document, element, "bulleted"),
         EditCommand::DashedList => unordered(document, element, "dashed"),
         EditCommand::Checklist => unordered(document, element, "check"),
+    }
+}
+
+/// Selects what `saved` holds, if anything.
+fn restore(document: &Document, saved: &Saved) {
+    if let (Some(range), Ok(Some(selection))) = (saved.borrow().as_ref(), document.get_selection())
+    {
+        let _ = selection.remove_all_ranges();
+        let _ = selection.add_range(&range.clone_range());
     }
 }
 

@@ -61,7 +61,24 @@ struct Control {
     shown: Option<u64>,
     /// A rich text field's selection while it has not the focus.
     saved: rich::Saved,
-    _listeners: Vec<Closure<dyn FnMut(web_sys::Event)>>,
+    _listeners: Vec<Listener>,
+    /// Listeners on the document, removed with the control.
+    document_listeners: Vec<(&'static str, Listener)>,
+}
+
+/// An event listener, kept as long as it is attached.
+type Listener = Closure<dyn FnMut(web_sys::Event)>;
+
+impl Drop for Control {
+    fn drop(&mut self) {
+        let Some(document) = self.element.owner_document() else {
+            return;
+        };
+        for (name, listener) in &self.document_listeners {
+            let _ = document
+                .remove_event_listener_with_callback(name, listener.as_ref().unchecked_ref());
+        }
+    }
 }
 
 /// The class of each control, which `display.css` styles and the key
@@ -293,8 +310,20 @@ impl Fields {
             element.add_event_listener_with_callback(name, listener.as_ref().unchecked_ref())?;
             listeners.push(listener);
         }
+        let mut document_listeners = Vec::new();
         if field.kind == TextFieldKind::Rich {
             self.listen_rich(id, &element, &saved, &mut listeners)?;
+            // The document hears every change of the selection, a field
+            // none of them.
+            let (document, editor, kept) = (self.document.clone(), element.clone(), saved.clone());
+            let listener = Closure::<dyn FnMut(web_sys::Event)>::new(move |_| {
+                rich::save(&document, &editor, &kept);
+            });
+            self.document.add_event_listener_with_callback(
+                "selectionchange",
+                listener.as_ref().unchecked_ref(),
+            )?;
+            document_listeners.push(("selectionchange", listener));
         }
         Ok(Control {
             wrapper,
@@ -303,11 +332,13 @@ impl Fields {
             shown: None,
             saved,
             _listeners: listeners,
+            document_listeners,
         })
     }
 
     /// What a rich text field's control does besides a plain one's: keeps
-    /// its selection when it loses the focus, pastes and drops plain text
+    /// its selection when it loses the focus, as it does as the selection
+    /// changes, pastes and drops plain text
     /// only, checks a checklist item pressed on its box, starts a new
     /// checklist item unchecked, makes a list of a line that starts with
     /// its Markdown, and handles its shortcuts.
