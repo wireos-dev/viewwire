@@ -9,6 +9,11 @@ a one-line summary.
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-29
+
+The round-trip time, measured with a ping of the protocol, and a text
+field's last edit sent before the press or key that follows it.
+
 ### Added
 
 - `Ping` and `Pong`, with which the display measures the round-trip
@@ -1083,6 +1088,7 @@ First version: the protocol, a viewer core, and a WebGL web viewer.
 - `viewwire-demo-server`: serves the viewer and runs an animation demo.
 
 [Unreleased]: https://github.com/wireos-dev/viewwire/compare/v0.8.0...HEAD
+[0.8.1]: https://github.com/wireos-dev/viewwire/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/wireos-dev/viewwire/compare/v0.7.2...v0.8.0
 [0.7.2]: https://github.com/wireos-dev/viewwire/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/wireos-dev/viewwire/compare/v0.7.0...v0.7.1
