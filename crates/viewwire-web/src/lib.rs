@@ -28,6 +28,7 @@ mod presses;
 mod renderer;
 mod rich;
 mod scale;
+mod shortcuts;
 mod wheels;
 mod zoom;
 

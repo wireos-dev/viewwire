@@ -105,6 +105,7 @@ features = [
     "HtmlInputElement",
     "HtmlTextAreaElement",
     "HtmlImageElement",
+    "InputEvent",
     "KeyboardEvent",
     "Location",
     "MediaQueryList",

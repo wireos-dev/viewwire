@@ -303,7 +303,9 @@ impl Fields {
 
     /// What a rich text field's control does besides a plain one's: keeps
     /// its selection when it loses the focus, pastes and drops plain text
-    /// only, and checks a checklist item pressed on its box.
+    /// only, checks a checklist item pressed on its box, starts a new
+    /// checklist item unchecked, and makes a list of a line that starts
+    /// with its Markdown.
     fn listen_rich(
         &self,
         id: u32,
@@ -343,6 +345,35 @@ impl Fields {
                 Box::new(|event: web_sys::Event| event.prevent_default()),
             )?;
         }
+        let items = rich::Items::default();
+        let (editor, kept) = (element.clone(), items.clone());
+        on(
+            "beforeinput",
+            Box::new(move |event: web_sys::Event| {
+                if input_type(&event) == "insertParagraph" {
+                    rich::keep_items(&editor, &kept);
+                }
+            }),
+        )?;
+        let (document, editor, selection) = (self.document.clone(), element.clone(), saved.clone());
+        on(
+            "input",
+            Box::new(
+                move |event: web_sys::Event| match input_type(&event).as_str() {
+                    "insertParagraph" => rich::uncheck_new_items(&editor, &items),
+                    "insertText" => {
+                        let space = event
+                            .dyn_ref::<web_sys::InputEvent>()
+                            .and_then(web_sys::InputEvent::data)
+                            .is_some_and(|data| data == " ");
+                        if space {
+                            rich::auto_list(&document, &editor, &selection);
+                        }
+                    }
+                    _ => {}
+                },
+            ),
+        )?;
         let events = self.events.clone();
         on(
             "pointerdown",
@@ -362,6 +393,14 @@ impl Fields {
         )?;
         Ok(())
     }
+}
+
+/// The `inputType` of an input event, or nothing.
+fn input_type(event: &web_sys::Event) -> String {
+    event
+        .dyn_ref::<web_sys::InputEvent>()
+        .map(web_sys::InputEvent::input_type)
+        .unwrap_or_default()
 }
 
 impl Control {

@@ -13,6 +13,7 @@ use wasm_bindgen::prelude::*;
 use web_sys::{Document, Element, HtmlElement, Node, Range};
 
 use crate::markdown::{self, Block, BlockKind, Marks};
+use crate::shortcuts;
 
 /// Replaces the content of `element` with what `markdown` says. Empty
 /// Markdown leaves it empty, so that its placeholder shows.
@@ -355,6 +356,7 @@ enum Exec {
     Indent,
     Outdent,
     InsertText,
+    Delete,
 }
 
 impl Exec {
@@ -372,6 +374,7 @@ impl Exec {
             Exec::Indent => "indent",
             Exec::Outdent => "outdent",
             Exec::InsertText => "insertText",
+            Exec::Delete => "delete",
         }
     }
 }
@@ -609,6 +612,28 @@ pub fn toggle_check(target: &Element, client_x: f64) -> bool {
         .is_ok()
 }
 
+/// The list items inside `element` before the browser starts a new
+/// paragraph, to tell the items it makes from them afterwards.
+pub type Items = Rc<RefCell<Vec<Element>>>;
+
+/// Keeps the list items of `element`, before the browser starts a
+/// paragraph.
+pub fn keep_items(element: &HtmlElement, items: &Items) {
+    *items.borrow_mut() = elements(element, "li");
+}
+
+/// Unchecks each checklist item that the browser made since
+/// [`keep_items`]: a new item starts unchecked, as in Apple Notes, while
+/// the browser copies the checked state of the item it splits.
+pub fn uncheck_new_items(element: &HtmlElement, items: &Items) {
+    let kept = std::mem::take(&mut *items.borrow_mut());
+    for item in elements(element, "ul[data-marker=check] > li") {
+        if !kept.contains(&item) {
+            let _ = dataset(&item).and_then(|data| data.set("checked", "false"));
+        }
+    }
+}
+
 /// The elements inside `element` that `selector` matches.
 fn elements(element: &HtmlElement, selector: &str) -> Vec<Element> {
     let Ok(list) = element.query_selector_all(selector) else {
@@ -617,4 +642,66 @@ fn elements(element: &HtmlElement, selector: &str) -> Vec<Element> {
     (0..list.length())
         .filter_map(|index| list.item(index)?.dyn_into::<Element>().ok())
         .collect()
+}
+
+/// Makes the line the caret is on a list, if what was typed at its start
+/// says so (see [`shortcuts::list_from_typed`]): takes what was typed
+/// away and applies the list's command, both as the browser's editing
+/// commands, so that undo takes the list back. Only a line of body text
+/// becomes a list. Returns whether it did.
+pub fn auto_list(document: &Document, element: &HtmlElement, saved: &Saved) -> bool {
+    let Some(selection) = document.get_selection().ok().flatten() else {
+        return false;
+    };
+    if !selection.is_collapsed() {
+        return false;
+    }
+    let Some(node) = selection.anchor_node() else {
+        return false;
+    };
+    if node.node_type() != Node::TEXT_NODE || !starts_line(&node) {
+        return false;
+    }
+    let Some(parent) = node.parent_element() else {
+        return false;
+    };
+    let body = AsRef::<Element>::as_ref(element) == &parent
+        || (matches!(parent.tag_name().to_ascii_uppercase().as_str(), "DIV" | "P")
+            && element.contains(Some(&parent))
+            && parent.closest("li, ul, ol").ok().flatten().is_none());
+    if !body {
+        return false;
+    }
+    let offset = selection.anchor_offset();
+    let text = node.text_content().unwrap_or_default();
+    // The offset counts UTF-16 code units.
+    let units: Vec<u16> = text.encode_utf16().take(offset as usize).collect();
+    let typed = String::from_utf16_lossy(&units);
+    let Some(command) = shortcuts::list_from_typed(&typed) else {
+        return false;
+    };
+    // Selects what was typed, and deletes it.
+    if selection
+        .set_base_and_extent(&node, 0, &node, offset)
+        .is_err()
+    {
+        return false;
+    }
+    exec(document, Exec::Delete, "");
+    apply(document, element, saved, command);
+    true
+}
+
+/// Whether nothing comes before `node` on its line: it is the first
+/// child of its parent, or follows a line break or a block.
+fn starts_line(node: &Node) -> bool {
+    match node.previous_sibling() {
+        None => true,
+        Some(before) => before.dyn_ref::<Element>().is_some_and(|before| {
+            matches!(
+                before.tag_name().to_ascii_uppercase().as_str(),
+                "BR" | "DIV" | "P" | "UL" | "OL" | "H1" | "H2" | "H3" | "PRE"
+            )
+        }),
+    }
 }
