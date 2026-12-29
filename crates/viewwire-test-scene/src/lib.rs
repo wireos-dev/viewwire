@@ -5,6 +5,8 @@
 //! ask what the display would draw and which layer is under a point.
 //! `scripts/build-test-scene.sh` compiles this to WebAssembly.
 
+use std::collections::HashMap;
+
 use prost::Message;
 use viewwire_display::{
     BlendMode, Color, DrawCommand, GesturePhase, GradientShape, PointerPhase, Quad, Scene,
@@ -17,6 +19,9 @@ use wasm_bindgen::prelude::*;
 #[derive(Default)]
 pub struct TestScene {
     scene: Scene,
+    /// Advances, in ems, of grapheme clusters that the test gave one of
+    /// their own; see [`TestScene::set_advance`].
+    advances: HashMap<String, f32>,
 }
 
 #[wasm_bindgen]
@@ -229,7 +234,8 @@ impl TestScene {
     pub fn measure_texts(&mut self) -> String {
         let mut reports = Vec::new();
         for (layer, text) in self.scene.texts_to_measure() {
-            if let Some(event) = self.scene.text_measured(layer, measure(&text)) {
+            let size = measure(&text, &self.advances);
+            if let Some(event) = self.scene.text_measured(layer, size) {
                 reports.push(format!(
                     r#"{{"layer":{},"width":{},"height":{},"baseline":{}}}"#,
                     event.layer_id,
@@ -241,17 +247,33 @@ impl TestScene {
         }
         format!("[{}]", reports.join(","))
     }
+
+    /// Gives a grapheme cluster an advance of `ems` in the test's fonts,
+    /// as another display's fonts may, such as a Mac's, whose `⌘` is
+    /// nearly an em wide, and has all text measured again, as when the
+    /// display's fonts change.
+    #[wasm_bindgen(js_name = setAdvance)]
+    pub fn set_advance(&mut self, cluster: String, ems: f32) {
+        self.advances.insert(cluster, ems);
+        self.scene.measure_texts_again();
+    }
 }
 
 /// The size of `text` in the test's fonts, whatever the family: every
 /// grapheme cluster advances half an em, or a whole one if it is wide,
-/// and a line is 1.25 ems high, with the baseline 1 em down. Fixed-pitch
-/// text is as wide as its cells, which the scene sees to.
-fn measure(text: &Text) -> TextExtent {
+/// and a line is 1.25 ems high, with the baseline 1 em down, but for the
+/// clusters given an advance of their own in `advances`. Fixed-pitch text
+/// is as wide as its cells, which the scene sees to.
+fn measure(text: &Text, advances: &HashMap<String, f32>) -> TextExtent {
     let size = text.font.size;
-    let halves: u32 = cells(&text.content).map(|cell| cell.cells).sum();
+    let ems: f32 = cells(&text.content)
+        .map(|cell| {
+            let own = advances.get(cell.cluster).copied();
+            own.unwrap_or(cell.cells as f32 / 2.0)
+        })
+        .sum();
     TextExtent {
-        width: halves as f32 * size / 2.0,
+        width: ems * size,
         height: size * 1.25,
         baseline: size,
     }

@@ -115,6 +115,10 @@ export class Bench {
    * giving it something already. */
   private woken = false;
   private busy = false;
+  /** Whether the display reports the sizes of text that asks for them,
+   * as the bench's does unless a test sets this to false, to see an app
+   * on a display that never reports. */
+  reportsTextSizes = true;
   /** The buttons each pointer holds, as `PointerEvent.buttons`. */
   private readonly held = new Map<number, number>();
 
@@ -150,6 +154,15 @@ export class Bench {
     this.send(
       create(DisplayToAppSchema, { body: { case: "capabilities", value } }),
     );
+    this.sync();
+  }
+
+  /** Has the display's fonts advance a grapheme cluster by `ems` ems,
+   * instead of half an em or, if it is wide, a whole one, as another
+   * display's fonts may, and reports the sizes of text that this
+   * changes. A Mac's `⌘` is nearly an em wide, for example. */
+  advance(cluster: string, ems: number): void {
+    this.display.setAdvance(cluster, ems);
     this.sync();
   }
 
@@ -201,7 +214,7 @@ export class Bench {
           this.operations += body.value.operations.length;
         }
       }
-      const sizes = this.display.measureTexts();
+      const sizes = this.reportsTextSizes ? this.display.measureTexts() : [];
       if (sizes.length === 0) {
         return;
       }

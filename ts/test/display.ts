@@ -86,6 +86,12 @@ export class Display {
     return JSON.parse(this.scene.measureTexts()) as DisplayTextSize[];
   }
 
+  /** Gives a grapheme cluster an advance of `ems` of its own in the
+   * display's fonts, and has all text measured again. */
+  setAdvance(cluster: string, ems: number): void {
+    this.scene.setAdvance(cluster, ems);
+  }
+
   /** The text fields the scene shows at `now`, in drawing order. */
   textFields(now: number): DisplayTextField[] {
     return JSON.parse(this.scene.textFields(now)) as DisplayTextField[];

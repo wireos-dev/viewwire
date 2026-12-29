@@ -76,6 +76,22 @@ test("a widget is told the size of its text, and lays itself out by it", () => {
   expect(fitted.heard).toHaveLength(1);
 });
 
+test("the bench's fonts can be given wider clusters, and reports can stop", () => {
+  const fitted = new Fitted("⌘0");
+  const app: App<never> = { update() {}, view: () => fitted };
+  const bench = new Bench(app);
+  bench.advance("⌘", 0.95);
+  // Measured again: 0.95 and 0.5 ems at 20 pixels.
+  expect(fitted.heard.map(({ width }) => width)).toEqual([20, 29]);
+  bench.reportsTextSizes = false;
+  bench.advance("0", 1);
+  expect(fitted.heard).toHaveLength(2);
+  // What was not reported is reported once reports come again.
+  bench.reportsTextSizes = true;
+  bench.sync();
+  expect(fitted.heard.map(({ width }) => width)).toEqual([20, 29, 39]);
+});
+
 test("an app sees the display's capabilities, and hears when they change", () => {
   const seen: string[] = [];
   const app: App<never> = {
