@@ -135,6 +135,11 @@ pub fn read(element: &Element) -> String {
 struct Reader {
     blocks: Vec<Block>,
     current: Option<Block>,
+    /// Whether the current block was started by an element, such as a
+    /// `div`, and not by a line break: the browser wraps lists and other
+    /// blocks in a `div` of its own, which is no line while it holds no
+    /// text.
+    wrapper: bool,
 }
 
 impl Reader {
@@ -149,6 +154,29 @@ impl Reader {
         let mut block = Block::new(kind);
         block.depth = depth;
         self.current = Some(block);
+        self.wrapper = false;
+    }
+
+    /// Ends the current block as a block element starts within it,
+    /// dropping it if it is an empty paragraph that only wraps what
+    /// follows.
+    fn end_for_block(&mut self) {
+        let wraps = self.wrapper
+            && self
+                .current
+                .as_ref()
+                .is_some_and(|block| block.kind == BlockKind::Paragraph && block.spans.is_empty());
+        if wraps {
+            self.current = None;
+        }
+        self.end();
+    }
+
+    /// Starts a block of an element's.
+    fn start_element(&mut self, kind: BlockKind, depth: u32) {
+        self.end_for_block();
+        self.start(kind, depth);
+        self.wrapper = true;
     }
 
     fn text(&mut self, text: &str, marks: Marks) {
@@ -237,7 +265,7 @@ fn walk(
                 }
             };
             let depth = list.map_or(0, |(_, depth)| (depth + 1).min(markdown::MAX_DEPTH));
-            reader.end();
+            reader.end_for_block();
             children(node, reader, Marks::default(), Some((kind, depth)), false);
             reader.end();
             return;
@@ -263,7 +291,7 @@ fn walk(
                 "PRE" => BlockKind::Code,
                 _ => BlockKind::Paragraph,
             };
-            reader.start(kind, 0);
+            reader.start_element(kind, 0);
             children(node, reader, Marks::default(), None, false);
             reader.end();
             return;
@@ -394,11 +422,11 @@ pub fn apply(document: &Document, element: &HtmlElement, saved: &Saved, command:
         EditCommand::Italic => run(Exec::Italic),
         EditCommand::Underline => run(Exec::Underline),
         EditCommand::Strikethrough => run(Exec::StrikeThrough),
-        EditCommand::Title => run(Exec::FormatBlock("h1")),
-        EditCommand::Heading => run(Exec::FormatBlock("h2")),
-        EditCommand::Subheading => run(Exec::FormatBlock("h3")),
-        EditCommand::Body => run(Exec::FormatBlock("div")),
-        EditCommand::Monospaced => run(Exec::FormatBlock("pre")),
+        EditCommand::Title => block(document, element, "h1"),
+        EditCommand::Heading => block(document, element, "h2"),
+        EditCommand::Subheading => block(document, element, "h3"),
+        EditCommand::Body => block(document, element, "div"),
+        EditCommand::Monospaced => block(document, element, "pre"),
         EditCommand::NumberedList => run(Exec::InsertOrderedList),
         EditCommand::Indent => run(Exec::Indent),
         EditCommand::Outdent => run(Exec::Outdent),
@@ -406,6 +434,23 @@ pub fn apply(document: &Document, element: &HtmlElement, saved: &Saved, command:
         EditCommand::DashedList => unordered(document, element, "dashed"),
         EditCommand::Checklist => unordered(document, element, "check"),
     }
+}
+
+/// Makes the paragraphs of the selection blocks of `tag`, taking them out
+/// of the lists they are in first, as Apple Notes does: a list item is no
+/// heading.
+fn block(document: &Document, element: &HtmlElement, tag: &'static str) {
+    for _ in 0..=markdown::MAX_DEPTH {
+        let Some(list) = list_at_selection(document, element) else {
+            break;
+        };
+        if list.tag_name().eq_ignore_ascii_case("ol") {
+            exec(document, Exec::InsertOrderedList, "");
+        } else {
+            exec(document, Exec::InsertUnorderedList, "");
+        }
+    }
+    exec(document, Exec::FormatBlock(tag), "");
 }
 
 /// Makes the selection a list marked `wanted`, takes it out of one that
@@ -417,6 +462,15 @@ fn unordered(document: &Document, element: &HtmlElement, wanted: &str) {
         list.get_attribute("data-marker")
             .unwrap_or_else(|| "bulleted".to_owned())
     };
+    // The marker of each item of an unordered list before, since the
+    // browser joins a list it makes to one next to it.
+    let before: Vec<(Element, String)> = elements(element, "ul > li")
+        .into_iter()
+        .filter_map(|item| {
+            let list = item.parent_element()?;
+            Some((item, marker_of(&list)))
+        })
+        .collect();
     match list_at_selection(document, element) {
         Some(list) if unordered(&list) && marker_of(&list) == wanted => {
             toggle();
@@ -425,10 +479,100 @@ fn unordered(document: &Document, element: &HtmlElement, wanted: &str) {
         Some(list) if unordered(&list) => {}
         _ => toggle(),
     }
-    if let Some(list) = list_at_selection(document, element)
-        && let Ok(data) = dataset(&list)
-    {
-        let _ = data.set("marker", wanted);
+    if let Some(list) = list_at_selection(document, element) {
+        mark_items(document, &list, wanted, &before);
+    }
+}
+
+/// Marks the items of `list` that the selection touches, or that it did
+/// not hold `before`, `wanted`, and the others as they were, splitting it
+/// into lists of one marker each.
+fn mark_items(document: &Document, list: &Element, wanted: &str, before: &[(Element, String)]) {
+    let range = document
+        .get_selection()
+        .ok()
+        .flatten()
+        .filter(|selection| selection.range_count() > 0)
+        .and_then(|selection| selection.get_range_at(0).ok());
+    // Runs of the list's children of one marker; a nested list goes with
+    // the item before it.
+    let mut runs: Vec<(String, Vec<Element>)> = Vec::new();
+    let mut next = list.first_element_child();
+    while let Some(child) = next {
+        next = child.next_element_sibling();
+        let item = child.tag_name().eq_ignore_ascii_case("li");
+        let marker = if !item {
+            None
+        } else if range
+            .as_ref()
+            .is_some_and(|range| range.intersects_node(&child).unwrap_or(false))
+        {
+            Some(wanted.to_owned())
+        } else {
+            before
+                .iter()
+                .find(|(old, _)| *old == child)
+                .map(|(_, marker)| marker.clone())
+                .or_else(|| Some(wanted.to_owned()))
+        };
+        match (marker, runs.last_mut()) {
+            (Some(marker), Some((last, nodes))) if *last == marker => nodes.push(child),
+            (Some(marker), _) => runs.push((marker, vec![child])),
+            (None, Some((_, nodes))) => nodes.push(child),
+            (None, None) => runs.push((wanted.to_owned(), vec![child])),
+        }
+    }
+    let kept = Kept::now(document);
+    let mut runs = runs.into_iter();
+    let first = runs
+        .next()
+        .map_or_else(|| wanted.to_owned(), |(marker, _)| marker);
+    let _ = dataset(list).and_then(|data| data.set("marker", &first));
+    let mut after = list.clone();
+    for (marker, nodes) in runs {
+        let Ok(next) = document.create_element("ul") else {
+            return;
+        };
+        let _ = dataset(&next).and_then(|data| data.set("marker", &marker));
+        for node in &nodes {
+            let _ = next.append_child(node);
+        }
+        if after.after_with_node_1(&next).is_err() {
+            return;
+        }
+        after = next;
+    }
+    kept.restore(document);
+}
+
+/// Where the selection is, kept while nodes it is in move, which takes
+/// it out of them.
+struct Kept(Option<(Node, u32, Node, u32)>);
+
+impl Kept {
+    fn now(document: &Document) -> Kept {
+        Kept(
+            document
+                .get_selection()
+                .ok()
+                .flatten()
+                .and_then(|selection| {
+                    Some((
+                        selection.anchor_node()?,
+                        selection.anchor_offset(),
+                        selection.focus_node()?,
+                        selection.focus_offset(),
+                    ))
+                }),
+        )
+    }
+
+    fn restore(&self, document: &Document) {
+        if let (Some((anchor, at, focus, to)), Some(selection)) =
+            (&self.0, document.get_selection().ok().flatten())
+        {
+            let _ = selection.set_base_and_extent(anchor, *at, focus, *to);
+        }
     }
 }
 
@@ -463,4 +607,14 @@ pub fn toggle_check(target: &Element, client_x: f64) -> bool {
     dataset(&item)
         .and_then(|data| data.set("checked", if checked { "false" } else { "true" }))
         .is_ok()
+}
+
+/// The elements inside `element` that `selector` matches.
+fn elements(element: &HtmlElement, selector: &str) -> Vec<Element> {
+    let Ok(list) = element.query_selector_all(selector) else {
+        return Vec::new();
+    };
+    (0..list.length())
+        .filter_map(|index| list.item(index)?.dyn_into::<Element>().ok())
+        .collect()
 }
