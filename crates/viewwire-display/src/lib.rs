@@ -16,12 +16,14 @@ pub mod box_drawing;
 mod easing;
 mod error;
 mod matrix;
+pub mod round_trip;
 mod scene;
 mod value;
 
 pub use easing::CubicBezier;
 pub use error::Error;
 pub use matrix::Mat4;
+pub use round_trip::{RoundTrip, RoundTrips};
 pub use scene::{
     Clip, DrawCommand, EditCommand, Eye, FieldClip, GestureEvent, GesturePhase, Highlight,
     MAX_BINDINGS, MAX_CLIPS, MAX_SNAP_POINTS, PlacedTextField, PointerPhase, Quad, Scene,

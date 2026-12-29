@@ -1,9 +1,12 @@
 //! The debug overlay: a translucent box in the page's corner, outside the
 //! scene, that says which build of the display runs, which renderer draws and why, whether HDR is shown and
 //! why not, the drawing area, how many frames are drawn each second, and
-//! how many bytes go between display and app each second.
+//! how many bytes go between display and app each second, and the
+//! round-trip time to the app.
 
 use std::cell::Cell;
+
+use viewwire_display::RoundTrip;
 
 /// How often the overlay is updated, in milliseconds.
 const UPDATE_MS: f64 = 1000.0;
@@ -30,6 +33,8 @@ pub struct DebugInfo {
     pub download: u64,
     /// Bytes per second to the app.
     pub upload: u64,
+    /// The round-trip time to the app, if it answers pings.
+    pub round_trip: Option<RoundTrip>,
 }
 
 impl DebugInfo {
@@ -53,7 +58,24 @@ impl DebugInfo {
         lines.push(format!("Drawn: {} frames/s", self.frames_per_second));
         lines.push(format!("Download: {}/s", format_bytes(self.download)));
         lines.push(format!("Upload: {}/s", format_bytes(self.upload)));
+        lines.push(match self.round_trip {
+            Some(trip) => format!(
+                "RTT: {} (median {})",
+                format_ms(trip.latest),
+                format_ms(trip.median)
+            ),
+            None => "RTT: \u{2014}".to_owned(),
+        });
         lines.join("\n")
+    }
+}
+
+/// `ms` milliseconds, with one decimal below 10.
+fn format_ms(ms: f64) -> String {
+    if ms < 10.0 {
+        format!("{ms:.1} ms")
+    } else {
+        format!("{ms:.0} ms")
     }
 }
 
@@ -151,6 +173,10 @@ mod tests {
             frames_per_second: 60,
             download: 1_500,
             upload: 0,
+            round_trip: Some(RoundTrip {
+                latest: 42.4,
+                median: 3.25,
+            }),
         };
         assert_eq!(
             info.text(),
@@ -161,7 +187,8 @@ mod tests {
              Viewport: 585x1266 at 2x (device pixel ratio 3)\n\
              Drawn: 60 frames/s\n\
              Download: 1.5 KB/s\n\
-             Upload: 0 B/s"
+             Upload: 0 B/s\n\
+             RTT: 42 ms (median 3.2 ms)"
         );
     }
 
@@ -178,8 +205,11 @@ mod tests {
             frames_per_second: 0,
             download: 0,
             upload: 0,
+            round_trip: None,
         };
         assert!(!info.text().contains("Not WebGPU"));
+        // An app that does not answer pings.
+        assert!(info.text().ends_with("RTT: \u{2014}"));
         assert!(info.text().contains("HDR: on"));
     }
 

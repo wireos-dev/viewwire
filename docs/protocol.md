@@ -1496,6 +1496,13 @@ bounds the pings that wait, and an app may bound the pongs it has yet to
 send, leaving the rest unanswered, as if lost. An app older than these
 messages answers nothing, and the display then knows no round-trip time.
 
+The web display sends a `Ping` every 2 seconds, starting with the first
+frame of each connection, with ids that count up and are never 0, and
+waits for at most 4. A `Pong` answers its own `Ping` and every one sent
+before it. Its debug overlay shows the latest round trip and the median
+of the last 5, or a dash before the first `Pong` and while a `Ping` has
+waited more than 6 seconds.
+
 ### The app validates input
 
 The trust boundary runs both ways (philosophy, principle 6). The app must

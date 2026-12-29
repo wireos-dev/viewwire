@@ -36,10 +36,10 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use prost::Message;
-use viewwire_display::{DrawCommand, GesturePhase, PointerPhase, Scene};
+use viewwire_display::{DrawCommand, GesturePhase, PointerPhase, RoundTrips, Scene};
 use viewwire_protocol::v1::{
     AppToDisplay, Capabilities, DisplayToApp, GestureEvent as GestureMessage,
-    KeyEvent as KeyMessage, PointerEvent as PointerMessage, TextFieldEvent, Viewport,
+    KeyEvent as KeyMessage, Ping, PointerEvent as PointerMessage, TextFieldEvent, Viewport,
     app_to_display, display_to_app, gesture_event, key_event, pointer_event::Phase,
     text_field_event, wheel_event::DeltaMode,
 };
@@ -114,6 +114,7 @@ async fn run() -> Result<(), JsValue> {
         connection: None,
         frame_counter: FrameCounter::default(),
         traffic: Traffic::default(),
+        round_trips: RoundTrips::default(),
         moves: PendingMoves::default(),
         presses: Presses::default(),
         pending_wheel: PendingWheel::default(),
@@ -144,6 +145,8 @@ struct WebDisplay {
     connection: Option<Connection>,
     frame_counter: FrameCounter,
     traffic: Traffic,
+    /// The pings sent on this connection and the round trips they measured.
+    round_trips: RoundTrips,
     /// Pointer movement not reported yet.
     moves: PendingMoves,
     /// The buttons each pointer holds.
@@ -178,10 +181,28 @@ impl WebDisplay {
                     Err(error) => warn(&format!("rejected transaction: {error}")),
                 }
             }
-            // The display sends no ping yet.
-            Some(app_to_display::Body::Pong(_)) => {}
+            // A pong for no ping that waits is ignored.
+            Some(app_to_display::Body::Pong(pong)) => {
+                self.round_trips.pong(pong.id, now());
+            }
             // A message from a newer protocol version.
             None => {}
+        }
+    }
+
+    fn connected(&self) -> bool {
+        self.connection
+            .as_ref()
+            .is_some_and(|connection| connection.socket.ready_state() == WebSocket::OPEN)
+    }
+
+    /// Sends a ping if one is due, to measure the round-trip time.
+    fn send_ping(&mut self, now: f64) {
+        if !self.connected() {
+            return;
+        }
+        if let Some(id) = self.round_trips.ping_due(now) {
+            self.send(display_to_app::Body::Ping(Ping { id }));
         }
     }
 
@@ -590,6 +611,7 @@ impl WebDisplay {
         self.send_text_sizes();
         let fields_moved = self.send_field_events();
         let now = now();
+        self.send_ping(now);
         // A picture that has loaded is drawn as soon as it is uploaded, and
         // one that failed is downloaded again when its retry is due.
         let pictures = self.renderer.pictures_need_frame(now);
@@ -697,6 +719,7 @@ impl WebDisplay {
             frames_per_second,
             download,
             upload,
+            round_trip: self.round_trips.round_trip(now),
         };
         set_text(DEBUG_ID, &info.text());
     }
@@ -741,6 +764,8 @@ fn connect(display: &Rc<RefCell<WebDisplay>>, url: String) -> Result<(), JsValue
             // Then what it has, before anything else.
             display.capabilities = None;
             display.send_capabilities();
+            // The next frame pings this connection's app.
+            display.round_trips.reset();
             set_status("");
             set_text(OFFLINE_ID, "");
             // A server that restarted may offer a newer display.

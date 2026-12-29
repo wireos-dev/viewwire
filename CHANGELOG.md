@@ -9,6 +9,19 @@ a one-line summary.
 
 ## [Unreleased]
 
+### Added
+
+- `Ping` and `Pong`, with which the display measures the round-trip
+  time to the app on its own clock
+  ([design decision 33](docs/design-decisions.md#33-the-display-measures-the-round-trip-time-with-a-ping-of-the-protocol)).
+  The sessions of both SDKs answer every ping themselves, ahead of
+  their transactions, and never pass one on to an embedded app; the
+  web display pings every 2 seconds and its debug overlay shows the
+  latest round trip and the median of the last 5, as `RTT: 42 ms
+  (median 40 ms)`, or `RTT: —` for an app that does not answer.
+  `Session::take_message` and `takeMessage` may now return more than
+  one message in a row: call them until they return none.
+
 ## [0.8.0] - 2026-12-29
 
 No change to the library: released with WireOS 0.8.0, whose apps have
