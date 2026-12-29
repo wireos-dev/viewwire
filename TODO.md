@@ -70,7 +70,10 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
   ([design](docs/offscreen-subtrees.md)): the lens effect first, used for
   glass app icons with a shine that sweeps across and a highlight that
   follows the mouse. (P1)
-- [ ] Blur subtree effect, for frosted glass. (P2)
+- [x] Frosted glass: a blur of what is drawn beneath a layer
+  ([backdrop blur](docs/backdrop-blur.md)), not of its subtree. (P2)
+- [ ] A blurred backdrop that did not change since the last frame
+  reuses its image, instead of being copied and blurred again. (P3)
 - [ ] Glass that bends what lies behind it, such as the launcher's
   background photo under an icon, and not only its own subtree. A subtree
   effect reads only the subtree's own image, so this needs a way to read

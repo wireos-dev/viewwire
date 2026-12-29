@@ -9,6 +9,25 @@ a one-line summary.
 
 ## [Unreleased]
 
+### Added
+
+- `backdrop_blur`, a layer property for frosted glass: the display
+  blurs what is drawn beneath the layer, other apps' layers included,
+  and shows it inside the layer's frame, under its background. The
+  radius goes up to 100 logical pixels and animates; the display
+  shrinks the region before blurring it, so a large radius costs no
+  more than a small one, and blurs at most 16 backdrops a frame. Both
+  renderers draw it, and the web display names the feature
+  `backdrop-blur` ([design decision 32](docs/design-decisions.md#32-frosted-glass-blurs-the-backdrop-not-the-subtree),
+  [backdrop-blur.md](docs/backdrop-blur.md)).
+- `frosted()`, the style of frosted glass: a backdrop blur under a
+  translucent tint, for panels and menus over other content.
+- `Gloss`, the glass of WireOS's launcher icons in the library: a face
+  under a lens, a lighter edge, a dome whose highlight follows a
+  hovering pointer, and a band of light that sweeps across every half
+  minute. A `Button` made with `gloss`, also in TSX, is under it. The
+  widget reference says to use gloss on at most one widget on a screen.
+
 ## [0.7.1] - 2026-12-29
 
 A scroll view can be held where it is.
