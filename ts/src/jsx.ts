@@ -137,6 +137,8 @@ export interface ButtonProps<Msg> extends Placement {
   readonly padding?: Insets;
   readonly cornerRadius?: number;
   readonly onTap?: Msg;
+  /** Puts the button under glass; at most one button on a screen. */
+  readonly gloss?: boolean;
   readonly children?: string | number | (string | number)[];
 }
 export interface ToggleProps<Msg> extends Placement {
@@ -201,9 +203,9 @@ export function Label(props: LabelProps): View<never> {
 }
 
 export function Button<Msg>(props: ButtonProps<Msg>): View<Msg> {
-  const { font, padding, cornerRadius } = props;
+  const { font, padding, cornerRadius, gloss } = props;
   const options = {
-    ...definedOnly({ font, padding, cornerRadius }),
+    ...definedOnly({ font, padding, cornerRadius, gloss }),
     ...("onTap" in props ? { onTap: props.onTap as Msg } : {}),
   };
   const text = textOf(props.text, props.children);

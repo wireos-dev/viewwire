@@ -3,6 +3,7 @@
 import { expect, test } from "bun:test";
 import {
   type App,
+  Button as ButtonWidget,
   Cell,
   Element,
   Keyed,
@@ -86,6 +87,14 @@ test("the components of views<Msg>() take only Msg", () => {
     </Button>
   );
   expect(wrong).toBeDefined();
+});
+
+test("a button in TSX can be glossy", () => {
+  const buttonOf = (view: View<Msg>) =>
+    (view as Element<Msg>).widget as ButtonWidget<Msg>;
+  const glossy = <Button colors={STYLE} onTap="add" gloss text="+" />;
+  expect(buttonOf(glossy).gloss).toBe(true);
+  expect(buttonOf(<Button colors={STYLE} text="-" />).gloss).toBe(false);
 });
 
 test("a key on a tag is refused", () => {
