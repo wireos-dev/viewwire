@@ -9,6 +9,12 @@ a one-line summary.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-29
+
+Text fields, plain and rich, that the display edits with its own
+controls; views in TSX; where the user is, in the capabilities; and
+rounded buttons.
+
 ### Added
 
 - Apple Notes' keyboard shortcuts in a rich text field of the web
@@ -80,6 +86,13 @@ a one-line summary.
   not know it. The web display reads them from `Intl`.
   `Capabilities.region` in TypeScript, and the fields of the same names
   in Rust, where code that builds `Capabilities` must give them.
+
+### Changed
+
+- A `Button` is a rounded rectangle by default, with corners of
+  `BUTTON_CORNER_RADIUS`, 8; the option and prop `cornerRadius` and
+  `ButtonMut.setCornerRadius` change it, 0 for square corners, and a
+  style that names a corner radius still wins.
 
 ## [0.6.0] - 2026-12-29
 
@@ -281,11 +294,6 @@ enter, sent to the layer that has the keyboard focus.
   layers only.
 
 ### Changed
-
-- A `Button` is a rounded rectangle by default, with corners of
-  `BUTTON_CORNER_RADIUS`, 8; the option and prop `cornerRadius` and
-  `ButtonMut.setCornerRadius` change it, 0 for square corners, and a
-  style that names a corner radius still wins.
 
 - Open question 1, on drawing inside a layer, leans to a shape layer,
   with SVG parsed into shapes by the SDK.
@@ -988,7 +996,8 @@ First version: the protocol, a viewer core, and a WebGL web viewer.
   WebSocket, reconnecting when the connection drops.
 - `viewwire-demo-server`: serves the viewer and runs an animation demo.
 
-[Unreleased]: https://github.com/wireos-dev/viewwire/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/wireos-dev/viewwire/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/wireos-dev/viewwire/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/wireos-dev/viewwire/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/wireos-dev/viewwire/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/wireos-dev/viewwire/compare/v0.4.0...v0.5.0
