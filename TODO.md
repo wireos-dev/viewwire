@@ -74,7 +74,12 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
 - [ ] Glass that bends what lies behind it, such as the launcher's
   background photo under an icon, and not only its own subtree. A subtree
   effect reads only the subtree's own image, so this needs a way to read
-  the backdrop. (P3)
+  the backdrop. Not to be done while Apple's patents on such materials
+  stand: US 12,112,008 B2 simulates physical materials and their light in
+  a user interface, and an application filed on 2025-09-26, "Devices,
+  Methods, and Graphical User Interfaces Based on User Interface
+  Materials", covers controls that refract what is behind them, as
+  Liquid Glass does. (P3)
 - [x] WebGPU renderer, with WebGL 2 where WebGPU is not available. (P2)
 - [x] HDR: colors brighter than SDR white, shown by the WebGPU renderer on
   HDR screens. (P2)
