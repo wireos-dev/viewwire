@@ -6,8 +6,9 @@
 // premultiplied colors. Unused stops repeat the last one.
 @group(0) @binding(1) var<storage, read> gradients: array<vec4<f32>>;
 @group(0) @binding(2) var text_sampler: sampler;
-// The text of a text quad, the image of an image quad, or the picture of a
-// picture quad; a placeholder for other quads.
+// The text of a text quad, the image of an image quad or of a step of a
+// blurred backdrop, or the picture of a picture quad; a placeholder for
+// other quads.
 @group(1) @binding(0) var text_texture: texture_2d<f32>;
 
 const GRADIENT_TEXELS: u32 = 10u;
@@ -26,12 +27,16 @@ struct VertexInput {
     // The rectangle that a shadow blurs: x, y, width, height. For a
     // gradient, its geometry in fractions of the frame: start and end, or
     // center and radii. For an image through a lens: its strength and radii.
+    // For shrinking: the factor. For a blur: its direction. For a blurred
+    // backdrop: the scale and offset from the pixel's position to texture
+    // coordinates.
     @location(4) rect: vec4<f32>,
-    // x: the standard deviation of a shadow's blur, or for a gradient, its
-    // row. y: the radius of the corners of the frame and of the shadow's
-    // rectangle. z: the kind of quad, 0: fill, 1: text, 2: shadow, 3: linear
-    // gradient, 4: radial gradient, 5: offscreen image through a lens,
-    // 6: downloaded picture.
+    // x: the standard deviation of a shadow's blur or of a blur, or for a
+    // gradient, its row. y: the radius of the corners of the frame and of
+    // the shadow's rectangle. z: the kind of quad, 0: fill, 1: text,
+    // 2: shadow, 3: linear gradient, 4: radial gradient, 5: offscreen image
+    // through a lens, 6: downloaded picture, 7: an image shrunk, 8: an image
+    // blurred along one axis, 9: a blurred backdrop.
     @location(5) shape: vec3<f32>,
     @location(6) color: vec4<f32>,
     // The highlight: the vector toward the eye (not normalized), the unit
@@ -205,6 +210,53 @@ fn lens_uv(v: Varyings) -> vec2<f32> {
     return 0.5 + d * (1.0 - v.rect.x * (1.0 - r * r));
 }
 
+// Where a blurred backdrop is sampled: the pixel's position in the image
+// drawn into, in pixels from its top left, scaled and offset by v.rect.
+fn backdrop_uv(v: Varyings) -> vec2<f32> {
+    return v.position.xy * v.rect.xy + v.rect.zw;
+}
+
+// The texel of the image at p, a pixel from its top left, clamped to the
+// image.
+fn image_texel(p: vec2<i32>) -> vec4<f32> {
+    let size = vec2<i32>(textureDimensions(text_texture));
+    return textureLoad(text_texture, clamp(p, vec2<i32>(0), size - 1), 0);
+}
+
+// The average of the factor by factor texels that the pixel covers, the
+// factor in v.rect.x.
+fn shrunk(v: Varyings) -> vec4<f32> {
+    let factor = clamp(i32(v.rect.x + 0.5), 1, 32);
+    let origin = vec2<i32>(floor(v.local)) * factor;
+    var sum = vec4<f32>(0.0);
+    for (var j = 0; j < factor; j++) {
+        for (var i = 0; i < factor; i++) {
+            sum += image_texel(origin + vec2<i32>(i, j));
+        }
+    }
+    return sum / f32(factor * factor);
+}
+
+// The image blurred along the direction in v.rect.xy, one texel a step, by
+// a Gaussian of standard deviation v.sigma, within three of them.
+fn blurred(v: Varyings) -> vec4<f32> {
+    let p = vec2<i32>(floor(v.local));
+    let sigma = v.sigma;
+    if (sigma < 0.01) {
+        return image_texel(p);
+    }
+    let direction = vec2<i32>(v.rect.xy);
+    let reach = min(i32(ceil(3.0 * sigma)), 16);
+    var sum = vec4<f32>(0.0);
+    var total = 0.0;
+    for (var k = -reach; k <= reach; k++) {
+        let weight = exp(-f32(k * k) / (2.0 * sigma * sigma));
+        sum += weight * image_texel(p + direction * k);
+        total += weight;
+    }
+    return sum / total;
+}
+
 fn gaussian(x: f32, sigma: f32) -> f32 {
     return exp(-(x * x) / (2.0 * sigma * sigma)) / (2.50662827 * sigma);
 }
@@ -263,7 +315,8 @@ fn fragment_main(v: Varyings) -> @location(0) vec4<f32> {
     let clip1 = v.clip1.xy / v.clip1.z;
     let clip1_dx = dpdx(clip1);
     let clip1_dy = dpdy(clip1);
-    let uv = select(v.uv, lens_uv(v), v.kind == 5u);
+    var uv = select(v.uv, lens_uv(v), v.kind == 5u);
+    uv = select(uv, backdrop_uv(v), v.kind == 9u);
     let texel = textureSample(text_texture, text_sampler, uv);
 
     var coverage = 1.0;
@@ -275,9 +328,13 @@ fn fragment_main(v: Varyings) -> @location(0) vec4<f32> {
         if (v.kind != 0u) {
             color = gradient_color(u32(v.sigma + 0.5), gradient_parameter(v));
         }
-    } else if (v.kind == 5u) {
+    } else if (v.kind == 5u || v.kind == 9u) {
         color = texel * v.color.a;
         coverage = frame_coverage(v, dx, dy);
+    } else if (v.kind == 7u) {
+        return shrunk(v);
+    } else if (v.kind == 8u) {
+        return blurred(v);
     } else if (v.kind == 6u) {
         // Premultiplied, tinted by the light and opacity.
         color = texel * v.color;

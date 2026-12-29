@@ -69,6 +69,8 @@ pub struct WebGl {
     screen_copy: Option<Image>,
     /// Size of the canvas in device pixels.
     canvas_size: (i32, i32),
+    /// The height of what a pass draws into, for a blurred backdrop.
+    target_height: WebGlUniformLocation,
 }
 
 /// An offscreen image: a texture, the framebuffer that draws into it, and its
@@ -111,6 +113,7 @@ impl WebGl {
 
         // Text is on texture unit 0, the default; gradients on unit 1.
         gl.uniform1i(Some(&uniform(&gl, &program, "u_gradients")?), 1);
+        let target_height = uniform(&gl, &program, "u_target_height")?;
         let gradient_texture = gl.create_texture().ok_or("cannot create texture")?;
         gl.active_texture(Gl::TEXTURE1);
         gl.bind_texture(Gl::TEXTURE_2D, Some(&gradient_texture));
@@ -138,6 +141,7 @@ impl WebGl {
             images: Vec::new(),
             screen_copy: None,
             canvas_size: (canvas.width() as i32, canvas.height() as i32),
+            target_height,
         })
     }
 
@@ -242,6 +246,7 @@ impl WebGl {
         // quads that do not sample. Each textured batch binds its own.
         gl.bind_texture(Gl::TEXTURE_2D, None);
         gl.viewport(0, 0, width, height);
+        gl.uniform1f(Some(&self.target_height), height as f32);
         if !pass.keep && pass.copy.is_none() {
             gl.clear_color(0.0, 0.0, 0.0, 0.0);
             gl.clear(Gl::COLOR_BUFFER_BIT);

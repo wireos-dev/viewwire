@@ -13,13 +13,16 @@ in vec2 a_local;
 in vec2 a_box;
 // The rectangle that a shadow blurs: x, y, width, height. For a gradient,
 // its geometry in fractions of the frame: start and end, or center and
-// radii. For an image through a lens: its strength and radii.
+// radii. For an image through a lens: its strength and radii. For
+// shrinking: the factor. For a blur: its direction. For a blurred backdrop:
+// the scale and offset from the pixel's position to texture coordinates.
 in vec4 a_rect;
-// x: the standard deviation of a shadow's blur, or for a gradient, its row
-// in the gradient texture. y: the radius of the corners of the frame and of
-// the shadow's rectangle. z: the kind of quad, 0: fill, 1: text, 2: shadow,
-// 3: linear gradient, 4: radial gradient, 5: offscreen image through a
-// lens, 6: downloaded picture.
+// x: the standard deviation of a shadow's blur or of a blur, or for a
+// gradient, its row in the gradient texture. y: the radius of the corners
+// of the frame and of the shadow's rectangle. z: the kind of quad, 0: fill,
+// 1: text, 2: shadow, 3: linear gradient, 4: radial gradient, 5: offscreen
+// image through a lens, 6: downloaded picture, 7: an image shrunk, 8: an
+// image blurred along one axis, 9: a blurred backdrop.
 in vec3 a_shape;
 in vec4 a_color;
 // The highlight: the vector toward the eye (not normalized), the unit normal,

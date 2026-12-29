@@ -21,6 +21,8 @@ uniform sampler2D u_texture;
 // One row per gradient: two texels of stop positions, then the stops'
 // premultiplied colors. Unused stops repeat the last one.
 uniform highp sampler2D u_gradients;
+// The height of what the pass draws into, in pixels.
+uniform float u_target_height;
 out vec4 o_color;
 
 const int MAX_STOPS = 8;
@@ -141,6 +143,57 @@ vec2 lens_uv(vec2 uv) {
     return 0.5 + d * (1.0 - v_rect.x * (1.0 - r * r));
 }
 
+// Where a blurred backdrop is sampled: the pixel's position in the image
+// drawn into, in pixels from its top left, scaled and offset by v_rect.
+// Window y points up in WebGL, so it is flipped.
+vec2 backdrop_uv() {
+    vec2 p = vec2(gl_FragCoord.x, u_target_height - gl_FragCoord.y);
+    return p * v_rect.xy + v_rect.zw;
+}
+
+// The texel of the image at p, a pixel from its top left, clamped to the
+// image. An image drawn into a framebuffer has its first row at the
+// bottom, so the row is flipped.
+vec4 image_texel(ivec2 p) {
+    ivec2 size = textureSize(u_texture, 0);
+    ivec2 q = clamp(p, ivec2(0), size - 1);
+    return texelFetch(u_texture, ivec2(q.x, size.y - 1 - q.y), 0);
+}
+
+// The average of the factor by factor texels that the pixel covers, the
+// factor in v_rect.x.
+vec4 shrunk() {
+    int factor = clamp(int(v_rect.x + 0.5), 1, 32);
+    ivec2 origin = ivec2(floor(v_local)) * factor;
+    vec4 sum = vec4(0.0);
+    for (int j = 0; j < factor; j++) {
+        for (int i = 0; i < factor; i++) {
+            sum += image_texel(origin + ivec2(i, j));
+        }
+    }
+    return sum / float(factor * factor);
+}
+
+// The image blurred along the direction in v_rect.xy, one texel a step, by
+// a Gaussian of standard deviation v_sigma, within three of them.
+vec4 blurred() {
+    ivec2 p = ivec2(floor(v_local));
+    float sigma = v_sigma;
+    if (sigma < 0.01) {
+        return image_texel(p);
+    }
+    ivec2 direction = ivec2(v_rect.xy);
+    int reach = min(int(ceil(3.0 * sigma)), 16);
+    vec4 sum = vec4(0.0);
+    float total = 0.0;
+    for (int k = -reach; k <= reach; k++) {
+        float weight = exp(-float(k * k) / (2.0 * sigma * sigma));
+        sum += weight * image_texel(p + direction * k);
+        total += weight;
+    }
+    return sum / total;
+}
+
 float gaussian(float x, float sigma) {
     return exp(-(x * x) / (2.0 * sigma * sigma)) / (2.50662827 * sigma);
 }
@@ -212,6 +265,17 @@ void main() {
         vec2 uv = lens_uv(v_uv);
         color = texture(u_texture, vec2(uv.x, 1.0 - uv.y)) * v_color.a;
         coverage = frame_coverage();
+    } else if (v_kind == 9) {
+        // A blurred image drawn into a framebuffer, flipped as above.
+        vec2 uv = backdrop_uv();
+        color = texture(u_texture, vec2(uv.x, 1.0 - uv.y)) * v_color.a;
+        coverage = frame_coverage();
+    } else if (v_kind == 7) {
+        o_color = shrunk();
+        return;
+    } else if (v_kind == 8) {
+        o_color = blurred();
+        return;
     } else if (v_kind == 6) {
         // Premultiplied, tinted by the light and opacity.
         color = texture(u_texture, v_uv) * v_color;
