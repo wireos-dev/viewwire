@@ -493,3 +493,206 @@ fn vertices_carry_where_they_are_in_their_clips() {
     );
     assert_eq!(&clip(1)[..3], &[110.0, 0.0, 1.0]);
 }
+
+/// A layer of 100 by 50 at (`x`, 10), blurred by `radius`.
+fn frosted_at(x: f32, radius: f32) -> v1::LayerProperties {
+    v1::LayerProperties {
+        transform: Some(v1::Transform {
+            translate_x: x,
+            translate_y: 10.0,
+            ..Default::default()
+        }),
+        backdrop_blur: Some(radius),
+        opacity: Some(0.5),
+        ..fill(v1::BlendMode::Normal)
+    }
+}
+
+fn frosted(radius: f32) -> v1::LayerProperties {
+    frosted_at(20.0, radius)
+}
+
+#[test]
+fn a_backdrop_splits_its_pass_and_blurs_what_it_drew() {
+    // A layer, then a frosted one over it, then another layer.
+    let (frame, _) = frame_of(vec![
+        fill(v1::BlendMode::Normal),
+        frosted(4.0),
+        fill(v1::BlendMode::Normal),
+    ]);
+    let [before, copy, shrunk, across, down, after] = &frame.passes[..] else {
+        panic!("{:?}", frame.passes);
+    };
+    // The screen up to the frosted layer.
+    assert_eq!(
+        (before.image, before.keep, before.copy),
+        (None, false, None)
+    );
+    assert_eq!(before.batches.len(), 1);
+    // A standard deviation of 2 logical pixels is 4 device pixels: no
+    // shrinking. The region is the layer, 200 by 100 device pixels at
+    // (40, 20), widened by three standard deviations and a pixel.
+    assert_eq!(copy.image, Some((0, 226, 126)));
+    assert_eq!(
+        copy.copy,
+        Some(Copy {
+            source: None,
+            x: 27,
+            y: 7
+        })
+    );
+    assert!(copy.batches.is_empty());
+    for (pass, image, source) in [(shrunk, 1, 0), (across, 2, 1), (down, 3, 2)] {
+        assert_eq!(pass.image, Some((image, 226, 126)));
+        let [Batch::Image { image, first, .. }] = pass.batches[..] else {
+            panic!("{pass:?}");
+        };
+        assert_eq!(image, source);
+        let vertex = &frame.vertices[first * VERTEX_FLOATS..];
+        // Each fills its image, in pixels.
+        assert_eq!(clip(&frame, first), [-1.0, 1.0, 1.0]);
+        assert_eq!(&vertex[5..9], &[0.0, 0.0, 226.0, 126.0]);
+    }
+    let kind_of = |pass: &Pass| {
+        let Batch::Image { first, .. } = pass.batches[0] else {
+            panic!("{pass:?}");
+        };
+        let vertex = &frame.vertices[first * VERTEX_FLOATS..];
+        (vertex[15], vertex[9..13].to_vec(), vertex[13])
+    };
+    assert_eq!(kind_of(shrunk), (7.0, vec![1.0, 0.0, 0.0, 0.0], 0.0));
+    assert_eq!(kind_of(across), (8.0, vec![1.0, 0.0, 0.0, 0.0], 4.0));
+    assert_eq!(kind_of(down), (8.0, vec![0.0, 1.0, 0.0, 0.0], 4.0));
+    // The screen goes on over what it drew: the blurred image, then the
+    // layer's background, then the last layer.
+    assert_eq!((after.image, after.keep), (None, true));
+    let Batch::Image {
+        first,
+        image: 3,
+        blend: BlendMode::Normal,
+    } = after.batches[0]
+    else {
+        panic!("{:?}", after.batches);
+    };
+    let vertex = &frame.vertices[first * VERTEX_FLOATS..];
+    assert_eq!(vertex[15], 9.0);
+    // From device pixels on the screen to the blurred image.
+    assert_eq!(
+        &vertex[9..13],
+        &[1.0 / 226.0, 1.0 / 126.0, -27.0 / 226.0, -7.0 / 126.0]
+    );
+    // With the layer's opacity, premultiplied.
+    assert_eq!(&vertex[16..20], &[0.5; 4]);
+    assert_eq!(after.batches.len(), 2);
+    assert_eq!(frame.image_count(), 4);
+}
+
+#[test]
+fn a_large_blur_is_shrunk_first_and_cut_to_the_screen() {
+    let (frame, _) = frame_of(vec![frosted(100.0)]);
+    let copy = &frame.passes[1];
+    // 50 logical pixels are 100 device pixels, capped at 96: shrunk by
+    // 24, from a region that covers the screen, 400 by 200.
+    assert_eq!(copy.image, Some((0, 400, 200)));
+    assert_eq!(
+        copy.copy,
+        Some(Copy {
+            source: None,
+            x: 0,
+            y: 0
+        })
+    );
+    let shrunk = &frame.passes[2];
+    assert_eq!(shrunk.image, Some((1, 17, 9)));
+    let Batch::Image { first, .. } = shrunk.batches[0] else {
+        panic!("{shrunk:?}");
+    };
+    let vertex = &frame.vertices[first * VERTEX_FLOATS..];
+    assert_eq!(vertex[9], 24.0);
+    // The Gaussian left after the box filter.
+    let Batch::Image { first, .. } = frame.passes[3].batches[0] else {
+        panic!();
+    };
+    let sigma = frame.vertices[first * VERTEX_FLOATS + 13];
+    let expected = (96.0f32 * 96.0 - (24.0 * 24.0 - 1.0) / 12.0).sqrt() / 24.0;
+    assert!((sigma - expected).abs() < 1e-5, "{sigma}");
+    assert!(sigma <= MAX_SHRUNK_SIGMA);
+}
+
+#[test]
+fn a_region_is_aligned_to_the_shrinking() {
+    let region = |x: f32| {
+        let (frame, _) = frame_of(vec![frosted_at(x, 20.0)]);
+        frame.passes[1].copy.expect("a copy")
+    };
+    // A standard deviation of 20 device pixels shrinks by 5.
+    let xs: Vec<u32> = [40.0, 40.5, 41.0, 42.0, 43.0]
+        .into_iter()
+        .map(|x| region(x).x)
+        .collect();
+    // 65 device pixels of reach left of 80, 81, 82, 84, and 86.
+    assert_eq!(xs, [15, 15, 15, 15, 20]);
+}
+
+#[test]
+fn a_backdrop_inside_an_image_reads_that_image() {
+    let lens = v1::SubtreeEffect {
+        kind: Some(v1::subtree_effect::Kind::Lens(v1::LensEffect {
+            strength: 0.2,
+            ..Default::default()
+        })),
+    };
+    let root = v1::LayerProperties {
+        frame: Some(v1::Rect {
+            x: 0.0,
+            y: 0.0,
+            width: 200.0,
+            height: 100.0,
+        }),
+        subtree_effect: Some(lens),
+        ..fill(v1::BlendMode::Normal)
+    };
+    let (frame, _) = frame_with(vec![frosted(4.0)], root, false);
+    let images: Vec<_> = frame
+        .passes
+        .iter()
+        .map(|pass| (pass.image.map(|image| image.0), pass.keep))
+        .collect();
+    // The root's image, split; the four steps of the blur; the rest of
+    // the root's image; the screen.
+    assert_eq!(
+        images,
+        [
+            (Some(0), false),
+            (Some(1), false),
+            (Some(2), false),
+            (Some(3), false),
+            (Some(4), false),
+            (Some(0), true),
+            (None, false),
+        ]
+    );
+    assert_eq!(frame.passes[1].copy.map(|copy| copy.source), Some(Some(0)));
+    // Each pass reads only images that earlier passes finished drawing.
+    for (index, pass) in frame.passes.iter().enumerate() {
+        for batch in &pass.batches {
+            if let Batch::Image { image, .. } = batch {
+                let drawn = frame.passes[..index]
+                    .iter()
+                    .any(|earlier| earlier.image.map(|image| image.0) == Some(*image));
+                assert!(drawn && pass.image.map(|i| i.0) != Some(*image));
+            }
+        }
+    }
+}
+
+#[test]
+fn backdrops_are_bounded() {
+    let (frame, _) = frame_of((0..MAX_BACKDROPS + 3).map(|_| frosted(4.0)).collect());
+    let blurred = frame
+        .passes
+        .iter()
+        .filter(|pass| pass.copy.is_some())
+        .count();
+    assert_eq!(blurred, MAX_BACKDROPS);
+}

@@ -82,6 +82,7 @@ features = [
     "GpuSamplerDescriptor",
     "GpuShaderModule",
     "GpuShaderModuleDescriptor",
+    "GpuTexelCopyTextureInfo",
     "GpuStoreOp",
     "GpuTexture",
     "GpuTextureBindingLayout",

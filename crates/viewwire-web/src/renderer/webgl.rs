@@ -4,7 +4,11 @@
 //! any transform. Shadows are computed in the fragment shader too: a
 //! Gaussian-blurred rectangle has a closed form, so no blur pass or
 //! offscreen buffer is needed. The only offscreen buffers are the images of
-//! subtrees with an effect, each a framebuffer with a texture. A light's highlight is computed per fragment
+//! subtrees with an effect and the steps of a blurred backdrop, each a
+//! framebuffer with a texture. The region of a backdrop is copied with
+//! `blitFramebuffer`, from the canvas through a framebuffer of its size,
+//! since the canvas may be multisampled and a multisampled blit cannot
+//! move pixels. A light's highlight is computed per fragment
 //! from the direction toward the eye, which is affine in the layer's
 //! coordinates and so is interpolated exactly. Gradients are computed per
 //! fragment as well, with their stops uploaded each frame as rows of a float
@@ -21,8 +25,8 @@ use web_sys::{
 
 use super::Target;
 use super::frame::{
-    ATTRIBUTES, Batch, Frame, GRADIENT_FLOATS, GRADIENT_TEXELS, Pass, TextSize, VERTEX_FLOATS,
-    VERTICES_PER_QUAD,
+    ATTRIBUTES, Batch, Copy, Frame, GRADIENT_FLOATS, GRADIENT_TEXELS, Pass, TextSize,
+    VERTEX_FLOATS, VERTICES_PER_QUAD,
 };
 use super::pictures::PictureCache;
 use super::text::TextCache;
@@ -60,6 +64,9 @@ pub struct WebGl {
     pictures: PictureCache<WebGlTexture>,
     /// The offscreen images, by number, kept between frames.
     images: Vec<Image>,
+    /// What a backdrop on the screen is copied through, as large as the
+    /// canvas.
+    screen_copy: Option<Image>,
     /// Size of the canvas in device pixels.
     canvas_size: (i32, i32),
 }
@@ -129,6 +136,7 @@ impl WebGl {
             texts: TextCache::new(),
             pictures: PictureCache::new(),
             images: Vec::new(),
+            screen_copy: None,
             canvas_size: (canvas.width() as i32, canvas.height() as i32),
         })
     }
@@ -195,12 +203,14 @@ impl WebGl {
         self.upload_gradients(frame);
 
         // Images no longer drawn are freed.
-        let image_count = frame
-            .passes
-            .iter()
-            .filter(|pass| pass.image.is_some())
-            .count();
+        let image_count = frame.image_count();
         for image in self.images.drain(image_count.min(self.images.len())..) {
+            gl.delete_framebuffer(Some(&image.framebuffer));
+            gl.delete_texture(Some(&image.texture));
+        }
+        if !frame.passes.iter().any(|pass| pass.copy.is_some())
+            && let Some(image) = self.screen_copy.take()
+        {
             gl.delete_framebuffer(Some(&image.framebuffer));
             gl.delete_texture(Some(&image.texture));
         }
@@ -211,29 +221,31 @@ impl WebGl {
         }
     }
 
-    /// Binds what `pass` draws into, clears it, and draws its batches.
+    /// Binds what `pass` draws into, clears it unless the pass keeps what
+    /// is there or copies into it, and draws its batches.
     fn draw_pass(&mut self, pass: &Pass) -> Result<(), JsValue> {
-        let (width, height) = match pass.image {
+        let (framebuffer, width, height) = match pass.image {
             Some((index, width, height)) => {
                 let framebuffer = self.image(index, width, height)?.framebuffer.clone();
-                self.gl
-                    .bind_framebuffer(Gl::FRAMEBUFFER, Some(&framebuffer));
-                (width as i32, height as i32)
+                (Some(framebuffer), width as i32, height as i32)
             }
-            None => {
-                self.gl.bind_framebuffer(Gl::FRAMEBUFFER, None);
-                self.canvas_size
-            }
+            None => (None, self.canvas_size.0, self.canvas_size.1),
         };
+        if let Some(copy) = pass.copy {
+            self.copy(copy, framebuffer.as_ref(), (width, height))?;
+        }
         let gl = &self.gl;
+        gl.bind_framebuffer(Gl::FRAMEBUFFER, framebuffer.as_ref());
         // The texture of the image drawn into may still be bound, from when
         // it was made or drawn in an earlier frame; sampling it while
         // drawing into it is a feedback loop, which WebGL refuses even for
         // quads that do not sample. Each textured batch binds its own.
         gl.bind_texture(Gl::TEXTURE_2D, None);
         gl.viewport(0, 0, width, height);
-        gl.clear_color(0.0, 0.0, 0.0, 0.0);
-        gl.clear(Gl::COLOR_BUFFER_BIT);
+        if !pass.keep && pass.copy.is_none() {
+            gl.clear_color(0.0, 0.0, 0.0, 0.0);
+            gl.clear(Gl::COLOR_BUFFER_BIT);
+        }
         let mut current_blend = BlendMode::Normal;
         set_blend(gl, current_blend);
         for batch in &pass.batches {
@@ -272,6 +284,85 @@ impl WebGl {
         Ok(())
     }
 
+    /// Copies the region that `copy` names into the top left of the image
+    /// that `destination` draws into, of `size` pixels, as much of it as
+    /// the source holds. Rows of a framebuffer go up, so the region's top
+    /// is at the top of both.
+    fn copy(
+        &mut self,
+        copy: Copy,
+        destination: Option<&WebGlFramebuffer>,
+        size: (i32, i32),
+    ) -> Result<(), JsValue> {
+        let (source, source_size) = match copy.source {
+            Some(index) => match self.images.get(index) {
+                Some(image) => (
+                    image.framebuffer.clone(),
+                    (image.size.0 as i32, image.size.1 as i32),
+                ),
+                None => return Ok(()),
+            },
+            None => {
+                let (width, height) = self.canvas_size;
+                let current = self.screen_copy.as_ref().map(|image| image.size);
+                if current != Some((width as u32, height as u32)) {
+                    let image = new_image(&self.gl, width as u32, height as u32)?;
+                    if let Some(old) = self.screen_copy.replace(image) {
+                        self.gl.delete_framebuffer(Some(&old.framebuffer));
+                        self.gl.delete_texture(Some(&old.texture));
+                    }
+                }
+                let through = self
+                    .screen_copy
+                    .as_ref()
+                    .ok_or("no copy of the screen")?
+                    .framebuffer
+                    .clone();
+                (through, self.canvas_size)
+            }
+        };
+        let (x, y) = (copy.x as i32, copy.y as i32);
+        let width = size.0.min(source_size.0 - x);
+        let height = size.1.min(source_size.1 - y);
+        if width <= 0 || height <= 0 {
+            return Ok(());
+        }
+        let gl = &self.gl;
+        let bottom = source_size.1 - y - height;
+        if copy.source.is_none() {
+            // A multisampled canvas resolves only into the same rectangle.
+            gl.bind_framebuffer(Gl::READ_FRAMEBUFFER, None);
+            gl.bind_framebuffer(Gl::DRAW_FRAMEBUFFER, Some(&source));
+            gl.blit_framebuffer(
+                x,
+                bottom,
+                x + width,
+                bottom + height,
+                x,
+                bottom,
+                x + width,
+                bottom + height,
+                Gl::COLOR_BUFFER_BIT,
+                Gl::NEAREST,
+            );
+        }
+        gl.bind_framebuffer(Gl::READ_FRAMEBUFFER, Some(&source));
+        gl.bind_framebuffer(Gl::DRAW_FRAMEBUFFER, destination);
+        gl.blit_framebuffer(
+            x,
+            bottom,
+            x + width,
+            bottom + height,
+            0,
+            size.1 - height,
+            width,
+            size.1,
+            Gl::COLOR_BUFFER_BIT,
+            Gl::NEAREST,
+        );
+        Ok(())
+    }
+
     /// Offscreen image `index`, made, or made again at a new size, to be
     /// `width` by `height` device pixels. Images are numbered in the order
     /// their passes come, so the ones before `index` exist.
@@ -284,31 +375,7 @@ impl WebGl {
         if index > self.images.len() {
             return Err("offscreen images out of order".into());
         }
-        let texture = gl.create_texture().ok_or("cannot create texture")?;
-        gl.bind_texture(Gl::TEXTURE_2D, Some(&texture));
-        for (parameter, value) in [
-            (Gl::TEXTURE_MIN_FILTER, Gl::LINEAR),
-            (Gl::TEXTURE_MAG_FILTER, Gl::LINEAR),
-            (Gl::TEXTURE_WRAP_S, Gl::CLAMP_TO_EDGE),
-            (Gl::TEXTURE_WRAP_T, Gl::CLAMP_TO_EDGE),
-        ] {
-            gl.tex_parameteri(Gl::TEXTURE_2D, parameter, value as i32);
-        }
-        gl.tex_storage_2d(Gl::TEXTURE_2D, 1, Gl::RGBA8, width as i32, height as i32);
-        let framebuffer = gl.create_framebuffer().ok_or("cannot create framebuffer")?;
-        gl.bind_framebuffer(Gl::FRAMEBUFFER, Some(&framebuffer));
-        gl.framebuffer_texture_2d(
-            Gl::FRAMEBUFFER,
-            Gl::COLOR_ATTACHMENT0,
-            Gl::TEXTURE_2D,
-            Some(&texture),
-            0,
-        );
-        let image = Image {
-            framebuffer,
-            texture,
-            size: (width, height),
-        };
+        let image = new_image(gl, width, height)?;
         if current.is_some() {
             let old = std::mem::replace(&mut self.images[index], image);
             gl.delete_framebuffer(Some(&old.framebuffer));
@@ -346,6 +413,36 @@ impl WebGl {
         }
         gl.active_texture(Gl::TEXTURE0);
     }
+}
+
+/// A texture of `width` by `height` pixels and a framebuffer that draws
+/// into it.
+fn new_image(gl: &Gl, width: u32, height: u32) -> Result<Image, JsValue> {
+    let texture = gl.create_texture().ok_or("cannot create texture")?;
+    gl.bind_texture(Gl::TEXTURE_2D, Some(&texture));
+    for (parameter, value) in [
+        (Gl::TEXTURE_MIN_FILTER, Gl::LINEAR),
+        (Gl::TEXTURE_MAG_FILTER, Gl::LINEAR),
+        (Gl::TEXTURE_WRAP_S, Gl::CLAMP_TO_EDGE),
+        (Gl::TEXTURE_WRAP_T, Gl::CLAMP_TO_EDGE),
+    ] {
+        gl.tex_parameteri(Gl::TEXTURE_2D, parameter, value as i32);
+    }
+    gl.tex_storage_2d(Gl::TEXTURE_2D, 1, Gl::RGBA8, width as i32, height as i32);
+    let framebuffer = gl.create_framebuffer().ok_or("cannot create framebuffer")?;
+    gl.bind_framebuffer(Gl::FRAMEBUFFER, Some(&framebuffer));
+    gl.framebuffer_texture_2d(
+        Gl::FRAMEBUFFER,
+        Gl::COLOR_ATTACHMENT0,
+        Gl::TEXTURE_2D,
+        Some(&texture),
+        0,
+    );
+    Ok(Image {
+        framebuffer,
+        texture,
+        size: (width, height),
+    })
 }
 
 /// Uploads the rasterized text or the picture in `canvas` as a mipmapped

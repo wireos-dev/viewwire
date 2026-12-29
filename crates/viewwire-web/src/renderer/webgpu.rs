@@ -5,7 +5,9 @@
 //! gradient stops are in a storage buffer instead of a float texture, the
 //! blend modes are two pipelines, text mipmaps are made by the 2D canvas,
 //! since WebGPU cannot generate them, and an offscreen image is a texture
-//! with its own render pass, which needs no flip when it is sampled.
+//! with its own render pass, which needs no flip when it is sampled. The
+//! region of a blurred backdrop is copied with `copyTextureToTexture`,
+//! from the canvas, whose texture allows it, or from an image.
 //!
 //! WGSL requires derivatives and implicit-level texture sampling in uniform
 //! control flow, and every fragment input counts as non-uniform, so the
@@ -30,14 +32,16 @@ use web_sys::{
     GpuLoadOp, GpuMipmapFilterMode, GpuPipelineLayout, GpuPipelineLayoutDescriptor,
     GpuRenderPassColorAttachment, GpuRenderPassDescriptor, GpuRenderPassEncoder, GpuRenderPipeline,
     GpuRenderPipelineDescriptor, GpuSampler, GpuSamplerBindingLayout, GpuSamplerDescriptor,
-    GpuShaderModuleDescriptor, GpuStoreOp, GpuTexture, GpuTextureBindingLayout,
-    GpuTextureDescriptor, GpuTextureFormat, GpuUncapturedErrorEvent, GpuVertexAttribute,
-    GpuVertexBufferLayout, GpuVertexFormat, GpuVertexState, HtmlCanvasElement, gpu_buffer_usage,
-    gpu_shader_stage, gpu_texture_usage,
+    GpuShaderModuleDescriptor, GpuStoreOp, GpuTexelCopyTextureInfo, GpuTexture,
+    GpuTextureBindingLayout, GpuTextureDescriptor, GpuTextureFormat, GpuUncapturedErrorEvent,
+    GpuVertexAttribute, GpuVertexBufferLayout, GpuVertexFormat, GpuVertexState, HtmlCanvasElement,
+    gpu_buffer_usage, gpu_shader_stage, gpu_texture_usage,
 };
 
 use super::Target;
-use super::frame::{ATTRIBUTES, Batch, Frame, Pass, TextSize, VERTEX_FLOATS, VERTICES_PER_QUAD};
+use super::frame::{
+    ATTRIBUTES, Batch, Copy, Frame, Pass, TextSize, VERTEX_FLOATS, VERTICES_PER_QUAD,
+};
 use super::pictures::PictureCache;
 use super::text::{TextCache, canvas_2d};
 
@@ -323,24 +327,32 @@ impl WebGpu {
         }
 
         // Images no longer drawn are freed.
-        let image_count = frame
-            .passes
-            .iter()
-            .filter(|pass| pass.image.is_some())
-            .count();
+        let image_count = frame.image_count();
         for image in self.images.drain(image_count.min(self.images.len())..) {
             image.texture.destroy();
         }
+        let screen = self.context.get_current_texture()?;
         let encoder = self.device.create_command_encoder();
         for pass in &frame.passes {
-            let view = match pass.image {
-                Some((index, width, height)) => {
-                    self.image(index, width, height)?.texture.create_view()?
+            let texture = match pass.image {
+                Some((index, width, height)) => self.image(index, width, height)?.texture.clone(),
+                None => screen.clone(),
+            };
+            if let Some(copy) = pass.copy {
+                self.copy(&encoder, &screen, copy, &texture)?;
+                // Nothing is drawn over a copy.
+                if pass.batches.is_empty() {
+                    continue;
                 }
-                None => self.context.get_current_texture()?.create_view()?,
+            }
+            let view = texture.create_view()?;
+            let load = if pass.keep || pass.copy.is_some() {
+                GpuLoadOp::Load
+            } else {
+                GpuLoadOp::Clear
             };
             let attachment = GpuRenderPassColorAttachment::new_with_gpu_texture_view(
-                GpuLoadOp::Clear,
+                load,
                 GpuStoreOp::Store,
                 &view,
             );
@@ -353,6 +365,42 @@ impl WebGpu {
         }
         self.device.queue().submit(&[encoder.finish()]);
         Ok(())
+    }
+
+    /// Copies the region that `copy` names into the top left of
+    /// `destination`, as much of it as the source holds.
+    fn copy(
+        &self,
+        encoder: &web_sys::GpuCommandEncoder,
+        screen: &GpuTexture,
+        copy: Copy,
+        destination: &GpuTexture,
+    ) -> Result<(), JsValue> {
+        let source = match copy.source {
+            Some(index) => match self.images.get(index) {
+                Some(image) => &image.texture,
+                None => return Ok(()),
+            },
+            None => screen,
+        };
+        let width = destination
+            .width()
+            .min(source.width().saturating_sub(copy.x));
+        let height = destination
+            .height()
+            .min(source.height().saturating_sub(copy.y));
+        if width == 0 || height == 0 {
+            return Ok(());
+        }
+        let from = GpuTexelCopyTextureInfo::new(source);
+        from.set_origin(&[Number::from(copy.x), Number::from(copy.y)]);
+        let extent = GpuExtent3dDict::new(width);
+        extent.set_height(height);
+        encoder.copy_texture_to_texture_with_gpu_extent_3d_dict(
+            &from,
+            &GpuTexelCopyTextureInfo::new(destination),
+            &extent,
+        )
     }
 
     /// Records the draw calls of `pass` into `render_pass`.
@@ -405,7 +453,11 @@ impl WebGpu {
         let texture = self.device.create_texture(&GpuTextureDescriptor::new(
             self.format,
             &[Number::from(width), Number::from(height)],
-            gpu_texture_usage::TEXTURE_BINDING | gpu_texture_usage::RENDER_ATTACHMENT,
+            // A blurred backdrop copies from an image and into one.
+            gpu_texture_usage::TEXTURE_BINDING
+                | gpu_texture_usage::RENDER_ATTACHMENT
+                | gpu_texture_usage::COPY_SRC
+                | gpu_texture_usage::COPY_DST,
         ))?;
         let TextTexture {
             texture,
@@ -444,6 +496,8 @@ fn configure(
         // Colors are premultiplied, matching the WebGL canvas's default
         // compositing with the page.
         configuration.set_alpha_mode(GpuCanvasAlphaMode::Premultiplied);
+        // A blurred backdrop copies from the canvas.
+        configuration.set_usage(gpu_texture_usage::RENDER_ATTACHMENT | gpu_texture_usage::COPY_SRC);
         configuration
     };
     if !display_is_hdr() {

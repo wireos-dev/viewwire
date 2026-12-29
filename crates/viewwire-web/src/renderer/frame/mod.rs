@@ -17,12 +17,17 @@
 //! A frame is drawn in passes: one into each offscreen image of a subtree
 //! with an effect, then one onto the screen. A pass comes before every pass
 //! that draws its image, so each is drawn in one go.
+//!
+//! A blurred backdrop splits the pass it is drawn in: the pass ends, what
+//! it drew is copied, shrunk, and blurred in passes of their own, and a
+//! pass that keeps what was drawn goes on with the blurred image. See
+//! docs/backdrop-blur.md.
 
 use std::sync::Arc;
 
 use viewwire_display::{
     BlendMode, Color, DrawCommand, Font, Gradient, GradientShape, Highlight, HorizontalAlignment,
-    MAX_CLIPS, MAX_GRADIENT_STOPS, Quad, Rect, SubtreeEffect, Text, VerticalAlignment,
+    MAX_CLIPS, MAX_GRADIENT_STOPS, Mat4, Quad, Rect, SubtreeEffect, Text, VerticalAlignment,
 };
 
 /// Floats per vertex: homogeneous clip x, y, w; texture u, v; local x, y;
@@ -76,6 +81,16 @@ pub const MAX_GRADIENTS: usize = 2048;
 /// maximum texture size WebGPU guarantees is 8192, and this leaves memory for
 /// several.
 pub const MAX_IMAGE_SIZE: u32 = 4096;
+/// The most backdrops blurred in one frame; later ones are drawn without
+/// their blur.
+pub const MAX_BACKDROPS: usize = 16;
+/// The largest standard deviation of a backdrop's blur, in device pixels.
+const MAX_BLUR_SIGMA: f32 = 96.0;
+/// The largest standard deviation left to blur after shrinking, in pixels
+/// of the shrunk image, which bounds the texels the blur reads.
+const MAX_SHRUNK_SIGMA: f32 = 4.0;
+/// How far a backdrop's blur reaches, in standard deviations.
+const BLUR_REACH: f32 = 3.0;
 
 /// What the fragment shader does with a quad, beyond its color.
 #[derive(Clone, Copy)]
@@ -97,6 +112,22 @@ enum Kind {
     Image(SubtreeEffect),
     /// A downloaded picture, tinted and clipped to the frame.
     Picture,
+    /// Each pixel the average of `factor` by `factor` texels of an image.
+    Shrink {
+        factor: u32,
+    },
+    /// A Gaussian blur of an image along `direction`, one texel a step.
+    Blur {
+        direction: [f32; 2],
+        sigma: f32,
+    },
+    /// A blurred backdrop, sampled at the texture coordinates
+    /// `map[0..2] * p + map[2..4]` for the position `p` of each pixel in
+    /// the image drawn into, in device pixels from its top left, and
+    /// clipped to the frame.
+    Backdrop {
+        map: [f32; 4],
+    },
 }
 
 /// The size of a rasterized line of text, in device pixels.
@@ -157,7 +188,9 @@ pub enum Batch {
         key: String,
         blend: BlendMode,
     },
-    /// One quad showing offscreen image `image`, drawn by an earlier pass.
+    /// One quad showing offscreen image `image`, drawn by an earlier pass:
+    /// a subtree's image through its effect, or one step of a backdrop's
+    /// blur.
     Image {
         first: usize,
         image: usize,
@@ -186,10 +219,27 @@ impl Batch {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Pass {
     /// The offscreen image drawn into, numbered from 0 in each frame in the
-    /// order the passes are drawn, with its size in device pixels; `None`
-    /// for the screen.
+    /// order of the first pass that draws into it, with its size in device
+    /// pixels; `None` for the screen.
     pub image: Option<(usize, u32, u32)>,
+    /// Whether the pass draws over what an earlier pass drew into the same
+    /// image, instead of clearing it first.
+    pub keep: bool,
+    /// What is copied into the image before the pass draws.
+    pub copy: Option<Copy>,
     pub batches: Vec<Batch>,
+}
+
+/// A region of an image that earlier passes drew, copied into the top left
+/// of a pass's image, as large as that image.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Copy {
+    /// The image copied from; `None` for the screen.
+    pub source: Option<usize>,
+    /// The top left of the region, in device pixels from the top left of
+    /// the source.
+    pub x: u32,
+    pub y: u32,
 }
 
 /// A pass being built, with the space its quads are drawn in.
@@ -200,8 +250,9 @@ struct OpenPass {
     /// Device pixels per unit.
     scale: f32,
     /// Size of the offscreen image in device pixels; `None` for the screen.
-    /// The image is numbered when its pass is finished.
     pixels: Option<(u32, u32)>,
+    /// The image's number, given when its first pass is finished.
+    number: Option<usize>,
 }
 
 /// Everything a renderer uploads and draws for one frame.
@@ -220,6 +271,12 @@ pub struct Frame {
     open: Vec<OpenPass>,
     /// The number of offscreen images so far.
     images: usize,
+    /// The number of backdrops blurred so far.
+    backdrops: usize,
+    /// Device pixels per logical pixel.
+    scale: f32,
+    /// The size of the screen in device pixels.
+    screen_pixels: (u32, u32),
 }
 
 impl Frame {
@@ -241,12 +298,17 @@ impl Frame {
         self.passes.clear();
         self.gradients.clear();
         self.images = 0;
+        self.backdrops = 0;
+        self.scale = scale;
+        let pixels = |logical: f32| (logical * scale).round().max(0.0) as u32;
+        self.screen_pixels = (pixels(logical_size.0), pixels(logical_size.1));
         self.open.clear();
         self.open.push(OpenPass {
             pass: Pass::default(),
             size: logical_size,
             scale,
             pixels: None,
+            number: None,
         });
         for command in commands {
             match command {
@@ -325,8 +387,11 @@ impl Frame {
                         });
                     }
                 }
-                // Drawn from the next commit on.
-                DrawCommand::Backdrop { .. } => {}
+                DrawCommand::Backdrop {
+                    quad,
+                    sigma,
+                    opacity,
+                } => self.push_backdrop(quad, *sigma, *opacity),
                 DrawCommand::BeginOffscreen {
                     width,
                     height,
@@ -341,6 +406,7 @@ impl Frame {
                         size: (*width, *height),
                         scale: (pixel_width as f32 / width).min(pixel_height as f32 / height),
                         pixels: Some((pixel_width, pixel_height)),
+                        number: None,
                     });
                 }
                 DrawCommand::EndOffscreen {
@@ -377,20 +443,196 @@ impl Frame {
         })
     }
 
-    /// Adds `open` to the passes, numbering its image, if it has one, after
-    /// those of the passes before it, so that images are numbered in the
-    /// order their passes are drawn even when they nest. Returns the image's
-    /// number.
-    fn finish(&mut self, open: OpenPass) -> Option<usize> {
-        let mut pass = open.pass;
-        let image = open.pixels.map(|(width, height)| {
-            let image = self.images;
-            self.images += 1;
-            pass.image = Some((image, width, height));
-            image
-        });
-        self.passes.push(pass);
+    /// Adds `open` to the passes, numbering its image, if it has one and
+    /// it has no number yet, after those of the passes before it, so that
+    /// images are numbered in the order their passes are drawn even when
+    /// they nest. Returns the image's number.
+    fn finish(&mut self, mut open: OpenPass) -> Option<usize> {
+        let image = self.number(&mut open);
+        self.passes.push(open.pass);
         image
+    }
+
+    /// Numbers the image of `open`, if it has one and no number yet, and
+    /// says so in its pass. Returns the number.
+    fn number(&mut self, open: &mut OpenPass) -> Option<usize> {
+        let (width, height) = open.pixels?;
+        let image = *open.number.get_or_insert_with(|| {
+            self.images += 1;
+            self.images - 1
+        });
+        open.pass.image = Some((image, width, height));
+        Some(image)
+    }
+
+    /// The number of offscreen images in the frame.
+    pub fn image_count(&self) -> usize {
+        self.images
+    }
+
+    /// Ends the current pass where it is, so that what it drew can be read,
+    /// and goes on in a new pass that keeps it. Returns the number of the
+    /// image it draws into, `None` for the screen.
+    fn split(&mut self) -> Option<usize> {
+        let mut open = self.open.pop().expect("the screen's pass is open");
+        let image = self.number(&mut open);
+        let next = Pass {
+            image: open.pass.image,
+            keep: true,
+            ..Pass::default()
+        };
+        self.passes.push(std::mem::replace(&mut open.pass, next));
+        self.open.push(open);
+        image
+    }
+
+    /// Adds a quad that shows the backdrop drawn so far in the current pass
+    /// on `quad`, blurred by a Gaussian of `sigma` logical pixels, with
+    /// `opacity`.
+    fn push_backdrop(&mut self, quad: &Quad, sigma: f32, opacity: f32) {
+        let sigma = (sigma * self.scale).min(MAX_BLUR_SIGMA);
+        if self.backdrops >= MAX_BACKDROPS || sigma < 0.1 {
+            return;
+        }
+        // Shrinking by `factor` with a box filter adds the box's variance,
+        // which the Gaussian leaves out.
+        let factor = (sigma / MAX_SHRUNK_SIGMA).ceil().max(1.0) as u32;
+        let box_variance = (factor * factor - 1) as f32 / 12.0;
+        let shrunk_sigma = (sigma * sigma - box_variance).max(0.0).sqrt() / factor as f32;
+        let Some([x, y, width, height]) = self.backdrop_region(quad, sigma, factor) else {
+            return;
+        };
+        self.backdrops += 1;
+        let source = self.split();
+        let size = (width.div_ceil(factor), height.div_ceil(factor));
+        let copy = self.finish(OpenPass {
+            pass: Pass {
+                copy: Some(Copy { source, x, y }),
+                ..Pass::default()
+            },
+            size: (width as f32, height as f32),
+            scale: 1.0,
+            pixels: Some((width, height)),
+            number: None,
+        });
+        let copy = copy.expect("an offscreen image");
+        let shrunk = self.filter(size, copy, Kind::Shrink { factor });
+        let across = Kind::Blur {
+            direction: [1.0, 0.0],
+            sigma: shrunk_sigma,
+        };
+        let across = self.filter(size, shrunk, across);
+        let down = Kind::Blur {
+            direction: [0.0, 1.0],
+            sigma: shrunk_sigma,
+        };
+        let blurred = self.filter(size, across, down);
+        // A pixel of the blurred image covers `factor` pixels of the
+        // region on each side.
+        let (spanned_x, spanned_y) = ((size.0 * factor) as f32, (size.1 * factor) as f32);
+        let map = [
+            1.0 / spanned_x,
+            1.0 / spanned_y,
+            -(x as f32) / spanned_x,
+            -(y as f32) / spanned_y,
+        ];
+        let color = Color {
+            red: 1.0,
+            green: 1.0,
+            blue: 1.0,
+            alpha: opacity,
+        };
+        let area = fill_area(quad);
+        let kind = Kind::Backdrop { map };
+        let first = self.push_vertices(quad, area, [0.0; 4], kind, color, &None);
+        self.current().pass.batches.push(Batch::Image {
+            first,
+            image: blurred,
+            blend: BlendMode::Normal,
+        });
+    }
+
+    /// The region of the current pass's image that the blur of a backdrop
+    /// under `quad` reads, as x, y, width, and height in device pixels:
+    /// the quad's bounds, widened by the blur's reach, aligned to
+    /// multiples of `factor` so that the blur does not shimmer as the quad
+    /// moves, and cut to the image. The whole image if the quad is partly
+    /// behind the eye; `None` if nothing of it is in the image.
+    fn backdrop_region(&self, quad: &Quad, sigma: f32, factor: u32) -> Option<[u32; 4]> {
+        let open = self.open.last().expect("the screen's pass is open");
+        let (width, height) = open.pixels.unwrap_or(self.screen_pixels);
+        let scale = open.scale;
+        let [left, top, right, bottom] = fill_area(quad);
+        let mut bounds = [
+            f32::INFINITY,
+            f32::INFINITY,
+            f32::NEG_INFINITY,
+            f32::NEG_INFINITY,
+        ];
+        for (x, y) in [(left, top), (right, top), (left, bottom), (right, bottom)] {
+            let [px, py, _, pw] = quad.transform.project(x, y);
+            if pw <= 0.0 || pw.is_nan() {
+                bounds = [0.0, 0.0, f32::INFINITY, f32::INFINITY];
+                break;
+            }
+            let (px, py) = (px / pw * scale, py / pw * scale);
+            bounds = [
+                bounds[0].min(px),
+                bounds[1].min(py),
+                bounds[2].max(px),
+                bounds[3].max(py),
+            ];
+        }
+        // The bilinear sample at the quad's edge reads one more pixel of
+        // the shrunk image.
+        let reach = BLUR_REACH * sigma + factor as f32;
+        let f = factor as f32;
+        let start = |at: f32| ((at - reach) / f).floor().max(0.0) * f;
+        let end = |at: f32, limit: u32| (((at + reach) / f).ceil() * f).min(limit as f32);
+        let (x0, y0) = (start(bounds[0]), start(bounds[1]));
+        let (x1, y1) = (end(bounds[2], width), end(bounds[3], height));
+        // Also false for NaN.
+        if !(x1 > x0 && y1 > y0) {
+            return None;
+        }
+        let (x0, y0) = (x0 as u32, y0 as u32);
+        Some([x0, y0, x1 as u32 - x0, y1 as u32 - y0])
+    }
+
+    /// Adds a pass that draws image `source` through `kind`, one of the
+    /// steps of a backdrop's blur, into a new image of `size` pixels, and
+    /// returns that image's number.
+    fn filter(&mut self, size: (u32, u32), source: usize, kind: Kind) -> usize {
+        let (width, height) = (size.0 as f32, size.1 as f32);
+        self.open.push(OpenPass {
+            pass: Pass::default(),
+            size: (width, height),
+            scale: 1.0,
+            pixels: Some(size),
+            number: None,
+        });
+        let quad = Quad {
+            transform: Mat4::IDENTITY,
+            width,
+            height,
+            corner_radius: 0.0,
+            clips: [None; MAX_CLIPS],
+        };
+        let white = Color {
+            red: 1.0,
+            green: 1.0,
+            blue: 1.0,
+            alpha: 1.0,
+        };
+        let area = [0.0, 0.0, width, height];
+        let first = self.push_vertices(&quad, area, [0.0, 0.0, 1.0, 1.0], kind, white, &None);
+        self.current().pass.batches.push(Batch::Image {
+            first,
+            image: source,
+            blend: BlendMode::Normal,
+        });
+        let open = self.open.pop().expect("the filter's pass");
+        self.finish(open).expect("an offscreen image")
     }
 
     /// The pass being built.
@@ -645,6 +887,9 @@ fn push_quad(
             5.0,
         ),
         Kind::Picture => ([0.0; 4], 0.0, 6.0),
+        Kind::Shrink { factor } => ([factor as f32, 0.0, 0.0, 0.0], 0.0, 7.0),
+        Kind::Blur { direction, sigma } => ([direction[0], direction[1], 0.0, 0.0], sigma, 8.0),
+        Kind::Backdrop { map } => (map, 0.0, 9.0),
     };
     let a = color.alpha;
     let rgba = [color.red * a, color.green * a, color.blue * a, a];
