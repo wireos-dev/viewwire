@@ -9,6 +9,13 @@ a one-line summary.
 
 ## [Unreleased]
 
+### Added
+
+- `ScrollView`'s `held`, and `held` on `Scroll` in TSX: a held view
+  keeps its content where it is, and leaves a drag over it, even one
+  that began before the hold, to the content's widgets, as a long
+  press that starts a selection needs.
+
 ## [0.7.0] - 2026-12-29
 
 Text fields, plain and rich, that the display edits with its own

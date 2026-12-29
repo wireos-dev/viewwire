@@ -385,9 +385,10 @@ clips the child to its frame.
 |---|---|
 | View | `new ScrollView(axis, options)`, with `"vertical"` or `"horizontal"`, and one child |
 | `id` | A `ScrollId` from `ScrollId.create()`, which identifies the view for commands; none |
+| `held` | Whether the content is held where it is: a drag over it scrolls nothing and stays with the content's widgets, even one that began before the hold, and the wheel scrolls nothing, as when a long press on the content starts a selection that the pointer then drags; false |
 | Throws | If it has more than one child |
 | Editor | `ScrollViewMut`: `scrollTo(offset)`, `glideTo(offset, transition)` |
-| Notes | The view describes only the axis and the ID. The scroll offset is the display's state, not the app's, so the app changes it with a command: `commands.scrollTo(id, offset)` immediately, or `commands.glideTo(id, offset, transition)`, with a `ScrollId` the app created, keeps in its state, and passed to the view ([design decision 18](design-decisions.md#18-an-update-asks-for-commands-and-effects-are-state-where-they-can-be)). A view with another axis scrolls back to the start |
+| Notes | The view describes only the axis, the ID, and the hold. The scroll offset is the display's state, not the app's, so the app changes it with a command: `commands.scrollTo(id, offset)` immediately, or `commands.glideTo(id, offset, transition)`, with a `ScrollId` the app created, keeps in its state, and passed to the view ([design decision 18](design-decisions.md#18-an-update-asks-for-commands-and-effects-are-state-where-they-can-be)). A view with another axis scrolls back to the start |
 
 ```ts
 // In the app's state: const scroll = ScrollId.create();

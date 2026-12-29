@@ -4,8 +4,10 @@ import { expect, test } from "bun:test";
 import {
   type App,
   Cell,
+  Element,
   Keyed,
   Label as LabelWidget,
+  ScrollView,
   Sizing,
   type View,
   hex,
@@ -15,7 +17,7 @@ import { Bench } from "./bench.ts";
 
 type Msg = "add" | "reset";
 
-const { Button, Grid, Row } = views<Msg>();
+const { Button, Grid, Row, Scroll } = views<Msg>();
 
 const STYLE = {
   background: hex(0x333333),
@@ -88,4 +90,12 @@ test("the components of views<Msg>() take only Msg", () => {
 
 test("a key on a tag is refused", () => {
   expect(() => <Label key="a" text="x" />).toThrow("Keyed");
+});
+
+test("a scroll view in TSX takes its options", () => {
+  const scrollOf = (view: View<Msg>) =>
+    (view as Element<Msg>).widget as ScrollView;
+  expect(scrollOf(<Scroll held />).held).toBe(true);
+  expect(scrollOf(<Scroll />).held).toBe(false);
+  expect(scrollOf(<Scroll axis="horizontal" />).axis).toBe("horizontal");
 });

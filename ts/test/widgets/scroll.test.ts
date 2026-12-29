@@ -240,3 +240,67 @@ test("the offset is computed in single precision", () => {
   widgets.gesture(ui, { phase: "changed", layer, value, span: 300 });
   expect(harness.offset).toBe(210);
 });
+
+/** Holds the harness's view, or lets it go, as reconciling a view does. */
+function hold(harness: Harness, held: boolean, now: number): void {
+  const view = harness.widgets.get(harness.ui, harness.view);
+  new ScrollView("vertical", { held }).reconcileWidget(
+    new ScrollView("vertical", { held: !held }),
+    view,
+  );
+  harness.sync(now);
+}
+
+test("a held view leaves a drag to the content", () => {
+  const harness = new Harness();
+  hold(harness, true, 0);
+  // Dragged far and back, the button keeps the press, and the content
+  // stays.
+  harness.pointer("down", [50, 75], 0);
+  harness.pointer("move", [50, 175], 10);
+  expect(harness.buttonAt(25, 10)).toBe(0);
+  expect(harness.pointer("up", [50, 77], 20)).toEqual([1]);
+  expect(harness.offset).toBe(0);
+  // Nor does the wheel scroll it.
+  const layer = harness.display.hitTest(50, 75, 30);
+  expect(harness.display.wheel(layer, 0, 120, 30)).toBe(false);
+});
+
+test("a hold freezes a drag that began before it", () => {
+  const harness = new Harness();
+  harness.pointer("down", [50, 150], 0);
+  harness.pointer("move", [50, 140], 10);
+  expect(harness.offset).toBeCloseTo(10, 3);
+  hold(harness, true, 20);
+  // The display drags the value on, but the content stays, and the app
+  // keeps the offset it held.
+  harness.pointer("move", [50, 50], 30);
+  expect(harness.buttonAt(25, 30)).toBe(0);
+  expect(harness.buttonAt(45, 30)).toBe(1);
+  harness.pointer("up", [50, 50], 500);
+  hold(harness, false, 500);
+  expect(harness.offset).toBeCloseTo(10, 3);
+  expect(harness.buttonAt(45, 5000)).toBe(1);
+
+  // Let go, the view scrolls again.
+  harness.pointer("down", [50, 150], 6000);
+  harness.pointer("move", [50, 50], 6010);
+  harness.pointer("up", [50, 50], 6500);
+  expect(harness.offset).toBeCloseTo(110, 3);
+});
+
+test("a drag that outlasts its hold ends where the hold left it", () => {
+  const harness = new Harness();
+  harness.pointer("down", [50, 150], 0);
+  harness.pointer("move", [50, 140], 10);
+  hold(harness, true, 20);
+  harness.pointer("move", [50, 50], 30);
+  hold(harness, false, 40);
+  harness.pointer("move", [50, 40], 50);
+  expect(harness.offset).toBeCloseTo(10, 3);
+  // Released, the content returns to the offset the app has.
+  harness.pointer("up", [50, 40], 500);
+  harness.sync(500);
+  expect(harness.offset).toBeCloseTo(10, 3);
+  expect(harness.buttonAt(45, 5000)).toBe(1);
+});

@@ -45,6 +45,9 @@ export const ScrollId = {
 export interface ScrollOptions {
   /** Names the view, for `Commands.scrollTo`. */
   readonly id?: ScrollId;
+  /** Whether the view holds its content where it is: see
+   * `ScrollView.held`. */
+  readonly held?: boolean;
 }
 
 /** `value` brought within 0 to `most`. */
@@ -70,7 +73,12 @@ function within(value: number, most: number): number {
  * pointer moves beyond `DRAG_SLOP` along the axis, which makes it a
  * scroll: the content's widgets then get a cancellation.
  *
- * As a view, it describes only the axis and its ID: where the content is
+ * A held view keeps its content where it is: a drag over it scrolls
+ * nothing and stays with the content's widgets, even one that began
+ * before the hold, as when a long press on the content starts a
+ * selection that the pointer then drags.
+ *
+ * As a view, it describes only the axis, its ID, and the hold: where the content is
  * scrolled is the widget's, moved by the display, and stays when the
  * view is reconciled. The app scrolls it with a command,
  * `Commands.scrollTo`, which finds it by the ID given as `id`.
@@ -81,6 +89,10 @@ export class ScrollView implements WidgetView<never> {
   readonly axis: "vertical" | "horizontal";
   /** The ID the view was given, if any. */
   readonly scrollId: ScrollId | undefined;
+  /** Whether the content is held where it is: the display scrolls it
+   * neither with a drag nor with the wheel, and the content's widgets
+   * keep a press that moves. The offset stays where it was held. */
+  readonly held: boolean;
   /** Where the app asked to scroll to, and how, until the next layout,
    * which knows how far the content can be scrolled. */
   private target: [offset: number, glide: Transition | undefined] | undefined;
@@ -94,13 +106,20 @@ export class ScrollView implements WidgetView<never> {
   private length = 0;
   /** The content's layer and the range, offset, and length last sent
    * with it. */
-  private sent: [LayerId, number, number, number] | undefined;
+  private sent: [LayerId, number, number, number, boolean] | undefined;
   /** Where each pointer that may start a scroll went down. */
   private readonly presses = new Map<number, readonly [number, number]>();
+  /** Whether the display has said a drag began and not yet that it
+   * ended. */
+  private dragged = false;
+  /** Whether what the display says of the drag in progress is ignored,
+   * since the hold froze it: until it ends. */
+  private ignoring = false;
 
   constructor(axis: "vertical" | "horizontal", options: ScrollOptions = {}) {
     this.axis = axis;
     this.scrollId = options.id;
+    this.held = options.held ?? false;
   }
 
   /** How far the content is scrolled, in logical pixels, as the app
@@ -122,8 +141,8 @@ export class ScrollView implements WidgetView<never> {
   /** Gives the view's layer the gesture value that moves `content`, if
    * it changed since it was last sent. */
   private send(ui: SceneProxy, content: LayerId): void {
-    const { layer, reach, scrolled, length } = this;
-    const sent = [content, reach, scrolled, length] as const;
+    const { layer, reach, scrolled, length, held } = this;
+    const sent = [content, reach, scrolled, length, held] as const;
     const same = this.sent?.every((value, index) => value === sent[index]);
     if (layer === undefined || same) {
       return;
@@ -140,16 +159,19 @@ export class ScrollView implements WidgetView<never> {
     // fits does not move, but the range must not be empty.
     const end = -larger(reach, 1);
     const value = reach > 0 ? scrolled / reach : 0;
-    const gesture = (
+    const relative = (
       vertical
         ? GestureValue.vertical(0, end, value)
         : GestureValue.horizontal(0, end, value)
-    )
-      .relative()
-      .momentum(Deceleration.NORMAL)
-      .wheel()
-      .rubberBand(length)
-      .bind(content, shift(0), shift(-reach));
+    ).relative();
+    // Held, the content stays where it is, whatever the value does.
+    const gesture = held
+      ? relative.bind(content, shift(-scrolled), shift(-scrolled))
+      : relative
+          .momentum(Deceleration.NORMAL)
+          .wheel()
+          .rubberBand(length)
+          .bind(content, shift(0), shift(-reach));
     const { glide } = this;
     ui.setGestureValue(layer, glide ? gesture.transition(glide) : gesture);
   }
@@ -196,6 +218,10 @@ export class ScrollView implements WidgetView<never> {
   }
 
   intercept(_cx: EventCx<never>, event: WidgetPointer): boolean {
+    if (this.held) {
+      this.presses.delete(event.pointerId);
+      return false;
+    }
     const press = this.presses.get(event.pointerId);
     if (event.phase === "down") {
       this.presses.set(event.pointerId, [event.x, event.y]);
@@ -224,7 +250,19 @@ export class ScrollView implements WidgetView<never> {
     return event.phase === "down" ? "capture" : "handled";
   }
 
-  gesture(_cx: EventCx<never>, event: GestureEvent): void {
+  gesture(cx: EventCx<never>, event: GestureEvent): void {
+    const ended = event.phase === "ended";
+    this.dragged = !ended;
+    if (this.held || this.ignoring) {
+      if (ended && this.ignoring) {
+        this.ignoring = false;
+        // The display ended the drag where the pointer left the value:
+        // it is sent where the app holds it again.
+        this.sent = undefined;
+        cx.requestLayout();
+      }
+      return;
+    }
     // In pixels, as the display measured it: the range may have changed
     // since, when the content did.
     // In single precision, which the value and the span came in:
@@ -243,6 +281,15 @@ export class ScrollView implements WidgetView<never> {
     this.target = [offset, glide];
   }
 
+  /** Holds the content where it is, or lets it go. Only for the
+   * library's own use: a view does it when it is reconciled. */
+  hold(held: boolean): void {
+    (this as { held: boolean }).held = held;
+    // A drag that the hold froze is ignored until it ends, even if the
+    // hold ends first.
+    this.ignoring ||= held && this.dragged;
+  }
+
   /** Scrolls back to the start along another axis. Only for the
    * library's own use: a view does it when it is reconciled. */
   turn(axis: "vertical" | "horizontal"): void {
@@ -257,11 +304,11 @@ export class ScrollView implements WidgetView<never> {
   }
 
   makeWidget(): ScrollView {
-    return new ScrollView(this.axis, { id: this.scrollId });
+    return new ScrollView(this.axis, { id: this.scrollId, held: this.held });
   }
 
   /** Keeps the offset, unless the axis changed, which scrolls back to
-   * the start. */
+   * the start, and holds the content or lets it go. */
   reconcileWidget(_previous: ScrollView, widget: ScrollViewMut): void {
     widget.follow(this);
   }
@@ -287,10 +334,14 @@ export class ScrollViewMut extends WidgetMut<ScrollView> {
     this.requestLayout();
   }
 
-  /** Takes the ID and the axis of `view`, a description. Only for the
-   * library's own use. */
+  /** Takes the ID, the axis, and the hold of `view`, a description.
+   * Only for the library's own use. */
   follow(view: ScrollView): void {
     this.state.scrollId = view.scrollId;
+    if (this.widget.held !== view.held) {
+      this.widget.hold(view.held);
+      this.requestLayout();
+    }
     if (this.widget.axis !== view.axis) {
       this.widget.turn(view.axis);
       this.requestLayout();

@@ -185,7 +185,11 @@ export function Grid<Msg>(props: GridProps<Msg>): View<Msg> {
 
 /** A `ScrollView`, vertical unless `axis` says otherwise. */
 export function Scroll<Msg>(props: ScrollProps<Msg>): View<Msg> {
-  const options = props.id === undefined ? {} : { id: props.id };
+  const { id, held } = props;
+  const options = {
+    ...(id === undefined ? {} : { id }),
+    ...(held === undefined ? {} : { held }),
+  };
   return viewOf(new ScrollView(props.axis ?? "vertical", options), props);
 }
 
