@@ -20,8 +20,12 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
   compositions without a text field. (P2)
 - [ ] Tell an app which styles a rich text field's selection has, so
   that a toolbar shows them. (P2)
-- [ ] A checklist item made with Enter after a checked one starts
+- [x] A checklist item made with Enter after a checked one starts
   unchecked. (P3)
+- [ ] In WebKit, undo after a list made from typed Markdown takes back
+  the typing on its line, and redo then leaves both the list and the
+  Markdown: make the list one step of the browser's undo, which gives
+  back what was typed, as in Apple Notes. (P2)
 - [x] Hover, reported as movement while no pointer is down. (P2)
 - [ ] Cursor shape. (P2)
 - [x] Every pointer button, the buttons held, and the modifiers on
@@ -234,6 +238,9 @@ That document is the one to follow; what is planned here comes from it.
 - [x] Screenshots of the web display from a headless browser, for visual
   checks and regression tests (`scripts/screenshots.py`, now in the
   `wireos` repository). (P2)
+- [x] Tests of rich text fields end to end, in Chromium and WebKit,
+  with the pointer, touch, the keyboard, and a slow network
+  (`scripts/test-rich-text.py` in the `wireos` repository). (P1)
 - [ ] An example app in this repository, so that the display can be
   drawn and its two renderers compared without the other repositories,
   and the comparison run in this repository's CI. (P2)
