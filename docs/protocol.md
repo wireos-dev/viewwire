@@ -1249,6 +1249,8 @@ Escape and Tab, and keys held with the shortcut modifier that the
 control does not use itself for editing (select all, copy, cut, paste,
 undo, redo, and, in rich text, bold, italic, and underline): those come
 as keys, so that an app's shortcuts work while a field has the focus.
+The shortcuts of rich text that the display handles itself, below, are
+never sent as keys either.
 
 **The control is above every layer.** The scene graph cannot draw over
 it: a layer drawn over a text field does not cover the field's text,
@@ -1285,6 +1287,20 @@ numbered list, or a checklist, made of the paragraphs or taken away
 from them; and indenting and outdenting list items. A command the
 display does not know is ignored; one sent to a layer that is no rich
 text field is invalid.
+
+The user can do the same from the keyboard, with Apple Notes'
+shortcuts, made with Command on Apple's platforms and with Control
+elsewhere: Command-B, -I, and -U for bold, italic, and underline;
+Shift-Command-T, -H, -J, -B, and -M for a title, a heading, a
+subheading, body, and monospaced; Shift-Command-7, -8, and -9 for a
+bulleted, dashed, and numbered list, and Shift-Command-L for a
+checklist; Shift-Command-U to check or uncheck the checklist items of
+the selection; Command-] and Command-[, and Tab and Shift-Tab in a
+list, to indent and outdent; and Control-Command-Up and -Down, or
+Alt-Shift-Up and -Down elsewhere, to move a list item past the one
+before or after it. Typing `- `, `* `, or a number and `. ` at the
+start of a line of body text makes it a dashed, bulleted, or numbered
+list, and a checklist item that Enter starts is unchecked.
 
 The display builds the field's content from the Markdown itself, and
 never from markup the app sends. What the user pastes is reduced to

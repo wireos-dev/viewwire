@@ -705,3 +705,122 @@ fn starts_line(node: &Node) -> bool {
         }),
     }
 }
+
+/// The list item that holds the selection's start, inside `element`.
+fn item_at_selection(document: &Document, element: &HtmlElement) -> Option<Element> {
+    let node = document.get_selection().ok()??.anchor_node()?;
+    let start = match node.dyn_ref::<Element>() {
+        Some(element) => element.clone(),
+        None => node.parent_element()?,
+    };
+    let item = start.closest("li").ok()??;
+    element.contains(Some(&item)).then_some(item)
+}
+
+/// Whether the selection's start is in a list inside `element`.
+pub fn in_list(document: &Document, element: &HtmlElement) -> bool {
+    item_at_selection(document, element).is_some()
+}
+
+/// Checks the checklist items that the selection touches, or unchecks
+/// them if all are checked. Returns whether it changed any.
+pub fn toggle_checks(document: &Document, element: &HtmlElement) -> bool {
+    let Some(range) = document
+        .get_selection()
+        .ok()
+        .flatten()
+        .filter(|selection| selection.range_count() > 0)
+        .and_then(|selection| selection.get_range_at(0).ok())
+    else {
+        return false;
+    };
+    let items: Vec<Element> = elements(element, "ul[data-marker=check] > li")
+        .into_iter()
+        .filter(|item| range.intersects_node(item).unwrap_or(false))
+        .collect();
+    if items.is_empty() {
+        return false;
+    }
+    let checked = |item: &Element| item.get_attribute("data-checked").as_deref() == Some("true");
+    let value = if items.iter().all(checked) {
+        "false"
+    } else {
+        "true"
+    };
+    for item in &items {
+        let _ = dataset(item).and_then(|data| data.set("checked", value));
+    }
+    true
+}
+
+/// Moves the list item at the caret, with the lists nested in it, above
+/// the item before it or below the item after it, in the same list.
+/// Returns whether it moved. The browser's undo does not take a move
+/// back, since no editing command moves an item.
+pub fn move_item(document: &Document, element: &HtmlElement, up: bool) -> bool {
+    let Some(item) = item_at_selection(document, element) else {
+        return false;
+    };
+    let Some(list) = item.parent_node() else {
+        return false;
+    };
+    let mine = unit(&item);
+    let target = if up {
+        sibling_item(&item, true)
+    } else {
+        mine.last()
+            .and_then(|last| sibling_item(last, false))
+            .and_then(|next| unit(&next).last().cloned())
+    };
+    let Some(target) = target else {
+        return false;
+    };
+    let kept = Kept::now(document);
+    let before: Option<Node> = if up {
+        Some(target.clone().into())
+    } else {
+        target.next_sibling()
+    };
+    for node in &mine {
+        if list.insert_before(node.as_ref(), before.as_ref()).is_err() {
+            return false;
+        }
+    }
+    kept.restore(document);
+    true
+}
+
+/// `item` and the lists after it that the browser nests in it as its
+/// siblings, up to the next item.
+fn unit(item: &Element) -> Vec<Element> {
+    let mut nodes = vec![item.clone()];
+    let mut next = item.next_element_sibling();
+    while let Some(sibling) = next {
+        if sibling.tag_name().eq_ignore_ascii_case("li") {
+            break;
+        }
+        next = sibling.next_element_sibling();
+        nodes.push(sibling);
+    }
+    nodes
+}
+
+/// The item before `node` in its list, or after it.
+fn sibling_item(node: &Element, before: bool) -> Option<Element> {
+    let mut next = if before {
+        node.previous_element_sibling()
+    } else {
+        node.next_element_sibling()
+    };
+    while let Some(sibling) = next {
+        if sibling.tag_name().eq_ignore_ascii_case("li") {
+            return Some(sibling);
+        }
+        next = if before {
+            sibling.previous_element_sibling()
+        } else {
+            sibling.next_element_sibling()
+        };
+    }
+    None
+}

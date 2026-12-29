@@ -19,6 +19,7 @@ use wasm_bindgen::prelude::*;
 use web_sys::{Document, Element, EventTarget, HtmlElement, HtmlInputElement, HtmlTextAreaElement};
 
 use crate::rich;
+use crate::shortcuts::{self, Held, Shortcut};
 
 /// What a control did, which the display passes on at its next frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,6 +48,8 @@ pub struct Fields {
     container: HtmlElement,
     controls: HashMap<u32, Control>,
     events: Rc<RefCell<Vec<FieldEvent>>>,
+    /// Whether shortcuts are made with Command, as on Apple's platforms.
+    mac: bool,
 }
 
 struct Control {
@@ -67,7 +70,8 @@ pub const CONTROL_CLASS: &str = "viewwire-field";
 
 impl Fields {
     /// An empty layer of controls, placed after `canvas` in the page.
-    pub fn new(document: &Document, canvas: &Element) -> Result<Fields, JsValue> {
+    /// `mac` is whether shortcuts are made with Command.
+    pub fn new(document: &Document, canvas: &Element, mac: bool) -> Result<Fields, JsValue> {
         let container: HtmlElement = document.create_element("div")?.dyn_into()?;
         container.set_class_name("viewwire-fields");
         canvas.insert_adjacent_element("afterend", &container)?;
@@ -76,6 +80,7 @@ impl Fields {
             container,
             controls: HashMap::new(),
             events: Rc::default(),
+            mac,
         })
     }
 
@@ -304,8 +309,8 @@ impl Fields {
     /// What a rich text field's control does besides a plain one's: keeps
     /// its selection when it loses the focus, pastes and drops plain text
     /// only, checks a checklist item pressed on its box, starts a new
-    /// checklist item unchecked, and makes a list of a line that starts
-    /// with its Markdown.
+    /// checklist item unchecked, makes a list of a line that starts with
+    /// its Markdown, and handles its shortcuts.
     fn listen_rich(
         &self,
         id: u32,
@@ -374,6 +379,57 @@ impl Fields {
                 },
             ),
         )?;
+        for name in ["keydown", "keyup"] {
+            let (document, editor, selection) =
+                (self.document.clone(), element.clone(), saved.clone());
+            let (events, mac, down) = (self.events.clone(), self.mac, name == "keydown");
+            on(
+                name,
+                Box::new(move |event: web_sys::Event| {
+                    let Some(key) = event.dyn_ref::<web_sys::KeyboardEvent>() else {
+                        return;
+                    };
+                    if key.is_composing() {
+                        return;
+                    }
+                    let held = Held {
+                        shift: key.shift_key(),
+                        control: key.ctrl_key(),
+                        alt: key.alt_key(),
+                        meta: key.meta_key(),
+                    };
+                    let Some(shortcut) = shortcuts::shortcut(&key.key(), &key.code(), held, mac)
+                    else {
+                        return;
+                    };
+                    if let Shortcut::InList(_) = shortcut
+                        && !rich::in_list(&document, &editor)
+                    {
+                        return;
+                    }
+                    // The key is the field's: neither the browser nor the
+                    // app has it, its release included.
+                    event.prevent_default();
+                    event.stop_propagation();
+                    if !down {
+                        return;
+                    }
+                    let changed = match shortcut {
+                        Shortcut::Command(command) | Shortcut::InList(command) => {
+                            rich::apply(&document, &editor, &selection, command);
+                            false
+                        }
+                        Shortcut::ToggleCheck => rich::toggle_checks(&document, &editor),
+                        Shortcut::MoveItem { up } => rich::move_item(&document, &editor, up),
+                    };
+                    // The browser's commands report their change with an
+                    // input event; a change of the page's own does not.
+                    if changed {
+                        events.borrow_mut().push(FieldEvent::Changed(id));
+                    }
+                }),
+            )?;
+        }
         let events = self.events.clone();
         on(
             "pointerdown",

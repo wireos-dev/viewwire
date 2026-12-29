@@ -103,6 +103,8 @@ async fn run() -> Result<(), JsValue> {
     web_sys::console::info_1(&format!("ViewWire: display build {}", build::name()).into());
     web_sys::console::info_1(&format!("ViewWire: drawing with {}", renderer.api()).into());
 
+    let shortcut_modifier = keys::shortcut_modifier(&platform(&window));
+    let mac = shortcut_modifier == viewwire_protocol::v1::capabilities::ShortcutModifier::Meta;
     let display = Rc::new(RefCell::new(WebDisplay {
         renderer,
         scene: Scene::new(),
@@ -116,9 +118,9 @@ async fn run() -> Result<(), JsValue> {
         presses: Presses::default(),
         pending_wheel: PendingWheel::default(),
         fonts: Fonts::new()?,
-        shortcut_modifier: keys::shortcut_modifier(&platform(&window)),
+        shortcut_modifier,
         capabilities: None,
-        fields: Fields::new(&window.document().ok_or("no document")?, &canvas)?,
+        fields: Fields::new(&window.document().ok_or("no document")?, &canvas, mac)?,
         canvas: canvas.clone(),
     }));
 

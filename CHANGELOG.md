@@ -11,6 +11,16 @@ a one-line summary.
 
 ### Added
 
+- Apple Notes' keyboard shortcuts in a rich text field of the web
+  display, with Command on Apple's platforms and Control elsewhere:
+  bold, italic, underline, title, heading, subheading, body,
+  monospaced, the three lists and the checklist, checking an item,
+  indenting and outdenting, also with Tab in a list, and moving a list
+  item up or down. The display handles them itself, and the app is not
+  sent their keys.
+- A line of rich text on which `- `, `* `, or `1. ` is typed at the
+  start becomes a dashed, bulleted, or numbered list, as in Apple
+  Notes.
 - TSX in the TypeScript library: `viewwire/jsx-runtime`, for
   `"jsxImportSource": "viewwire"`, and `viewwire/jsx`, a component for
   each widget and `Widget` for any other, which take the options of
@@ -55,7 +65,10 @@ a one-line summary.
   of the Markdown is a block: titles, headings, code, bulleted (`*`),
   dashed (`-`), and numbered lists, checklists, whose box a press
   checks, and bold, italic, strikethrough, and `<u>` underline. Pasted
-  and dropped content comes in as plain text.
+  and dropped content comes in as plain text. A list made next to one
+  of another marker keeps its marker, a list item made a heading
+  leaves its list, and a checklist item that Enter starts is
+  unchecked.
 - Design decision 31: text fields are edited by the display's own
   controls, which answers open questions 6 and 11.
 - A `TextField` whose view changes its kind is shown as that kind.
