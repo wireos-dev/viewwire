@@ -417,7 +417,14 @@ pub fn insert_text(document: &Document, text: &str) {
 
 /// Applies `command` to `element` at its selection, or at the selection
 /// it had when it lost the focus, with the browser's editing commands.
-pub fn apply(document: &Document, element: &HtmlElement, saved: &Saved, command: EditCommand) {
+/// Returns whether it may have changed the content besides them, as it
+/// marks lists, which no input event reports.
+pub fn apply(
+    document: &Document,
+    element: &HtmlElement,
+    saved: &Saved,
+    command: EditCommand,
+) -> bool {
     let focused = document.active_element().as_ref() == Some(element.as_ref());
     if !focused {
         let _ = element.focus();
@@ -441,11 +448,58 @@ pub fn apply(document: &Document, element: &HtmlElement, saved: &Saved, command:
         EditCommand::Body => block(document, element, "div"),
         EditCommand::Monospaced => block(document, element, "pre"),
         EditCommand::NumberedList => run(Exec::InsertOrderedList),
-        EditCommand::Indent => run(Exec::Indent),
-        EditCommand::Outdent => run(Exec::Outdent),
+        EditCommand::Indent | EditCommand::Outdent => {
+            let checks = checks_at_selection(document, element);
+            run(if command == EditCommand::Indent {
+                Exec::Indent
+            } else {
+                Exec::Outdent
+            });
+            mark_nested(element);
+            keep_checks(document, element, &checks);
+            return true;
+        }
         EditCommand::BulletedList => unordered(document, element, "bulleted"),
         EditCommand::DashedList => unordered(document, element, "dashed"),
         EditCommand::Checklist => unordered(document, element, "check"),
+    }
+    matches!(
+        command,
+        EditCommand::BulletedList | EditCommand::DashedList | EditCommand::Checklist
+    )
+}
+
+/// The checklist items that the selection touches, in order, inside
+/// `element`.
+fn checklist_items_at_selection(document: &Document, element: &HtmlElement) -> Vec<Element> {
+    let Some(range) = selection_in(document, element) else {
+        return Vec::new();
+    };
+    elements(element, "ul[data-marker=check] > li")
+        .into_iter()
+        .filter(|item| range.intersects_node(item).unwrap_or(false))
+        .collect()
+}
+
+/// Whether each checklist item that the selection touches is checked.
+fn checks_at_selection(document: &Document, element: &HtmlElement) -> Vec<bool> {
+    checklist_items_at_selection(document, element)
+        .iter()
+        .map(|item| item.get_attribute("data-checked").as_deref() == Some("true"))
+        .collect()
+}
+
+/// Checks the checklist items that the selection touches as `checks`
+/// says, if there are as many: the browser makes an item anew as it
+/// nests it, or takes it out of a nested list, without its state.
+fn keep_checks(document: &Document, element: &HtmlElement, checks: &[bool]) {
+    let items = checklist_items_at_selection(document, element);
+    if items.len() != checks.len() {
+        return;
+    }
+    for (item, &checked) in items.iter().zip(checks) {
+        let value = if checked { "true" } else { "false" };
+        let _ = dataset(item).and_then(|data| data.set("checked", value));
     }
 }
 
@@ -473,6 +527,21 @@ fn block(document: &Document, element: &HtmlElement, tag: &'static str) {
         }
     }
     exec(document, Exec::FormatBlock(tag), "");
+}
+
+/// Gives each unordered list without a marker, which only the browser
+/// makes, as when it nests an item, the marker of the list it is in, so
+/// that a nested item keeps its kind.
+fn mark_nested(element: &HtmlElement) {
+    for list in elements(element, "ul:not([data-marker])") {
+        let marker = list
+            .parent_element()
+            .and_then(|parent| parent.closest("ul[data-marker]").ok().flatten())
+            .and_then(|outer| outer.get_attribute("data-marker"));
+        if let Some(marker) = marker {
+            let _ = dataset(&list).and_then(|data| data.set("marker", &marker));
+        }
+    }
 }
 
 /// Makes the selection a list marked `wanted`, takes it out of one that

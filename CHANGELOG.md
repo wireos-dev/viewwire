@@ -36,6 +36,12 @@ a one-line summary.
   touched once, and the command went to the start of the text, as on
   an iPad. The field keeps the selection as it changes, and puts it
   back for a command whenever it is not in the field.
+- A list item that a rich text field nests or takes out of a nested
+  list keeps its kind, dashed or checklist, and a checklist item its
+  check; the browser made it bulleted and unchecked.
+- A rich text field reports a list it marks anew, such as a dashed list
+  made bulleted with the toolbar or a shortcut: no input event did, and
+  the app kept the list as it was.
 
 ## [0.7.1] - 2026-12-29
 

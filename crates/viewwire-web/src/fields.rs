@@ -188,7 +188,12 @@ impl Fields {
         if let Some(control) = self.controls.get(&id)
             && control.field.kind == TextFieldKind::Rich
         {
-            rich::apply(&self.document, &control.element, &control.saved, command);
+            let changed = rich::apply(&self.document, &control.element, &control.saved, command);
+            // The browser's commands report their change with an input
+            // event; a change of the page's own does not.
+            if changed {
+                self.events.borrow_mut().push(FieldEvent::Changed(id));
+            }
         }
     }
 
@@ -447,8 +452,7 @@ impl Fields {
                     }
                     let changed = match shortcut {
                         Shortcut::Command(command) | Shortcut::InList(command) => {
-                            rich::apply(&document, &editor, &selection, command);
-                            false
+                            rich::apply(&document, &editor, &selection, command)
                         }
                         Shortcut::ToggleCheck => rich::toggle_checks(&document, &editor),
                         Shortcut::MoveItem { up } => rich::move_item(&document, &editor, up),
