@@ -106,6 +106,13 @@ impl Fields {
         std::mem::take(&mut self.events.borrow_mut())
     }
 
+    /// The fields whose text or selection changed since their changes
+    /// were last taken, each once, in order; the other events wait for
+    /// `take_events`.
+    pub fn take_changes(&self) -> Vec<u32> {
+        take_changes(&mut self.events.borrow_mut())
+    }
+
     /// Removes every control, as when a new session starts.
     pub fn clear(&mut self) {
         for (_, control) in self.controls.drain() {
@@ -617,6 +624,22 @@ fn matrix3d(m: &Mat4) -> String {
 
 /// The number of Unicode scalar values in `text` before its UTF-16 offset
 /// `utf16`, as a browser counts a selection, clamped to the text.
+/// Removes the changes from `events` and returns the fields they are of,
+/// each once, in the order they first changed.
+fn take_changes(events: &mut Vec<FieldEvent>) -> Vec<u32> {
+    let mut changed = Vec::new();
+    events.retain(|event| match *event {
+        FieldEvent::Changed(id) => {
+            if !changed.contains(&id) {
+                changed.push(id);
+            }
+            false
+        }
+        _ => true,
+    });
+    changed
+}
+
 pub fn scalar_offset(text: &str, utf16: u32) -> u32 {
     let mut units = 0;
     let mut scalars = 0;
@@ -633,6 +656,20 @@ pub fn scalar_offset(text: &str, utf16: u32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn changes_are_taken_alone_and_once() {
+        let mut events = vec![
+            FieldEvent::Changed(2),
+            FieldEvent::Focused(1),
+            FieldEvent::Changed(1),
+            FieldEvent::Changed(2),
+            FieldEvent::Blurred(1),
+        ];
+        assert_eq!(take_changes(&mut events), [2, 1]);
+        assert_eq!(events, [FieldEvent::Focused(1), FieldEvent::Blurred(1)]);
+        assert_eq!(take_changes(&mut events), [] as [u32; 0]);
+    }
 
     #[test]
     fn offsets_count_scalar_values() {

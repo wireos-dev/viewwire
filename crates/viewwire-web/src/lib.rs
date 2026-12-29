@@ -273,10 +273,12 @@ impl WebDisplay {
             repeat: down && event.repeat(),
             text,
         };
-        // An event beyond the protocol's limits is not sent.
-        self.scene
-            .key_event(message)
-            .is_some_and(|message| self.send(display_to_app::Body::Key(message)))
+        let Some(message) = self.scene.key_event(message) else {
+            // An event beyond the protocol's limits is not sent.
+            return false;
+        };
+        self.send_field_changes();
+        self.send(display_to_app::Body::Key(message))
     }
 
     fn send_viewport(&self) {
@@ -532,6 +534,7 @@ impl WebDisplay {
     /// Reports a pointer event to the app, and to the scene, which shows
     /// the hover and pressed looks it calls for at once.
     fn send_pointer(&mut self, phase: Phase, movement: Move, layer_id: u32, button: u32) {
+        self.send_field_changes();
         let Move {
             pointer_id,
             x,
@@ -686,6 +689,19 @@ impl WebDisplay {
             self.send_field(id, text_field_event::Kind::Change);
         }
         moved
+    }
+
+    /// Sends the changes of fields not reported yet, before an event of
+    /// the user's that is sent at once rather than at the next frame. The
+    /// user edited the text before the press or the key, and the app must
+    /// see it so: a tap that closes a note right after typing would
+    /// otherwise remove the field before its last change arrives, and the
+    /// change would be lost. The focus and the other events of the fields
+    /// wait for the frame.
+    fn send_field_changes(&mut self) {
+        for id in self.fields.take_changes() {
+            self.send_field(id, text_field_event::Kind::Change);
+        }
     }
 
     fn send_field(&self, id: u32, kind: text_field_event::Kind) {

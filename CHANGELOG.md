@@ -22,6 +22,14 @@ a one-line summary.
   `Session::take_message` and `takeMessage` may now return more than
   one message in a row: call them until they return none.
 
+### Fixed
+
+- The web display reports an edit of a text field before a press or a
+  key that comes after it, which it sends at once, rather than at its
+  next frame, after them. A tap that closed a note right after typing
+  removed the field before its last change arrived, and the characters
+  typed last were lost.
+
 ## [0.8.0] - 2026-12-29
 
 No change to the library: released with WireOS 0.8.0, whose apps have
