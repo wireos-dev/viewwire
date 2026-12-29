@@ -69,8 +69,10 @@ const SHINE_INTENSITY = 2.5;
  * the further out the highlight moves. */
 const HOVER_LIGHT_HEIGHT = 0.25;
 /** Where the dome's highlight is when nothing hovers, in fractions of
- * the tile's size. */
-export const GLOSS_REST_LIGHT: readonly [number, number] = [0.35, 0.25];
+ * the tile's size: lit from straight above, so that the highlight and
+ * the light the dome focuses opposite it are on the tile's vertical
+ * axis, and a centered glyph looks centered. */
+export const GLOSS_REST_LIGHT: readonly [number, number] = [0.5, 0.25];
 /** How much further from the center than the highlight, on the other
  * side, the light that the dome focuses gathers. */
 const CAUSTIC_REACH = 1.4;

@@ -103,7 +103,9 @@ test("a dome reflects the light on the pointer's side", () => {
   expect(far).toBeGreaterThan(near);
   expect(far).toBeLessThan(1);
   expect(glossReflection(0, 0.5)[0]).toBeCloseTo(1 - far, 6);
-  expect(GLOSS_REST_LIGHT[0] < 0.5 && GLOSS_REST_LIGHT[1] < 0.5).toBe(true);
+  // At rest the light is straight above: centered across, high up.
+  expect(GLOSS_REST_LIGHT[0]).toBe(0.5);
+  expect(GLOSS_REST_LIGHT[1]).toBeLessThan(0.5);
 });
 
 const STYLE: ButtonStyle = {
