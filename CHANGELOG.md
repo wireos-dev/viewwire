@@ -42,6 +42,12 @@ a one-line summary.
 - A rich text field reports a list it marks anew, such as a dashed list
   made bulleted with the toolbar or a shortcut: no input event did, and
   the app kept the list as it was.
+- In TypeScript, an app made of views makes its widgets follow its view
+  once the messages of an event are handled, not after each: a button
+  that one message hid and the next showed again lost its press, as in
+  Notes, where a second tap on the toolbar did nothing while the note
+  had not the focus back. An `ImperativeApp` may handle them all with
+  `updateAll`.
 
 ## [0.7.1] - 2026-12-29
 

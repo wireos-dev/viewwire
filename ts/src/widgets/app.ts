@@ -38,6 +38,13 @@ export interface ImperativeApp<Msg> {
   /** Handles a message a widget sent. */
   update(cx: Cx<Msg>, message: Msg): void;
 
+  /** Handles the messages that the widgets sent in answer to one event,
+   * in order; calls `update` for each if left out. An app that makes its
+   * widgets follow its state does so once they all are handled, so that
+   * a widget that one message removes and the next brings back stays,
+   * with the press it has. */
+  updateAll?(cx: Cx<Msg>, messages: readonly Msg[]): void;
+
   /** Called when the viewport changes size, before the widgets are laid
    * out again. */
   viewportChanged?(cx: Cx<Msg>): void;
@@ -226,6 +233,13 @@ export class ImperativeAdapter<
 
   /** Hands the app the messages its widgets sent. */
   private update(ui: SceneProxy, messages: Msg[]): void {
+    if (messages.length === 0) {
+      return;
+    }
+    if (this.app.updateAll) {
+      this.app.updateAll(new Cx(this.widgets, ui), messages);
+      return;
+    }
     for (const message of messages) {
       this.app.update(new Cx(this.widgets, ui), message);
     }

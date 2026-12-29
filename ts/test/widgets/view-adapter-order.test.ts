@@ -13,6 +13,14 @@ import { Stack } from "../../src/widgets/stack.ts";
 import { Widgets } from "../../src/widgets/tree.ts";
 import { type App, ViewAdapter } from "../../src/widgets/view-adapter.ts";
 import { type View, element } from "../../src/widgets/view.ts";
+import type { Constraints, Size } from "../../src/widgets/layout.ts";
+import type {
+  EventCx,
+  LayoutCx,
+  WidgetPointer,
+  WidgetView,
+} from "../../src/widgets/widget.ts";
+import { Bench } from "../bench.ts";
 import { STYLE } from "./model.ts";
 import { PLAIN } from "../helpers.ts";
 
@@ -122,4 +130,71 @@ test("a message that nothing wakes for asks for a tick at once", () => {
   const woken = started(new Recorder());
   woken.adapter.app.app.send("outside");
   expect(woken.adapter.tickInterval()).toBeUndefined();
+});
+
+/** A box that sends `onPress` for each press within it, before what is
+ * pressed hears it, and leaves the press to that. */
+class PressBox implements WidgetView<string> {
+  readonly stack = new Stack();
+
+  constructor(readonly onPress: string) {}
+
+  measure(cx: LayoutCx, constraints: Constraints): Size {
+    return this.stack.measure(cx, constraints);
+  }
+
+  place(cx: LayoutCx, size: Size): void {
+    this.stack.place(cx, size);
+  }
+
+  intercept(cx: EventCx<string>, event: WidgetPointer): boolean {
+    if (event.phase === "down") {
+      cx.send(this.onPress);
+    }
+    return false;
+  }
+
+  makeWidget(): PressBox {
+    return new PressBox(this.onPress);
+  }
+
+  reconcileWidget(): void {}
+}
+
+test("the widgets follow once the messages of an event are handled", () => {
+  // A press anywhere hides the button, and a press on its box shows it
+  // again: the button is shown through the press, and is tapped.
+  class Toolbar implements App<string> {
+    readonly heard: string[] = [];
+    shown = true;
+
+    update(message: string): void {
+      this.heard.push(message);
+      if (message === "elsewhere") {
+        this.shown = false;
+      } else if (message === "toolbar") {
+        this.shown = true;
+      }
+    }
+
+    view(): View<string> {
+      const button = element<string>(
+        new Button("tool", STYLE, { onTap: "tapped" }),
+        {
+          sizing: Sizing.FILL,
+        },
+      );
+      return element(new PressBox("elsewhere"), {
+        sizing: Sizing.FILL,
+        children: element(new PressBox("toolbar"), {
+          sizing: Sizing.fixed(100, 40),
+          children: this.shown ? button : [],
+        }),
+      });
+    }
+  }
+  const app = new Toolbar();
+  const bench = new Bench(app, 400, 300);
+  bench.tapText("tool");
+  expect(app.heard).toEqual(["elsewhere", "toolbar", "tapped"]);
 });

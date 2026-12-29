@@ -218,8 +218,18 @@ export class ViewAdapter<
   /** Messages are handled in the order they were sent: those that wait
    * from outside the display come before a widget's. */
   update(cx: Cx<Msg>, message: Msg): void {
-    this.handleInbox();
-    this.handle(message);
+    this.updateAll(cx, [message]);
+  }
+
+  /** The widgets follow the app's view once, after every message of the
+   * event: a press box that hears a press before the button pressed
+   * does, and whose message hides the button, while the button's
+   * message shows it again, leaves the button and its press alone. */
+  updateAll(cx: Cx<Msg>, messages: readonly Msg[]): void {
+    for (const message of messages) {
+      this.handleInbox();
+      this.handle(message);
+    }
     this.reconcile(cx);
   }
 
