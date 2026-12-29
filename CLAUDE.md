@@ -176,3 +176,10 @@ squeeze many changes into one commit; split them along sensible lines, such
 as a protocol change, its display implementation, the app API, and a demo
 that uses it. Each commit must build and pass `./scripts/check.sh` on its
 own.
+
+Never commit what a tool generates, such as `node_modules`, Cargo's
+`target`, or `out/`, nor a file over 512 KiB: a mistaken commit stays in
+the history for good, since history is never rewritten with a force
+push. Look at `git status` before committing, and list a new generated
+directory in `.gitignore`. `scripts/check-tracked.sh`, which
+`scripts/check.sh` runs first, refuses such files in git's index.
