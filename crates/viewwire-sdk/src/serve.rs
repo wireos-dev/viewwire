@@ -77,7 +77,21 @@ pub fn serve(mut stream: UnixStream, app: Box<dyn SceneGraphApp>) -> io::Result<
             next_tick = interval.map(|interval| Instant::now() + interval);
         }
         while let Some(message) = session.take_message() {
-            stream.write_all(&frame(&message).map_err(io::Error::other)?)?;
+            match stream.write_all(&frame(&message).map_err(io::Error::other)?) {
+                Ok(()) => {}
+                // The host closed the stream while the app was sending,
+                // as it may at any time: that ends the session as a
+                // close seen by a read does.
+                Err(error)
+                    if matches!(
+                        error.kind(),
+                        ErrorKind::BrokenPipe | ErrorKind::ConnectionReset
+                    ) =>
+                {
+                    return Ok(());
+                }
+                Err(error) => return Err(error),
+            }
         }
     }
 }
@@ -100,6 +114,9 @@ fn read(stream: &mut UnixStream, frames: &mut Frames, wake: Option<Instant>) -> 
     let mut buffer = [0; 16 * 1024];
     match stream.read(&mut buffer) {
         Ok(0) => Ok(false),
+        // A host that closes the stream with bytes of the app's unread
+        // resets it: a close too.
+        Err(error) if error.kind() == ErrorKind::ConnectionReset => Ok(false),
         Ok(len) => {
             frames.push(&buffer[..len]);
             Ok(true)
