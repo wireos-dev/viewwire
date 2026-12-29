@@ -2140,3 +2140,48 @@ another app's.
 - Each blurred layer splits the pass it is drawn in, and costs a copy of
   its region and three small passes.
 - Decision 6 stands for effects that move pixels.
+
+## 33. The display measures the round-trip time with a ping of the protocol
+
+**Decided:** 2026-12-29, for WireOS 0.8.1.
+
+### Context
+
+The web display's debug overlay shows the frames drawn and the bytes
+sent each second, but not how long the app takes to answer, which is
+what a user of an app in the cloud feels first.
+
+### Decision
+
+- `DisplayToApp` carries a `Ping` with an id, and `AppToDisplay` a
+  `Pong` with the same id, which the app's session sends at once, ahead
+  of its transactions. The display times the round trip on its own
+  clock; the web display pings every 2 seconds and shows the result in
+  its debug overlay.
+- The outermost session answers, and a host never passes a ping on.
+- The details are in [protocol.md](protocol.md#round-trip-time).
+
+### Rationale
+
+- The browser's WebSocket API exposes neither WebSocket's own ping nor
+  its timing, so a display in a browser cannot measure latency without
+  a message of the protocol.
+- Answering in the session, not in the app, makes every app written
+  with the SDKs answer, and keeps a busy app's work behind the pong.
+- Timing on the display's clock alone needs no clock synchronization,
+  and the id lets the display ignore a pong it did not ask for.
+
+### Alternatives considered
+
+| Alternative | Why not |
+|---|---|
+| WebSocket's ping and pong frames | Not exposed to a page, and would end at the server that relays the bytes, not at the app |
+| The time between an input event and the transaction it causes | Includes the app's work, and not every event causes one |
+| A ping that carries the display's send time | Ties the message to one clock's units; an id does the same with less to validate |
+
+### Consequences
+
+- A few bytes go each way every 2 seconds on each connection.
+- Through WireOS, the round trip ends at the launcher service, so it
+  measures the network, the server's relay, and the service's event
+  loop, not an app behind it.

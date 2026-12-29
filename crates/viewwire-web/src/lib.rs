@@ -178,6 +178,8 @@ impl WebDisplay {
                     Err(error) => warn(&format!("rejected transaction: {error}")),
                 }
             }
+            // The display sends no ping yet.
+            Some(app_to_display::Body::Pong(_)) => {}
             // A message from a newer protocol version.
             None => {}
         }

@@ -22,6 +22,7 @@ package viewwire.v1;
 message AppToDisplay {
   oneof body {
     Transaction transaction = 1;
+    Pong pong = 2;
   }
 }
 
@@ -36,6 +37,7 @@ message DisplayToApp {
     TextSizeEvent text_size = 6;
     WheelEvent wheel = 7;
     TextFieldEvent text_field = 8;
+    Ping ping = 9;
   }
 }
 
@@ -1418,6 +1420,28 @@ message WheelEvent {
   bool control = 8;
   bool alt = 9;
   bool meta = 10;
+}
+
+// ---------------------------------------------------------------------------
+// Round-trip time
+// ---------------------------------------------------------------------------
+
+// A request for a Pong, which lets the display measure the round-trip time
+// to the app on its own clock. The display sends one now and then, at a low
+// rate; the web display sends one every 2 seconds. The app answers each at
+// once, ahead of any transaction it has ready, and never forwards it to an
+// app it embeds: the round trip is to the app the display is connected to.
+message Ping {
+  // Chosen by the display, and carried back unchanged in the Pong.
+  uint32 id = 1;
+}
+
+// The answer to a Ping. A Pong whose id the display did not send, or no
+// longer waits for, is ignored. An app older than this message sends none,
+// and the display then knows no round-trip time.
+message Pong {
+  // The id of the Ping it answers.
+  uint32 id = 1;
 }
 
 // ---------------------------------------------------------------------------

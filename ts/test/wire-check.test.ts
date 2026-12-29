@@ -103,10 +103,10 @@ test("well-formed messages are still heard", () => {
 });
 
 test("fields a newer display may add are skipped, whatever their type", () => {
-  // Field 9 as a varint, eight bytes, a length, and four bytes, around a
-  // viewport, and inside it.
+  // Field 15 as a varint, eight bytes, a length, and four bytes, around a
+  // viewport, and field 9 inside it.
   const unknown =
-    "48 96 01 49 01 02 03 04 05 06 07 08 4a 02 ff ff 4d 01 02 03 04";
+    "78 96 01 79 01 02 03 04 05 06 07 08 7a 02 ff ff 7d 01 02 03 04";
   const viewport = `0a 0d 0d 00 00 a0 43 48 96 01 15 00 00 70 43`;
   expect(heard(hex(`${unknown} ${viewport} ${unknown}`))).toEqual([
     "viewport 320,240",
@@ -122,15 +122,15 @@ test("what is not framed as a message is refused", () => {
   expect(wireError(schema, hex("0a 02 0d 00"))).toBe(
     "the message ends inside a value",
   );
-  expect(wireError(schema, hex("48"))).toBe("invalid varint");
+  expect(wireError(schema, hex("78"))).toBe("invalid varint");
   expect(wireError(schema, hex("0a"))).toBe("invalid length");
   expect(wireError(schema, hex("ff ff ff ff 7f 00"))).toBe("invalid tag");
   const long = "80 80 80 80 80 80 80 80 80 80 01";
-  expect(wireError(schema, hex(`48 ${long}`))).toBe("invalid varint");
+  expect(wireError(schema, hex(`78 ${long}`))).toBe("invalid varint");
   // Groups, in a field that is not known too, and the two wire types
   // that are nothing.
   expect(wireError(schema, hex("0b 0c"))).toContain("has wire type 3");
-  for (const tag of ["4b", "4c", "4e", "4f"]) {
+  for (const tag of ["7b", "7c", "7e", "7f"]) {
     expect(wireError(schema, hex(`${tag} 00`))).toContain("a group or nothing");
   }
   expect(heard(hex("4b 4c"))[0]).toStartWith("decode: ");

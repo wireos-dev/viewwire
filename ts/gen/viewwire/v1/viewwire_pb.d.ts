@@ -37,6 +37,12 @@ export declare type AppToDisplay = Message<"viewwire.v1.AppToDisplay"> & {
      */
     value: Transaction;
     case: "transaction";
+  } | {
+    /**
+     * @generated from field: viewwire.v1.Pong pong = 2;
+     */
+    value: Pong;
+    case: "pong";
   } | { case: undefined; value?: undefined };
 };
 
@@ -103,6 +109,12 @@ export declare type DisplayToApp = Message<"viewwire.v1.DisplayToApp"> & {
      */
     value: TextFieldEvent;
     case: "textField";
+  } | {
+    /**
+     * @generated from field: viewwire.v1.Ping ping = 9;
+     */
+    value: Ping;
+    case: "ping";
   } | { case: undefined; value?: undefined };
 };
 
@@ -2969,6 +2981,52 @@ export enum WheelEvent_DeltaMode {
  * Describes the enum viewwire.v1.WheelEvent.DeltaMode.
  */
 export declare const WheelEvent_DeltaModeSchema: GenEnum<WheelEvent_DeltaMode>;
+
+/**
+ * A request for a Pong, which lets the display measure the round-trip time
+ * to the app on its own clock. The display sends one now and then, at a low
+ * rate; the web display sends one every 2 seconds. The app answers each at
+ * once, ahead of any transaction it has ready, and never forwards it to an
+ * app it embeds: the round trip is to the app the display is connected to.
+ *
+ * @generated from message viewwire.v1.Ping
+ */
+export declare type Ping = Message<"viewwire.v1.Ping"> & {
+  /**
+   * Chosen by the display, and carried back unchanged in the Pong.
+   *
+   * @generated from field: uint32 id = 1;
+   */
+  id: number;
+};
+
+/**
+ * Describes the message viewwire.v1.Ping.
+ * Use `create(PingSchema)` to create a new message.
+ */
+export declare const PingSchema: GenMessage<Ping>;
+
+/**
+ * The answer to a Ping. A Pong whose id the display did not send, or no
+ * longer waits for, is ignored. An app older than this message sends none,
+ * and the display then knows no round-trip time.
+ *
+ * @generated from message viewwire.v1.Pong
+ */
+export declare type Pong = Message<"viewwire.v1.Pong"> & {
+  /**
+   * The id of the Ping it answers.
+   *
+   * @generated from field: uint32 id = 1;
+   */
+  id: number;
+};
+
+/**
+ * Describes the message viewwire.v1.Pong.
+ * Use `create(PongSchema)` to create a new message.
+ */
+export declare const PongSchema: GenMessage<Pong>;
 
 /**
  * A rectangle. Units are logical pixels: the display scales them by the pixel

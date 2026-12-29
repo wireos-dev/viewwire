@@ -109,7 +109,9 @@ function pointerDown(): Uint8Array {
 
 /** The width of the layer that a message's first operation sets. */
 function width(message: AppToDisplay | undefined): number | undefined {
-  const kind = message?.body.value?.operations[0]?.kind;
+  const body = message?.body;
+  const kind =
+    body?.case === "transaction" ? body.value.operations[0]?.kind : undefined;
   return kind?.case === "setLayer"
     ? kind.value.properties?.frame?.width
     : undefined;
@@ -142,6 +144,30 @@ test("an app is served over a stream until the host closes it", async () => {
   const ticks = app.ticks;
   await sleep(20);
   expect(app.ticks).toBe(ticks);
+});
+
+test("a ping is answered ahead of what the app changed", async () => {
+  const host = new Host();
+  const served = serve(host.connect, blinker(), SERVE_LIMITS);
+  const ping = create(DisplayToAppSchema, {
+    body: { case: "ping", value: { id: 42 } },
+  });
+  host.write(
+    Uint8Array.of(
+      ...viewport(320, 240),
+      ...frame(toBinary(DisplayToAppSchema, ping)),
+    ),
+  );
+  const [pong, first] = host.messages();
+  expect(pong?.body).toEqual(
+    expect.objectContaining({
+      case: "pong",
+      value: expect.objectContaining({ id: 42 }),
+    }),
+  );
+  expect(width(first)).toBe(320);
+  host.end();
+  await served;
 });
 
 test("the first UI is built for no viewport when none is reported", async () => {

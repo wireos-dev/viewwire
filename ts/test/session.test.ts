@@ -14,7 +14,7 @@ import {
   WheelEvent_DeltaMode,
 } from "../gen/viewwire/v1/viewwire_pb.js";
 import type { SceneGraphApp } from "../src/app.ts";
-import { InputError, Session } from "../src/session.ts";
+import { InputError, MAX_PONGS, Session } from "../src/session.ts";
 import { rect } from "../src/values.ts";
 import { Display } from "./display.ts";
 
@@ -599,4 +599,49 @@ test("drops a text field event that breaks a limit", () => {
   expect(() => session.handleMessage(field("", 0, 0))).toThrow(
     "text field layer",
   );
+});
+
+function ping(id: number): Uint8Array {
+  return encode({ case: "ping", value: { id } });
+}
+
+function pongId(bytes: Uint8Array | undefined): number | undefined {
+  if (!bytes) {
+    return undefined;
+  }
+  const body = fromBinary(AppToDisplaySchema, bytes).body;
+  return body.case === "pong" ? body.value.id : undefined;
+}
+
+test("pings are answered by the session, ahead of transactions", () => {
+  const [session, log] = recording();
+  // Before the app starts too.
+  session.handleMessage(ping(7));
+  expect(pongId(session.takeMessage())).toBe(7);
+  expect(session.takeMessage()).toBeUndefined();
+
+  session.handleMessage(viewport(320, 480));
+  session.start();
+  session.handleMessage(ping(8));
+  session.handleMessage(ping(9));
+  expect(pongId(session.takeMessage())).toBe(8);
+  expect(pongId(session.takeMessage())).toBe(9);
+  const transaction = session.takeMessage();
+  expect(transaction).toBeDefined();
+  expect(pongId(transaction)).toBeUndefined();
+  expect(session.takeMessage()).toBeUndefined();
+  // The app never sees a ping, so it cannot forward one.
+  expect(log).toEqual(["start 320x480"]);
+});
+
+test("the pongs that wait are bounded", () => {
+  const [session] = recording();
+  for (let id = 0; id < MAX_PONGS + 5; id++) {
+    session.handleMessage(ping(id));
+  }
+  const answered: (number | undefined)[] = [];
+  for (let m = session.takeMessage(); m; m = session.takeMessage()) {
+    answered.push(pongId(m));
+  }
+  expect(answered).toEqual([...Array(MAX_PONGS).keys()]);
 });

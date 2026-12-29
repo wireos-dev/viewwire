@@ -1479,6 +1479,23 @@ layer it names, as it does a key, and to no other.
 The web display measures text with the same 2D canvas it draws text
 with, at the size it draws it, in the frame after the transaction.
 
+### Round-trip time
+
+The display measures the round-trip time to the app on its own clock,
+since a WebSocket in a browser exposes no ping of its own. It sends a
+`Ping` with an `id` it chooses now and then, at a low rate, and the app
+answers each with a `Pong` that carries the same `id`, at once, ahead of
+any transaction it has ready, before it has started too. A host that
+shows other apps answers its pings itself and never passes one on: the
+round trip is to the app the display is connected to, the transport and
+the app's event loop included. The SDKs in Rust and TypeScript answer
+in their session, so an app written with them does nothing.
+
+The display ignores a `Pong` whose `id` no `Ping` of its waits for. It
+bounds the pings that wait, and an app may bound the pongs it has yet to
+send, leaving the rest unanswered, as if lost. An app older than these
+messages answers nothing, and the display then knows no round-trip time.
+
 ### The app validates input
 
 The trust boundary runs both ways (philosophy, principle 6). The app must

@@ -76,7 +76,7 @@ pub fn serve(mut stream: UnixStream, app: Box<dyn SceneGraphApp>) -> io::Result<
             interval = session.tick_interval();
             next_tick = interval.map(|interval| Instant::now() + interval);
         }
-        if let Some(message) = session.take_message() {
+        while let Some(message) = session.take_message() {
             stream.write_all(&frame(&message).map_err(io::Error::other)?)?;
         }
     }
@@ -194,6 +194,42 @@ mod tests {
         assert_eq!(width(next(&mut host, &mut frames)), 320.0);
         // Ticks arrive without the host saying anything.
         assert_eq!(width(next(&mut host, &mut frames)), 320.0);
+
+        drop(host);
+        served.join().unwrap().unwrap();
+    }
+
+    #[test]
+    fn a_ping_is_answered_while_the_app_ticks() {
+        let (mut host, app) = UnixStream::pair().unwrap();
+        let served = std::thread::spawn(move || {
+            let blinker: Box<dyn SceneGraphApp> = Box::new(Blinker);
+            serve(app, blinker)
+        });
+        let send = |host: &mut UnixStream, body| {
+            let message = DisplayToApp { body: Some(body) };
+            host.write_all(&frame(&message.encode_to_vec()).unwrap())
+                .unwrap();
+        };
+        let viewport = Viewport {
+            width: 10.0,
+            height: 10.0,
+        };
+        send(&mut host, display_to_app::Body::Viewport(viewport));
+        send(
+            &mut host,
+            display_to_app::Body::Ping(viewwire_protocol::v1::Ping { id: 42 }),
+        );
+        let mut frames = Frames::new();
+        // Transactions from the ticks may come first, but never more than
+        // a few before the pong.
+        let pong = (0..50)
+            .find_map(|_| match next(&mut host, &mut frames).body {
+                Some(app_to_display::Body::Pong(pong)) => Some(pong),
+                _ => None,
+            })
+            .expect("no pong");
+        assert_eq!(pong.id, 42);
 
         drop(host);
         served.join().unwrap().unwrap();

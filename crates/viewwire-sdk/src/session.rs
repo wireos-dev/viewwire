@@ -1,9 +1,10 @@
+use std::collections::VecDeque;
 use std::fmt;
 use std::time::Duration;
 
 use prost::Message;
 use viewwire_protocol::v1::{
-    AppToDisplay, DisplayToApp, app_to_display, display_to_app, gesture_event, key_event,
+    AppToDisplay, DisplayToApp, Pong, app_to_display, display_to_app, gesture_event, key_event,
     pointer_event::Phase, text_field_event, wheel_event,
 };
 use viewwire_protocol::{capabilities, keys, pointer, text_field, text_size};
@@ -35,15 +36,24 @@ impl fmt::Display for InputError {
 
 impl std::error::Error for InputError {}
 
+/// The most pongs that wait to be taken. A ping beyond it is not answered,
+/// as if it were lost.
+const MAX_PONGS: usize = 8;
+
 /// One app connected to one display, independent of the transport.
 ///
 /// The transport passes each message from the display to
 /// [`Session::handle_message`] and sends whatever
-/// [`Session::take_message`] returns.
+/// [`Session::take_message`] returns, until it returns none.
+///
+/// The session answers the display's pings itself: the app never sees
+/// them, and so never forwards them to an app it embeds.
 pub struct Session {
     app: Box<dyn SceneGraphApp>,
     ui: SceneProxy,
     started: bool,
+    /// The ids of the pings not answered yet, oldest first.
+    pongs: VecDeque<u32>,
 }
 
 impl Session {
@@ -52,6 +62,7 @@ impl Session {
             app,
             ui: SceneProxy::new(),
             started: false,
+            pongs: VecDeque::new(),
         }
     }
 
@@ -264,6 +275,12 @@ impl Session {
                     self.app.wheel(&mut self.ui, &event);
                 }
             }
+            Some(display_to_app::Body::Ping(ping)) => {
+                // Answered before the app starts too.
+                if self.pongs.len() < MAX_PONGS {
+                    self.pongs.push_back(ping.id);
+                }
+            }
             // A message from a newer display.
             None => {}
         }
@@ -281,9 +298,16 @@ impl Session {
         self.app.tick_interval()
     }
 
-    /// The encoded message to send to the display, if the app changed
-    /// anything.
+    /// The next encoded message to send to the display: the answer to a
+    /// ping first, then a transaction if the app changed anything. Call it
+    /// until it returns none.
     pub fn take_message(&mut self) -> Option<Vec<u8>> {
+        if let Some(id) = self.pongs.pop_front() {
+            let message = AppToDisplay {
+                body: Some(app_to_display::Body::Pong(Pong { id })),
+            };
+            return Some(message.encode_to_vec());
+        }
         let transaction = self.ui.take_transaction()?;
         let message = AppToDisplay {
             body: Some(app_to_display::Body::Transaction(transaction)),
@@ -911,5 +935,50 @@ mod tests {
             .handle_message(&pointer(Phase::Unspecified, 0.0, 1))
             .unwrap();
         assert_eq!(log.lock().unwrap().len(), 1);
+    }
+
+    fn ping(id: u32) -> Vec<u8> {
+        message(display_to_app::Body::Ping(v1::Ping { id }))
+    }
+
+    fn pong_id(bytes: &[u8]) -> Option<u32> {
+        match AppToDisplay::decode(bytes).unwrap().body {
+            Some(app_to_display::Body::Pong(pong)) => Some(pong.id),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn answers_pings_itself_ahead_of_transactions() {
+        let (mut session, log) = session();
+        // Before the app starts too.
+        session.handle_message(&ping(7)).unwrap();
+        assert_eq!(pong_id(&session.take_message().unwrap()), Some(7));
+        assert!(session.take_message().is_none());
+
+        session.handle_message(&viewport(320.0, 480.0)).unwrap();
+        session.start();
+        session.handle_message(&ping(8)).unwrap();
+        session.handle_message(&ping(9)).unwrap();
+        assert_eq!(pong_id(&session.take_message().unwrap()), Some(8));
+        assert_eq!(pong_id(&session.take_message().unwrap()), Some(9));
+        assert_eq!(pong_id(&session.take_message().unwrap()), None);
+        assert!(session.take_message().is_none());
+        // The app never sees a ping, so it cannot forward one to an app
+        // it embeds.
+        assert_eq!(*log.lock().unwrap(), vec!["start 320x480"]);
+    }
+
+    #[test]
+    fn bounds_the_pongs_that_wait() {
+        let (mut session, _) = session();
+        for id in 0..MAX_PONGS as u32 + 5 {
+            session.handle_message(&ping(id)).unwrap();
+        }
+        let mut answered = Vec::new();
+        while let Some(bytes) = session.take_message() {
+            answered.push(pong_id(&bytes).unwrap());
+        }
+        assert_eq!(answered, (0..MAX_PONGS as u32).collect::<Vec<_>>());
     }
 }

@@ -140,13 +140,20 @@ export function serve(
       if (!stream) {
         return;
       }
-      const message = session.takeMessage();
-      if (!message) {
+      let sent = false;
+      for (
+        let message = session.takeMessage();
+        message;
+        message = session.takeMessage()
+      ) {
+        const bytes = frame(message);
+        written += bytes.length;
+        stream.write(bytes);
+        sent = true;
+      }
+      if (!sent) {
         return;
       }
-      const bytes = frame(message);
-      written += bytes.length;
-      stream.write(bytes);
       if (stream.queued > limits.maxQueued) {
         throw new Error(
           `the host does not read: ${stream.queued} bytes wait for it`,

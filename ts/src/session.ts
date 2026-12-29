@@ -8,6 +8,7 @@ import {
   GestureEvent_Phase,
   KeyEvent_Phase,
   PointerEvent_Phase,
+  PongSchema,
   WheelEvent_DeltaMode,
 } from "../gen/viewwire/v1/viewwire_pb.js";
 import type {
@@ -73,6 +74,10 @@ const GESTURE_PHASES: Partial<Record<GestureEvent_Phase, GesturePhase>> = {
   [GestureEvent_Phase.ENDED]: "ended",
 };
 
+/** The most pongs that wait to be taken. A ping beyond it is not
+ * answered, as if it were lost. */
+export const MAX_PONGS = 8;
+
 const KEY_PHASES: Partial<Record<KeyEvent_Phase, KeyPhase>> = {
   [KeyEvent_Phase.DOWN]: "down",
   [KeyEvent_Phase.UP]: "up",
@@ -82,13 +87,18 @@ const KEY_PHASES: Partial<Record<KeyEvent_Phase, KeyPhase>> = {
  * One app connected to one display, independent of the transport.
  *
  * The transport passes each message from the display to `handleMessage`
- * and sends whatever `takeMessage` returns.
+ * and sends whatever `takeMessage` returns, until it returns none.
+ *
+ * The session answers the display's pings itself: the app never sees
+ * them, and so never forwards them to an app it embeds.
  */
 export class Session {
   private readonly app: SceneGraphApp;
   private readonly ui = new SceneProxy();
   private started = false;
   private woken: (() => void) | undefined;
+  /** The ids of the pings not answered yet, oldest first. */
+  private readonly pongs: number[] = [];
 
   /** `app` is an `App` made of views, or a `SceneGraphApp`. */
   constructor(app: IntoSceneGraphApp) {
@@ -292,6 +302,12 @@ export class Session {
         }
         break;
       }
+      case "ping":
+        // Answered before the app starts too.
+        if (this.pongs.length < MAX_PONGS) {
+          this.pongs.push(body.value.id);
+        }
+        break;
       default:
         // A message from a newer display.
         break;
@@ -312,9 +328,15 @@ export class Session {
     return shortestInterval([this.app.tickInterval?.()]);
   }
 
-  /** The encoded message to send to the display, if the app changed
-   * anything. */
+  /** The next encoded message to send to the display: the answer to a
+   * ping first, then a transaction if the app changed anything. Call it
+   * until it returns none. */
   takeMessage(): Uint8Array | undefined {
+    const id = this.pongs.shift();
+    if (id !== undefined) {
+      const body = { case: "pong" as const, value: create(PongSchema, { id }) };
+      return toBinary(AppToDisplaySchema, create(AppToDisplaySchema, { body }));
+    }
     const transaction = this.ui.takeTransaction();
     if (!transaction) {
       return undefined;
