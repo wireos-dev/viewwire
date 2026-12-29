@@ -2156,8 +2156,9 @@ what a user of an app in the cloud feels first.
 - `DisplayToApp` carries a `Ping` with an id, and `AppToDisplay` a
   `Pong` with the same id, which the app's session sends at once, ahead
   of its transactions. The display times the round trip on its own
-  clock; the web display pings every 2 seconds and shows the result in
-  its debug overlay.
+  clock; the web display pings as a connection opens, and after that
+  only beside another message it sends, at most every 2 seconds, never
+  on an idle connection, and shows the result in its debug overlay.
 - The outermost session answers, and a host never passes a ping on.
 - The details are in [protocol.md](protocol.md#round-trip-time).
 
@@ -2177,11 +2178,15 @@ what a user of an app in the cloud feels first.
 |---|---|
 | WebSocket's ping and pong frames | Not exposed to a page, and would end at the server that relays the bytes, not at the app |
 | The time between an input event and the transaction it causes | Includes the app's work, and not every event causes one |
+| A ping every few seconds, idle or not | Keeps a mobile network's radio in its power-hungry state, and uses data, while nothing else is sent |
 | A ping that carries the display's send time | Ties the message to one clock's units; an id does the same with less to validate |
 
 ### Consequences
 
-- A few bytes go each way every 2 seconds on each connection.
+- A connection that is in use carries a few bytes more each way, at
+  most every 2 seconds; an idle one carries nothing more after its
+  first ping, which spares the radio and the data of a mobile network.
+  Its round-trip time is then the last measured, which may be old.
 - Through WireOS, the round trip ends at the launcher service, so it
   measures the network, the server's relay, and the service's event
   loop, not an app behind it.

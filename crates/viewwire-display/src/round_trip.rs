@@ -1,9 +1,22 @@
 //! The round-trip time to the app, measured with `Ping` and `Pong` on the
 //! display's own clock.
+//!
+//! A ping is never sent on its own once the first has been: on a mobile
+//! network, a message wakes the radio, which then stays in its connected,
+//! power-hungry state for seconds after the last byte, so a ping every
+//! few seconds on an idle connection would keep the radio on, drain the
+//! battery, and use data for nothing the user asked for. The display
+//! sends one ping as a connection opens, to have a round-trip time at
+//! all, and after that only beside another message it sends anyway, such
+//! as a pointer or a key event, when the radio is already on: the ping
+//! rides along, and the app's pong comes back while the radio still is.
+//! An idle connection sends no ping, and the last round trip measured is
+//! shown until there is traffic again.
 
 use std::collections::VecDeque;
 
-/// How often a ping is sent, in milliseconds.
+/// The least time between two pings, in milliseconds, however busy the
+/// connection is.
 pub const PING_INTERVAL_MS: f64 = 2000.0;
 /// The most pings that wait for their pong at once. A ping beyond it
 /// forgets the oldest, whose pong is then ignored.
@@ -58,11 +71,14 @@ impl RoundTrips {
     }
 
     /// The id of a ping to send at `now`, if one is due, which is then
-    /// taken as sent.
-    pub fn ping_due(&mut self, now: f64) -> Option<u32> {
-        if self
-            .last_ping
-            .is_some_and(|then| now - then < PING_INTERVAL_MS)
+    /// taken as sent. The first ping of a connection is due at once;
+    /// after it, a ping is due only when `piggyback`, that is when the
+    /// display has just sent another message, which woke the radio
+    /// already (see the module's comment), and [`PING_INTERVAL_MS`] has
+    /// passed since the last.
+    pub fn ping_due(&mut self, now: f64, piggyback: bool) -> Option<u32> {
+        if let Some(then) = self.last_ping
+            && (!piggyback || now - then < PING_INTERVAL_MS)
         {
             return None;
         }
@@ -123,21 +139,27 @@ mod tests {
     use super::*;
 
     #[test]
-    fn pings_at_once_and_then_every_interval() {
+    fn pings_at_once_and_then_only_beside_other_messages() {
         let mut trips = RoundTrips::default();
-        assert_eq!(trips.ping_due(0.0), Some(1));
-        assert_eq!(trips.ping_due(1999.0), None);
-        assert_eq!(trips.ping_due(2000.0), Some(2));
+        // The first ping goes on its own.
+        assert_eq!(trips.ping_due(0.0, false), Some(1));
+        // An idle connection never pings again, however long it waits.
+        assert_eq!(trips.ping_due(2000.0, false), None);
+        assert_eq!(trips.ping_due(600_000.0, false), None);
+        // Beside another message, at most once an interval.
+        assert_eq!(trips.ping_due(600_001.0, true), Some(2));
+        assert_eq!(trips.ping_due(601_000.0, true), None);
+        assert_eq!(trips.ping_due(602_001.0, true), Some(3));
         trips.reset();
         // A new connection pings at once, with ids not used before.
-        assert_eq!(trips.ping_due(2100.0), Some(3));
+        assert_eq!(trips.ping_due(602_100.0, false), Some(4));
     }
 
     #[test]
     fn measures_round_trips_on_its_own_clock() {
         let mut trips = RoundTrips::default();
         assert_eq!(trips.round_trip(0.0), None);
-        let id = trips.ping_due(100.0).unwrap();
+        let id = trips.ping_due(100.0, true).unwrap();
         assert!(trips.pong(id, 142.0));
         assert_eq!(
             trips.round_trip(150.0),
@@ -148,7 +170,7 @@ mod tests {
         );
         // The same pong again is ignored.
         assert!(!trips.pong(id, 300.0));
-        let id = trips.ping_due(2100.0).unwrap();
+        let id = trips.ping_due(2100.0, true).unwrap();
         assert!(trips.pong(id, 2110.0));
         assert_eq!(
             trips.round_trip(2110.0),
@@ -164,7 +186,7 @@ mod tests {
         let mut trips = RoundTrips::default();
         for (i, rtt) in [500.0, 1.0, 2.0, 3.0, 4.0, 100.0].into_iter().enumerate() {
             let at = i as f64 * PING_INTERVAL_MS;
-            let id = trips.ping_due(at).unwrap();
+            let id = trips.ping_due(at, true).unwrap();
             trips.pong(id, at + rtt);
         }
         // 500 is no longer among the last five.
@@ -178,7 +200,7 @@ mod tests {
         let mut trips = RoundTrips::default();
         assert!(!trips.pong(0, 1.0));
         assert!(!trips.pong(77, 1.0));
-        let id = trips.ping_due(0.0).unwrap();
+        let id = trips.ping_due(0.0, true).unwrap();
         assert!(!trips.pong(id + 1, 5.0));
         assert_eq!(trips.round_trip(5.0), None);
     }
@@ -187,7 +209,7 @@ mod tests {
     fn bounds_the_pings_that_wait() {
         let mut trips = RoundTrips::default();
         let ids: Vec<u32> = (0..MAX_OUTSTANDING + 2)
-            .map(|i| trips.ping_due(i as f64 * PING_INTERVAL_MS).unwrap())
+            .map(|i| trips.ping_due(i as f64 * PING_INTERVAL_MS, true).unwrap())
             .collect();
         assert_eq!(trips.outstanding.len(), MAX_OUTSTANDING);
         // The oldest were forgotten.
@@ -202,9 +224,9 @@ mod tests {
     #[test]
     fn an_app_that_stops_answering_has_no_round_trip() {
         let mut trips = RoundTrips::default();
-        let id = trips.ping_due(0.0).unwrap();
+        let id = trips.ping_due(0.0, true).unwrap();
         trips.pong(id, 20.0);
-        trips.ping_due(2000.0).unwrap();
+        trips.ping_due(2000.0, true).unwrap();
         assert!(trips.round_trip(2000.0 + STALE_MS).is_some());
         assert_eq!(trips.round_trip(2001.0 + STALE_MS), None);
     }
@@ -215,7 +237,7 @@ mod tests {
             next_id: u32::MAX,
             ..RoundTrips::default()
         };
-        assert_eq!(trips.ping_due(0.0), Some(u32::MAX));
-        assert_eq!(trips.ping_due(PING_INTERVAL_MS), Some(1));
+        assert_eq!(trips.ping_due(0.0, true), Some(u32::MAX));
+        assert_eq!(trips.ping_due(PING_INTERVAL_MS, true), Some(1));
     }
 }

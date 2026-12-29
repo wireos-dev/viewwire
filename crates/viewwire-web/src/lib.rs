@@ -32,7 +32,7 @@ mod shortcuts;
 mod wheels;
 mod zoom;
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use prost::Message;
@@ -115,6 +115,7 @@ async fn run() -> Result<(), JsValue> {
         frame_counter: FrameCounter::default(),
         traffic: Traffic::default(),
         round_trips: RoundTrips::default(),
+        sent_since_frame: Cell::new(false),
         moves: PendingMoves::default(),
         presses: Presses::default(),
         pending_wheel: PendingWheel::default(),
@@ -147,6 +148,9 @@ struct WebDisplay {
     traffic: Traffic,
     /// The pings sent on this connection and the round trips they measured.
     round_trips: RoundTrips,
+    /// A message other than a ping was sent since the last frame, so the
+    /// radio of a mobile network is on and a ping may ride along.
+    sent_since_frame: Cell<bool>,
     /// Pointer movement not reported yet.
     moves: PendingMoves,
     /// The buttons each pointer holds.
@@ -196,12 +200,17 @@ impl WebDisplay {
             .is_some_and(|connection| connection.socket.ready_state() == WebSocket::OPEN)
     }
 
-    /// Sends a ping if one is due, to measure the round-trip time.
+    /// Sends a ping if one is due, to measure the round-trip time: the
+    /// first of a connection on its own, and after it only in a frame in
+    /// which another message was sent, never on an idle connection, to
+    /// spare the radio and the data of a mobile network
+    /// (`viewwire_display::round_trip` says why).
     fn send_ping(&mut self, now: f64) {
+        let piggyback = self.sent_since_frame.replace(false);
         if !self.connected() {
             return;
         }
-        if let Some(id) = self.round_trips.ping_due(now) {
+        if let Some(id) = self.round_trips.ping_due(now, piggyback) {
             self.send(display_to_app::Body::Ping(Ping { id }));
         }
     }
@@ -214,6 +223,9 @@ impl WebDisplay {
         };
         if connection.socket.ready_state() != WebSocket::OPEN {
             return false;
+        }
+        if !matches!(body, display_to_app::Body::Ping(_)) {
+            self.sent_since_frame.set(true);
         }
         let bytes = DisplayToApp { body: Some(body) }.encode_to_vec();
         match connection.socket.send_with_u8_array(&bytes) {

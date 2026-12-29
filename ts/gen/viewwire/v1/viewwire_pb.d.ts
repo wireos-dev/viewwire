@@ -2985,7 +2985,9 @@ export declare const WheelEvent_DeltaModeSchema: GenEnum<WheelEvent_DeltaMode>;
 /**
  * A request for a Pong, which lets the display measure the round-trip time
  * to the app on its own clock. The display sends one now and then, at a low
- * rate; the web display sends one every 2 seconds. The app answers each at
+ * rate; the web display sends one as a connection opens and after that only
+ * beside another message, never on an idle connection, to spare the radio
+ * and the data of a mobile network. The app answers each at
  * once, ahead of any transaction it has ready, and never forwards it to an
  * app it embeds: the round trip is to the app the display is connected to.
  *

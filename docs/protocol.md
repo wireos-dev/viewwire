@@ -1496,12 +1496,18 @@ bounds the pings that wait, and an app may bound the pongs it has yet to
 send, leaving the rest unanswered, as if lost. An app older than these
 messages answers nothing, and the display then knows no round-trip time.
 
-The web display sends a `Ping` every 2 seconds, starting with the first
-frame of each connection, with ids that count up and are never 0, and
-waits for at most 4. A `Pong` answers its own `Ping` and every one sent
+The web display sends one `Ping` on the first frame of each connection,
+and after that only in a frame in which it sent another message, at
+most once every 2 seconds: never on an idle connection. On a mobile
+network a message wakes the radio, which stays in its power-hungry
+state for seconds after it, so pinging an idle connection would drain
+the battery and use data for nothing the user asked for; beside another
+message, the ping rides on a radio that is on already. Its ids count up
+and are never 0, and it waits for at most 4. A `Pong` answers its own `Ping` and every one sent
 before it. Its debug overlay shows the latest round trip and the median
 of the last 5, or a dash before the first `Pong` and while a `Ping` has
-waited more than 6 seconds.
+waited more than 6 seconds. On an idle connection it shows the last
+round trip measured.
 
 ### The app validates input
 
