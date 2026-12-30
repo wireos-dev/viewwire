@@ -25,8 +25,6 @@ pub struct DebugInfo {
     pub logical_size: (f32, f32),
     /// Device pixels per logical pixel.
     pub scale: f64,
-    /// Device pixels per CSS pixel, which includes the browser's zoom.
-    pub device_pixel_ratio: f64,
     /// Frames drawn in the last second; 0 while nothing changes.
     pub frames_per_second: u32,
     /// Bytes per second from the app.
@@ -40,7 +38,7 @@ pub struct DebugInfo {
 impl DebugInfo {
     pub fn text(&self) -> String {
         let mut lines = vec![
-            format!("Build: {}", self.build),
+            format!("Build: {}", short_build(self.build)),
             format!("Renderer: {}", self.api),
         ];
         if let Some(reason) = &self.fallback_reason {
@@ -51,10 +49,7 @@ impl DebugInfo {
             Err(reason) => format!("HDR: off ({reason})"),
         });
         let (width, height) = self.logical_size;
-        lines.push(format!(
-            "Viewport: {width}x{height} at {}x (device pixel ratio {})",
-            self.scale, self.device_pixel_ratio
-        ));
+        lines.push(format!("Viewport: {width}x{height} at {}x", self.scale));
         lines.push(format!("Drawn: {} frames/s", self.frames_per_second));
         lines.push(format!("Download: {}/s", format_bytes(self.download)));
         lines.push(format!("Upload: {}/s", format_bytes(self.upload)));
@@ -67,6 +62,32 @@ impl DebugInfo {
             None => "RTT: \u{2014}".to_owned(),
         });
         lines.join("\n")
+    }
+}
+
+/// Builds whose ID is at most this long are shown whole.
+const SHORT_BUILD: usize = 20;
+
+/// `build` as the overlay shows it: an ID longer than [`SHORT_BUILD`]
+/// without the abbreviated commit hash that `git describe` puts after the
+/// count of commits, such as `-g1a2b3c4`, which the release and that
+/// count already name on `main`. The overlay stays narrow.
+fn short_build(build: &str) -> String {
+    if build.len() <= SHORT_BUILD {
+        return build.to_owned();
+    }
+    let mut parts: Vec<&str> = build.split('-').collect();
+    let is_hash = |part: &&str| {
+        part.len() > 4
+            && part.starts_with('g')
+            && part[1..].bytes().all(|byte| byte.is_ascii_hexdigit())
+    };
+    match parts.iter().position(is_hash) {
+        Some(index) if index > 0 => {
+            parts[index] = "\u{2026}";
+            parts.join("-")
+        }
+        _ => build.to_owned(),
     }
 }
 
@@ -169,7 +190,6 @@ mod tests {
             hdr: Err("WebGL cannot show HDR"),
             logical_size: (585.0, 1266.0),
             scale: 2.0,
-            device_pixel_ratio: 3.0,
             frames_per_second: 60,
             download: 1_500,
             upload: 0,
@@ -184,7 +204,7 @@ mod tests {
              Renderer: WebGL 2\n\
              Not WebGPU: insecure context: WebGPU needs HTTPS or localhost\n\
              HDR: off (WebGL cannot show HDR)\n\
-             Viewport: 585x1266 at 2x (device pixel ratio 3)\n\
+             Viewport: 585x1266 at 2x\n\
              Drawn: 60 frames/s\n\
              Download: 1.5 KB/s\n\
              Upload: 0 B/s\n\
@@ -201,7 +221,6 @@ mod tests {
             hdr: Ok(()),
             logical_size: (1024.0, 700.0),
             scale: 2.0,
-            device_pixel_ratio: 2.0,
             frames_per_second: 0,
             download: 0,
             upload: 0,
@@ -211,6 +230,24 @@ mod tests {
         // An app that does not answer pings.
         assert!(info.text().ends_with("RTT: \u{2014}"));
         assert!(info.text().contains("HDR: on"));
+    }
+
+    #[test]
+    fn elides_the_hash_of_a_long_build() {
+        assert_eq!(short_build("v0.2.0-3-g1a2b3c4"), "v0.2.0-3-g1a2b3c4");
+        assert_eq!(
+            short_build("v0.8.2-101-g43fe00f-local.111329Z"),
+            "v0.8.2-101-\u{2026}-local.111329Z"
+        );
+        // An ID without a hash, or that is only one, is shown whole.
+        assert_eq!(
+            short_build("v0.8.2-local.111329Z-dirty"),
+            "v0.8.2-local.111329Z-dirty"
+        );
+        assert_eq!(
+            short_build("g43fe00f43fe00f43fe00f"),
+            "g43fe00f43fe00f43fe00f"
+        );
     }
 
     #[test]

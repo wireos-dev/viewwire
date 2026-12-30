@@ -644,7 +644,7 @@ impl WebDisplay {
             self.follow_fields(now);
         }
         if let Some(frames_per_second) = self.frame_counter.report(now) {
-            self.show_debug_info(now, window.device_pixel_ratio(), frames_per_second);
+            self.show_debug_info(now, frames_per_second);
         }
     }
 
@@ -734,7 +734,7 @@ impl WebDisplay {
         }
     }
 
-    fn show_debug_info(&self, now: f64, device_pixel_ratio: f64, frames_per_second: u32) {
+    fn show_debug_info(&self, now: f64, frames_per_second: u32) {
         let (download, upload) = self.traffic.report(now);
         let info = DebugInfo {
             build: build::name(),
@@ -743,7 +743,6 @@ impl WebDisplay {
             hdr: self.renderer.hdr(),
             logical_size: self.renderer.logical_size(),
             scale: scale::SCALE,
-            device_pixel_ratio,
             frames_per_second,
             download,
             upload,

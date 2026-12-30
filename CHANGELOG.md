@@ -15,6 +15,10 @@ a one-line summary.
   with a `favicon.ico` beside the SVG for browsers that want one.
   `scripts/make-touch-icon.py`, which drew only rectangles, is gone:
   the touch icon is drawn with the logo.
+- The debug overlay is narrower: it no longer shows the device pixel
+  ratio, and a build ID longer than 20 characters is shown without the
+  commit hash that `git describe` puts after the count of commits, as
+  `v0.8.2-101-…-local.111329Z`.
 
 ### Added
 
