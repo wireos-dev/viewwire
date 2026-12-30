@@ -226,10 +226,13 @@ impl OnScreenKeyboard {
     }
 
     /// Gives the control the focus, which brings up the on-screen
-    /// keyboard if it is called in the handler of a tap.
+    /// keyboard if it is called in the handler of a tap. A control that
+    /// has the focus already is blurred first: an iPad's key that hides
+    /// the keyboard leaves the focus where it was, and only a focus given
+    /// again brings the keyboard back.
     pub fn focus(&self) {
         if self.is_focused() {
-            return;
+            let _ = self.element.blur();
         }
         let options = FocusOptions::new();
         options.set_prevent_scroll(true);

@@ -132,6 +132,7 @@ async fn run() -> Result<(), JsValue> {
         fields: Fields::new(&document, &canvas, mac)?,
         onscreen: OnScreenKeyboard::new(&document, &canvas)?,
         tap: None,
+        tap_decision: None,
         canvas: canvas.clone(),
     }));
     {
@@ -185,6 +186,11 @@ struct WebDisplay {
     /// Where a finger or a pen that may tap went down: its pointer, and
     /// the place in CSS pixels.
     tap: Option<(i32, f64, f64)>,
+    /// What a finger's tap decided for the on-screen keyboard, to be done
+    /// in the `touchend` that follows its `pointerup`: iOS's Safari brings
+    /// the keyboard up for a focus given in the handler of a touch event,
+    /// and a `pointerup` was not enough on an iPad.
+    tap_decision: Option<bool>,
     canvas: HtmlCanvasElement,
 }
 
@@ -381,10 +387,30 @@ impl WebDisplay {
         }
         let (x, y) = self.renderer.to_logical(event.offset_x(), event.offset_y());
         let layer = self.scene.hit_test(x, y, now());
-        if self.scene.takes_keys_at(layer) {
+        let wants_keys = self.scene.takes_keys_at(layer);
+        if event.pointer_type() == "touch" {
+            // Done in the `touchend` that comes after this event.
+            self.tap_decision = Some(wants_keys);
+        } else {
+            self.apply_tap(wants_keys);
+        }
+    }
+
+    /// Brings the on-screen keyboard up for a tap where keys go, or puts
+    /// it away for a tap anywhere else.
+    fn apply_tap(&mut self, wants_keys: bool) {
+        if wants_keys {
             self.onscreen.focus();
         } else {
             self.onscreen.blur();
+        }
+    }
+
+    /// Does what the tap that just ended decided, in the handler of its
+    /// `touchend`.
+    fn touch_ended(&mut self) {
+        if let Some(wants_keys) = self.tap_decision.take() {
+            self.apply_tap(wants_keys);
         }
     }
 
@@ -996,6 +1022,16 @@ fn listen_for_pointers(
         // The listeners live as long as the page.
         handler.forget();
     }
+    // A finger's tap brings the on-screen keyboard up here, after its
+    // `pointerup` decided whether it should: see `tap_decision`.
+    let on_touch_end = {
+        let display = display.clone();
+        Closure::<dyn FnMut(web_sys::Event)>::new(move |_event: web_sys::Event| {
+            display.borrow_mut().touch_ended();
+        })
+    };
+    canvas.add_event_listener_with_callback("touchend", on_touch_end.as_ref().unchecked_ref())?;
+    on_touch_end.forget();
     let on_cancel = {
         let display = display.clone();
         Closure::<dyn FnMut(PointerEvent)>::new(move |event: PointerEvent| {

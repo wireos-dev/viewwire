@@ -91,6 +91,12 @@ a one-line summary.
   it had, where a command that follows applies, such as a heading from
   Notes' toolbar. WebKit put the caret at the start of the field, and
   the command changed the first line.
+- On an iPad, a tap on the Terminal brings up the on-screen keyboard:
+  the hidden control is focused in the `touchend` that follows the
+  tap's `pointerup`, which iOS's Safari may not count as a gesture that
+  may show the keyboard. A tap after the keyboard's own key hid it,
+  which leaves the focus in place, brings it back: the control is
+  blurred and focused again.
 - On an iPad, text typed with the on-screen keyboard shows where it is
   typed: when Safari scrolls the page to show the focused field, the
   fields' controls move with the canvas, placed in the page rather than
