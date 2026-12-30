@@ -609,6 +609,12 @@ impl Control {
 
 /// The smallest font, in CSS pixels, at which iOS's Safari does not zoom
 /// the page in on a text field that takes the focus.
+///
+/// Apple documents no such number: 16 is Safari's behavior as web
+/// developers have long reported it, and as it was seen on an iPhone in
+/// December 2026, where the home screen's field, at 14, zoomed the page
+/// in and left it zoomed. The tests pin it as a literal, so that a change
+/// here is a change to them too.
 const LEAST_UNZOOMED_FONT: f32 = 16.0;
 
 /// How many times as large a field's control is laid out, and its font
@@ -738,6 +744,8 @@ mod tests {
         );
     }
 
+    // 16 below is iOS Safari's threshold, written out rather than taken
+    // from LEAST_UNZOOMED_FONT, whose comment says where it comes from.
     #[test]
     fn a_small_font_is_laid_out_at_16_css_pixels_and_scaled_down() {
         assert_eq!(enlargement(8.0), 2.0);
