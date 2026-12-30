@@ -188,8 +188,8 @@ mod tests {
             api: "WebGL 2",
             fallback_reason: Some("insecure context: WebGPU needs HTTPS or localhost".into()),
             hdr: Err("WebGL cannot show HDR"),
-            logical_size: (585.0, 1266.0),
-            scale: 2.0,
+            logical_size: (390.0, 844.0),
+            scale: 3.0,
             frames_per_second: 60,
             download: 1_500,
             upload: 0,
@@ -204,7 +204,7 @@ mod tests {
              Renderer: WebGL 2\n\
              Not WebGPU: insecure context: WebGPU needs HTTPS or localhost\n\
              HDR: off (WebGL cannot show HDR)\n\
-             Viewport: 585x1266 at 2x\n\
+             Viewport: 390x844 at 3x\n\
              Drawn: 60 frames/s\n\
              Download: 1.5 KB/s\n\
              Upload: 0 B/s\n\

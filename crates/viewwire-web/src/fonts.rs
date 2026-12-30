@@ -16,7 +16,6 @@ use wasm_bindgen::JsValue;
 use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement};
 
 use crate::renderer::{canvas_2d, cell_baseline, cell_height, css_font, measure};
-use crate::scale::SCALE;
 
 /// The families whose metrics are sent: the generic ones, which a
 /// browser always has. Named families are not, since a list of the fonts
@@ -31,14 +30,17 @@ const METRICS_SIZE: f32 = 50.0;
 pub struct Fonts {
     _canvas: HtmlCanvasElement,
     context: CanvasRenderingContext2d,
+    /// Device pixels per logical pixel, at which text is drawn.
+    scale: f32,
 }
 
 impl Fonts {
-    pub fn new() -> Result<Self, JsValue> {
+    pub fn new(scale: f64) -> Result<Self, JsValue> {
         let (canvas, context) = canvas_2d()?;
         Ok(Fonts {
             _canvas: canvas,
             context,
+            scale: scale as f32,
         })
     }
 
@@ -59,7 +61,7 @@ impl Fonts {
             ]
             .map(str::to_owned)
             .to_vec(),
-            screen_pixels_per_logical_pixel: SCALE as f32,
+            screen_pixels_per_logical_pixel: self.scale,
             screen_pixels_per_inch: None,
             fonts: FAMILIES
                 .iter()
@@ -76,8 +78,8 @@ impl Fonts {
             size: METRICS_SIZE,
             ..Font::default()
         };
-        let line = measure(&self.context, "0", &css_font(&font, SCALE as f32))?;
-        let em = METRICS_SIZE * SCALE as f32;
+        let line = measure(&self.context, "0", &css_font(&font, self.scale))?;
+        let em = METRICS_SIZE * self.scale;
         let (ascent, descent) = (line.ascent / em, line.descent / em);
         Some(FontMetrics {
             family: family.to_owned(),
@@ -93,7 +95,7 @@ impl Fonts {
     /// The scene makes fixed-pitch text as wide as its cells, and as high
     /// as its cell height if it has one; the font is centered in that.
     pub fn text(&self, text: &Text) -> Option<TextExtent> {
-        let scale = SCALE as f32;
+        let scale = self.scale;
         let line = measure(&self.context, &text.content, &css_font(&text.font, scale))?;
         if let (Some(_), Some(height)) = (text.cell_width, text.cell_height) {
             let height = cell_height(&line, Some(height * scale));

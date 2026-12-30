@@ -3,8 +3,8 @@
 //! Connects to the app over a WebSocket at `/ws` on the page's own host,
 //! applies the transactions it receives to a [`Scene`], and draws the scene
 //! into the canvas with ID `viewwire`, with WebGPU or WebGL 2, on every
-//! animation frame in which something changed, always at two device pixels
-//! per logical pixel (see [`scale`]), and keeps the browser from zooming the
+//! animation frame in which something changed, always at the same number of
+//! device pixels per logical pixel, 3 on a phone and 2 elsewhere (see [`scale`]), and keeps the browser from zooming the
 //! page (see [`zoom`]). Reports the canvas size, what the display has and
 //! the size of text that asks for it (see [`fonts`]), and
 //! pointer presses of every button and movement back to the app, with the
@@ -99,7 +99,8 @@ async fn run() -> Result<(), JsValue> {
         .dyn_into()?;
 
     let choice = renderer_choice(&window);
-    let renderer = Renderer::new(canvas.clone(), choice.as_deref()).await?;
+    let scale = scale::detect(&window);
+    let renderer = Renderer::new(canvas.clone(), choice.as_deref(), scale).await?;
     web_sys::console::info_1(&format!("ViewWire: display build {}", build::name()).into());
     web_sys::console::info_1(&format!("ViewWire: drawing with {}", renderer.api()).into());
 
@@ -119,7 +120,7 @@ async fn run() -> Result<(), JsValue> {
         moves: PendingMoves::default(),
         presses: Presses::default(),
         pending_wheel: PendingWheel::default(),
-        fonts: Fonts::new()?,
+        fonts: Fonts::new(scale)?,
         shortcut_modifier,
         capabilities: None,
         fields: Fields::new(&window.document().ok_or("no document")?, &canvas, mac)?,
@@ -742,7 +743,7 @@ impl WebDisplay {
             fallback_reason: self.renderer.fallback_reason().map(str::to_owned),
             hdr: self.renderer.hdr(),
             logical_size: self.renderer.logical_size(),
-            scale: scale::SCALE,
+            scale: self.renderer.scale(),
             frames_per_second,
             download,
             upload,

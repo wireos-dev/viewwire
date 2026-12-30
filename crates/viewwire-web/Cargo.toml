@@ -117,6 +117,7 @@ features = [
     "RequestCache",
     "RequestInit",
     "Response",
+    "Screen",
     "Navigator",
     "Node",
     "NodeList",

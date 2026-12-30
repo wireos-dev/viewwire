@@ -19,6 +19,13 @@ a one-line summary.
   ratio, and a build ID longer than 20 characters is shown without the
   commit hash that `git describe` puts after the count of commits, as
   `v0.8.2-101-…-local.111329Z`.
+- The web display draws at 3 device pixels per logical pixel on a phone,
+  and at 2 elsewhere, so that nothing on a phone, whose screen has 3
+  device pixels per CSS pixel, is drawn at two thirds of its size. It
+  chooses once, when the page loads, from the device: a coarse pointer
+  that cannot hover and a screen whose shorter side is under 600 CSS
+  pixels. `screen_pixels_per_logical_pixel` says which, and `?scale=2`
+  or `?scale=3` in the page's query overrides it.
 
 ### Added
 

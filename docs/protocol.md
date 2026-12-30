@@ -1417,10 +1417,18 @@ emulator on a Mac sends to the shell. A display that does not know,
 and one older than the field, leaves it `SHORTCUT_MODIFIER_UNSPECIFIED`,
 and the app takes Control, as it does for a value it does not know.
 
-The web display draws two pixels of the screen for each logical pixel,
-whatever the screen and the browser's zoom, so its
-`screen_pixels_per_logical_pixel` is always 2. It measures its fonts with a 2D canvas for `sans-serif`,
-`serif`, and `monospace`, the families it is sure to have; it does not
+The web display draws a fixed number of pixels of the screen for each
+logical pixel, whatever the browser's zoom: 3 on a phone, 2 elsewhere,
+and that is its `screen_pixels_per_logical_pixel`. It chooses once,
+when the page loads, from the device and not the window, so that
+rotating a phone or resizing a window changes nothing: a device is a
+phone when its primary pointer is coarse and cannot hover
+(`(pointer: coarse)` and `(hover: none)`) and the shorter side of its
+screen is under 600 CSS pixels. It does not read the user agent, which
+iPadOS's Safari gives as a Mac's and Chromium reduces. The page's query
+`?scale=2` or `?scale=3` overrides the choice, for testing. It
+measures its fonts with a 2D canvas for `sans-serif`, `serif`, and
+`monospace`, the families it is sure to have; it does not
 say which named families it has, since a list of installed fonts helps
 fingerprint a device and a browser gives no reliable answer.
 Its `shortcut_modifier` is Meta when the browser names an Apple

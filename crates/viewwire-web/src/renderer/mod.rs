@@ -27,7 +27,7 @@ use wasm_bindgen::prelude::Closure;
 use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{Event, HtmlCanvasElement};
 
-use crate::scale::{CanvasSize, SCALE};
+use crate::scale::CanvasSize;
 
 pub(crate) use frame::css_font;
 pub(crate) use text::{canvas_2d, cell_baseline, cell_height, measure};
@@ -62,6 +62,8 @@ pub struct Renderer {
     rasterizer: Rasterizer,
     frame: Frame,
     size: CanvasSize,
+    /// Device pixels per logical pixel, chosen when the page loaded.
+    scale: f64,
     recovery: Recovery,
     /// Set when the browser gives a lost WebGL context back, so that the
     /// renderer can be set up again on it.
@@ -97,8 +99,13 @@ impl Recovering {
 
 impl Renderer {
     /// Sets up a renderer on `canvas`, as `choice` (`webgpu` or `webgl`)
-    /// asks, or else the best one available.
-    pub async fn new(canvas: HtmlCanvasElement, choice: Option<&str>) -> Result<Self, JsValue> {
+    /// asks, or else the best one available, at `scale` device pixels per
+    /// logical pixel.
+    pub async fn new(
+        canvas: HtmlCanvasElement,
+        choice: Option<&str>,
+        scale: f64,
+    ) -> Result<Self, JsValue> {
         let (backend, fallback_reason) = match choice {
             Some("webgl") => (
                 Backend::WebGl(Box::new(WebGl::new(&canvas)?)),
@@ -123,7 +130,8 @@ impl Renderer {
             fallback_reason,
             rasterizer: Rasterizer::new()?,
             frame: Frame::default(),
-            size: CanvasSize::default(),
+            size: CanvasSize::new(0.0, 0.0, 1.0, scale),
+            scale,
             recovery: Recovery::default(),
             webgl_restored,
             _context_listeners,
@@ -217,13 +225,14 @@ impl Renderer {
     }
 
     /// Matches the canvas's backing store to its displayed size and the
-    /// device pixel ratio, at [`SCALE`] device pixels per logical pixel.
+    /// device pixel ratio, at the renderer's scale.
     /// Returns whether the size in logical pixels changed.
     pub fn resize(&mut self, device_pixel_ratio: f64) -> bool {
         let size = CanvasSize::new(
             self.canvas.client_width().max(0) as f64,
             self.canvas.client_height().max(0) as f64,
             device_pixel_ratio,
+            self.scale,
         );
         // A zoom that keeps the device size still changes how pointer
         // positions map.
@@ -243,6 +252,11 @@ impl Renderer {
     /// Logical pixels per CSS pixel, as of the last resize.
     pub fn css_to_logical(&self) -> f64 {
         self.size.css_to_logical
+    }
+
+    /// Device pixels per logical pixel, chosen when the page loaded.
+    pub fn scale(&self) -> f64 {
+        self.scale
     }
 
     /// Size of the drawing area in logical pixels, as of the last resize.
@@ -270,7 +284,7 @@ impl Renderer {
     pub fn render(&mut self, commands: &[DrawCommand], now: f64) {
         let target = Target {
             logical_size: self.size.logical,
-            scale: SCALE as f32,
+            scale: self.scale as f32,
             now,
             rasterizer: &self.rasterizer,
         };
