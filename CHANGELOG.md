@@ -87,6 +87,10 @@ a one-line summary.
   comes after a field's control lost the focus to a press, but before
   the next frame reported the blur, instead of letting that blur undo
   it.
+- A rich text field that the app gives the focus takes up the selection
+  it had, where a command that follows applies, such as a heading from
+  Notes' toolbar. WebKit put the caret at the start of the field, and
+  the command changed the first line.
 - On an iPad, text typed with the on-screen keyboard shows where it is
   typed: when Safari scrolls the page to show the focused field, the
   fields' controls move with the canvas, placed in the page rather than

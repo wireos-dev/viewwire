@@ -168,6 +168,13 @@ impl Fields {
                 let options = web_sys::FocusOptions::new();
                 options.set_prevent_scroll(true);
                 let _ = control.element.focus_with_options(&options);
+                // A rich text field that the app focuses takes up the
+                // selection it had, where a command that follows applies:
+                // WebKit puts the caret at the start of a focused
+                // contenteditable instead.
+                if control.field.kind == TextFieldKind::Rich {
+                    rich::restore(&self.document, &control.saved);
+                }
             } else if Some(id) != focus && has {
                 let _ = control.element.blur();
             }

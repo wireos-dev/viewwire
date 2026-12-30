@@ -504,7 +504,7 @@ fn keep_checks(document: &Document, element: &HtmlElement, checks: &[bool]) {
 }
 
 /// Selects what `saved` holds, if anything.
-fn restore(document: &Document, saved: &Saved) {
+pub fn restore(document: &Document, saved: &Saved) {
     if let (Some(range), Ok(Some(selection))) = (saved.borrow().as_ref(), document.get_selection())
     {
         let _ = selection.remove_all_ranges();
