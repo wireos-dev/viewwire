@@ -562,7 +562,11 @@ impl Control {
         set(
             element,
             "font",
-            &format!("{style} {} {} {family}", font.weight, px(font.size * k)),
+            &format!(
+                "{style} {} {} {family}",
+                font.weight,
+                px(control_font(font.size))
+            ),
         );
         set(element, "color", &css_color(field.color));
         set(element, "caret-color", &css_color(field.color));
@@ -619,6 +623,19 @@ fn enlargement(font_size: f32) -> f32 {
         LEAST_UNZOOMED_FONT / font_size
     } else {
         1.0
+    }
+}
+
+/// The font size, in CSS pixels, that a field's control is given: its
+/// own enlarged by [`enlargement`], and never under
+/// [`LEAST_UNZOOMED_FONT`], even for a size that is zero or not a
+/// number, which no enlargement can bring up.
+fn control_font(font_size: f32) -> f32 {
+    let size = font_size * enlargement(font_size);
+    if size.is_finite() {
+        size.max(LEAST_UNZOOMED_FONT)
+    } else {
+        LEAST_UNZOOMED_FONT
     }
 }
 
@@ -728,5 +745,29 @@ mod tests {
         assert_eq!(enlargement(16.0), 1.0);
         assert_eq!(enlargement(34.0), 1.0);
         assert_eq!(enlargement(0.0), 1.0);
+    }
+
+    #[test]
+    fn a_controls_font_is_never_under_the_size_safari_zooms_at() {
+        for size in [
+            0.0,
+            -3.0,
+            0.5,
+            8.0,
+            14.0,
+            15.9,
+            16.0,
+            34.0,
+            f32::NAN,
+            f32::INFINITY,
+        ] {
+            let font = control_font(size);
+            assert!(
+                font >= LEAST_UNZOOMED_FONT && font.is_finite(),
+                "{size} gave {font}"
+            );
+        }
+        assert_eq!(control_font(14.0), 16.0);
+        assert_eq!(control_font(34.0), 34.0);
     }
 }
