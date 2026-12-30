@@ -19,6 +19,12 @@ a one-line summary.
   ratio, and a build ID longer than 20 characters is shown without the
   commit hash that `git describe` puts after the count of commits, as
   `v0.8.2-101-…-local.111329Z`.
+- The web display keeps the scene inside the safe area: the page is laid
+  out over the whole screen (`viewport-fit=cover`), and padded by the
+  `safe-area-inset-*` environment variables, so that on an iPhone, and
+  in a web app added to its home screen, nothing is drawn under the
+  notch or the home indicator. The page's background shows around the
+  scene there. Apps need no change: their viewport is the safe area.
 - The web display draws at 3 device pixels per logical pixel on a phone,
   and at 2 elsewhere, so that nothing on a phone, whose screen has 3
   device pixels per CSS pixel, is drawn at two thirds of its size. It

@@ -13,8 +13,12 @@
        whose font is smaller than 16 CSS pixels when it takes the focus,
        and from staying zoomed, clipping the scene on every side, once
        the on-screen keyboard is dismissed. Since iOS 10 Safari ignores it
-       for a pinch, which the canvas takes anyway (touch-action: none). -->
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+       for a pinch, which the canvas takes anyway (touch-action: none).
+       viewport-fit=cover lays the page out over the whole screen, under
+       a phone's notch and home indicator too, so that display.css can
+       keep the scene inside the safe area itself, the same way in Safari
+       and in a web app added to the home screen. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
   <title>ViewWire demo</title>
   <link rel="icon" href="favicon.ico" sizes="any">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
