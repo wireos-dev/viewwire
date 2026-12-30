@@ -48,6 +48,12 @@ a one-line summary.
 
 ### Fixed
 
+- On an iPad, text typed with the on-screen keyboard shows where it is
+  typed: when Safari scrolls the page to show the focused field, the
+  fields' controls move with the canvas, placed in the page rather than
+  fixed to the window. They stayed behind until the scene was drawn
+  again, over another part of it or out of sight, until the keyboard
+  was dismissed.
 - WebGPU and WebGL 2 draw the same pixels at an edge of a fill with
   square corners that falls in the middle of a device pixel, which half
   a logical pixel does at 3 device pixels per logical pixel and a
