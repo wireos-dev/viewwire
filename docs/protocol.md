@@ -1322,7 +1322,11 @@ heading, subheading, body, or monospaced; a bulleted, dashed, or
 numbered list, or a checklist, made of the paragraphs or taken away
 from them; and indenting and outdenting list items. A command the
 display does not know is ignored; one sent to a layer that is no rich
-text field is invalid.
+text field is invalid. A field without the keyboard focus is changed
+at the selection it had last and does not take the focus, nor send a
+focus event: formatting needs no keyboard, and the focus would bring up
+an on-screen one. An app that wants the field focused after the
+command sets the keyboard focus on it too.
 
 The user can do the same from the keyboard, with Apple Notes'
 shortcuts, made with Command on Apple's platforms and with Control

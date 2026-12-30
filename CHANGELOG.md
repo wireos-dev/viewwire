@@ -11,6 +11,13 @@ a one-line summary.
 
 ### Changed
 
+- An editing command, such as bold or a heading, sent to a rich text
+  field that has not the focus applies at the selection it last had and
+  leaves the focus where it was, without a focus or blur event to the
+  app: formatting needs no keyboard, and the focus brought up an iPad's
+  on-screen one. An app that wants the field focused after the command
+  focuses it with `Commands.focusField`, as Notes does when a tool is
+  tapped while the note is edited.
 - The page's icons are WireOS's new logo, the same as wireos.dev's,
   with a `favicon.ico` beside the SVG for browsers that want one.
   `scripts/make-touch-icon.py`, which drew only rectangles, is gone:

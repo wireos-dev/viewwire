@@ -37,7 +37,9 @@ export class Commands<Msg> {
   }
 
   /** Changes the rich text field whose view has `id` at its selection,
-   * as the platform's own command would, such as `"bold"`. */
+   * as the platform's own command would, such as `"bold"`. A field
+   * without the keyboard focus is changed at the selection it had last
+   * and stays without it; `focusField` too gives it the focus. */
   editField(id: FieldId, command: EditCommand): void {
     this.fields.push([id, command]);
   }

@@ -191,11 +191,32 @@ impl Fields {
     }
 
     /// Applies `command` to rich text field `id`, if it has a control.
+    /// A field without the focus is left without it, and whatever had
+    /// the focus keeps it: formatting needs no keyboard, and the focus
+    /// would bring up an on-screen one. The browser's editing commands
+    /// work only in the element with the focus, which a selection set
+    /// in a field gives it, so the field has it while the command runs,
+    /// and the app is not told.
     pub fn command(&self, id: u32, command: EditCommand) {
         if let Some(control) = self.controls.get(&id)
             && control.field.kind == TextFieldKind::Rich
         {
+            let active = self.document.active_element();
+            let focused = active.as_ref() == Some(control.element.as_ref());
+            let before = self.events.borrow().len();
             let changed = rich::apply(&self.document, &control.element, &control.saved, command);
+            if !focused {
+                // The blur keeps the selection the command left.
+                let _ = control.element.blur();
+                if let Some(active) = active.and_then(|one| one.dyn_into::<HtmlElement>().ok())
+                    && Some(&active) != self.document.body().as_ref()
+                {
+                    let options = web_sys::FocusOptions::new();
+                    options.set_prevent_scroll(true);
+                    let _ = active.focus_with_options(&options);
+                }
+                forget_focus(&mut self.events.borrow_mut(), before);
+            }
             // The browser's commands report their change with an input
             // event; a change of the page's own does not.
             if changed {
@@ -689,6 +710,16 @@ fn take_changes(events: &mut Vec<FieldEvent>) -> Vec<u32> {
     changed
 }
 
+/// Drops the focus and blur events from index `from` on, of a focus
+/// that came and went in between and that no one is to hear of.
+fn forget_focus(events: &mut Vec<FieldEvent>, from: usize) {
+    let mut index = 0;
+    events.retain(|event| {
+        index += 1;
+        index <= from || !matches!(event, FieldEvent::Focused(_) | FieldEvent::Blurred(_))
+    });
+}
+
 pub fn scalar_offset(text: &str, utf16: u32) -> u32 {
     let mut units = 0;
     let mut scalars = 0;
@@ -718,6 +749,27 @@ mod tests {
         assert_eq!(take_changes(&mut events), [2, 1]);
         assert_eq!(events, [FieldEvent::Focused(1), FieldEvent::Blurred(1)]);
         assert_eq!(take_changes(&mut events), [] as [u32; 0]);
+    }
+
+    #[test]
+    fn a_focus_that_came_and_went_is_forgotten() {
+        let mut events = vec![FieldEvent::Blurred(2), FieldEvent::Focused(1)];
+        events.extend([
+            FieldEvent::Blurred(3),
+            FieldEvent::Focused(1),
+            FieldEvent::Changed(1),
+            FieldEvent::Blurred(1),
+            FieldEvent::Focused(3),
+        ]);
+        forget_focus(&mut events, 2);
+        assert_eq!(
+            events,
+            [
+                FieldEvent::Blurred(2),
+                FieldEvent::Focused(1),
+                FieldEvent::Changed(1)
+            ]
+        );
     }
 
     #[test]
