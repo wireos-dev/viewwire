@@ -235,6 +235,17 @@ test("the keyboard focus is sent when it changes", () => {
   expect(() => ui.setKeyboardFocus(99 as LayerId)).toThrow("does not exist");
 });
 
+test("the keyboard focus is sent again when asked to be", () => {
+  // The display may have taken the focus from a field to a press on the
+  // canvas, and the app not heard of it yet.
+  const ui = new SceneProxy();
+  const field = ui.createLayer();
+  ui.setKeyboardFocus(field);
+  ui.setKeyboardFocus(field);
+  ui.setKeyboardFocus(field, true);
+  expect(focused(ui)).toEqual([field, field]);
+});
+
 test("removing the focused layer removes the focus", () => {
   const ui = new SceneProxy();
   const display = new Display();

@@ -17,7 +17,10 @@ a one-line summary.
   app: formatting needs no keyboard, and the focus brought up an iPad's
   on-screen one. An app that wants the field focused after the command
   focuses it with `Commands.focusField`, as Notes does when a tool is
-  tapped while the note is edited.
+  tapped while the note is edited. `Commands.focusField` now always
+  reaches the display, even when the app believes the field focused:
+  the display may have taken the focus to a press before the app heard
+  of it. `SceneProxy.setKeyboardFocus` takes `again` for that.
 - The page's icons are WireOS's new logo, the same as wireos.dev's,
   with a `favicon.ico` beside the SVG for browsers that want one.
   `scripts/make-touch-icon.py`, which drew only rectangles, is gone:

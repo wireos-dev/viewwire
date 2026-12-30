@@ -208,11 +208,12 @@ export class TextField<Msg> implements WidgetView<Msg> {
     }
   }
 
-  /** Gives the field the keyboard focus. Only for the library's own use:
-   * see `TextFieldMut`. */
+  /** Gives the field the keyboard focus, telling the display even if it
+   * was told already, since it may have taken the focus away since.
+   * Only for the library's own use: see `TextFieldMut`. */
   focus(ui: SceneProxy): void {
     if (this.layer !== undefined) {
-      ui.setKeyboardFocus(this.layer);
+      ui.setKeyboardFocus(this.layer, true);
     }
   }
 

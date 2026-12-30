@@ -425,14 +425,19 @@ export class SceneProxy {
    * display sends no key and leaves them all to its platform, as a web
    * display leaves them to the browser. Removing the layer removes the
    * focus.
+   *
+   * The display is told only of a change, unless `again`: a text field
+   * may have lost the focus on the display, to a press elsewhere, before
+   * the app heard of it, and an app's own request for the focus must
+   * reach the display all the same.
    */
-  setKeyboardFocus(layer: LayerId | undefined): void {
+  setKeyboardFocus(layer: LayerId | undefined, again = false): void {
     if (layer !== undefined) {
       this.node(layer);
     }
     if (this.embedding) {
       this.embedding.keyboardFocus = layer;
-    } else if (this.focus !== layer) {
+    } else if (again || this.focus !== layer) {
       this.focus = layer;
       this.push({ case: "setKeyboardFocus", value: { layerId: layer ?? 0 } });
     }
