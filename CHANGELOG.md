@@ -76,6 +76,14 @@ a one-line summary.
 
 ### Fixed
 
+- A text field inside a clipping layer, such as one in a scrolled view,
+  takes a tap. Its clip's CSS transform dropped z, which left it
+  with no inverse, and a browser hit-tests nothing through such a
+  transform: the tap went to the canvas, so on an iPad it brought up no
+  on-screen keyboard and a long press offered no Paste, as in the
+  Settings app's field for an OpenRouter API key. The column of z of a
+  control's transform is now the identity's, which moves nothing of a
+  flat element.
 - A host passes an embedded app's request for the keyboard focus on
   even while it believes the layer focused: `Embedded::take_focus_request`
   says that the app asked, and `SceneProxy::set_keyboard_focus_again`

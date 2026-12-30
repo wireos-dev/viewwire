@@ -727,9 +727,19 @@ fn css_color(color: Color) -> String {
     )
 }
 
-/// The CSS `matrix3d` of `m`, which CSS also writes column by column.
+/// The CSS `matrix3d` of `m`, which CSS also writes column by column,
+/// with its column of z made that of the identity.
+///
+/// A control and its clip are flat: every point of them has z 0, so
+/// that column moves none of them. But a browser hit-tests an element
+/// through the inverse of its transform, and an element whose transform
+/// has none takes no tap at all: a field in a scrolled view, whose
+/// layers drop z, had a column of zeros, and on an iPad a tap on it
+/// brought up no keyboard and a long press offered no Paste.
 fn matrix3d(m: &Mat4) -> String {
-    let values: Vec<String> = m.0.iter().map(|value| value.to_string()).collect();
+    let mut m = m.0;
+    m[8..12].copy_from_slice(&[0.0, 0.0, 1.0, 0.0]);
+    let values: Vec<String> = m.iter().map(|value| value.to_string()).collect();
     format!("matrix3d({})", values.join(", "))
 }
 
@@ -834,6 +844,16 @@ mod tests {
         assert_eq!(
             matrix3d(&Mat4::translation(3.0, 4.0, 0.0)),
             "matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 3, 4, 0, 1)"
+        );
+    }
+
+    #[test]
+    fn a_matrix_that_drops_z_is_still_invertible_in_css() {
+        let mut flat = Mat4::translation(3.0, 4.0, 5.0);
+        flat.0[8..12].fill(0.0);
+        assert_eq!(
+            matrix3d(&flat),
+            "matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 3, 4, 5, 1)"
         );
     }
 
