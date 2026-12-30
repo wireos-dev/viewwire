@@ -26,7 +26,9 @@ import {
   type Rect,
   Row,
   ScrollId,
+  type ScrollPosition,
   ScrollView,
+  scrollFades,
   Sizing,
   Slider,
   Spacer,
@@ -293,6 +295,25 @@ export function scroll(
   commands.glideTo(scroll, 0, GLIDE);
   // #endregion
   return feed;
+}
+
+export function fades(
+  feed: View<Msg>,
+  position: ScrollPosition | undefined,
+): View<Msg> {
+  // #region scroll-fades
+  // In the app's state: position, from the scroll view's onScroll.
+  const faded = scrollFades(feed, position, {
+    color: hex(0x1a1f29),
+    sizing: Sizing.FILL,
+    style: {
+      backgroundColor: hex(0x1a1f29),
+      cornerRadius: 16,
+      clipsChildren: true,
+    },
+  });
+  // #endregion
+  return faded;
 }
 
 export function keys(typed: string): View<KeyEvent> {

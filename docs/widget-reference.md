@@ -487,6 +487,40 @@ commands.scrollTo(scroll, 0);
 commands.glideTo(scroll, 0, GLIDE);
 ```
 
+### scrollFades
+
+Lays a fade over each edge of a scroll view beyond which there is more
+to scroll to, as the position that the scroll view's `onScroll` sent
+says: the content fades into a color there. A fade is a layer whose
+gradient goes from clear to that color and which takes no pointer, so
+what is under it is still pressed, and it fades in and out as the
+position changes. A function that returns a view, not a widget: the app
+keeps the position in its state.
+
+| | |
+|---|---|
+| Made | `scrollFades(scroll, position, options)`, with the scroll view's view and the last `ScrollPosition` it sent, or `undefined`, which shows no fade |
+| `color` | The color the content fades into, as a rule what lies behind it, such as the scroll view's background; required |
+| `axis` | The scroll view's axis; `"vertical"` |
+| `length` | How long a fade is along the axis; `SCROLL_FADE_LENGTH`, 32 |
+| `transition` | How a fade comes and goes; `SCROLL_FADE_TRANSITION`, 160 ms |
+| `sizing` | The sizing of the stack that holds the scroll view and its fades; as long as the scroll view along the axis, and filling across it |
+| `style` | The style of that stack, such as a background and a corner radius, with `clipsChildren` to clip the fades to the corners too; none |
+| Notes | Over a translucent background, such as frosted glass, no color matches the background exactly: choose one that hides the content at the edge without a visible band |
+
+```ts
+// In the app's state: position, from the scroll view's onScroll.
+const faded = scrollFades(feed, position, {
+  color: hex(0x1a1f29),
+  sizing: Sizing.FILL,
+  style: {
+    backgroundColor: hex(0x1a1f29),
+    cornerRadius: 16,
+    clipsChildren: true,
+  },
+});
+```
+
 ### Keys
 
 Takes the keyboard focus and sends a message for each key that goes down

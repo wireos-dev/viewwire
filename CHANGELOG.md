@@ -17,6 +17,10 @@ a one-line summary.
   display says it will stop. While the content moves it is sent at most
   once a second, `SCROLL_REPORT_INTERVAL`, and where it stops 150 ms
   after a drag ends or the wheel stops, `SCROLL_SETTLE_DELAY`.
+- `scrollFades` lays a fade over each edge of a scroll view beyond which
+  there is more to scroll to, from the position its `onScroll` sent: a
+  layer whose gradient goes from clear to a color the app gives, which
+  takes no pointer and fades in and out.
 
 ## [0.8.2] - 2026-12-30
 

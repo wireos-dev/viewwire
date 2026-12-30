@@ -160,6 +160,12 @@ export {
   type SliderOptions,
   type SliderStyle,
 } from "./widgets/slider.ts";
+export {
+  SCROLL_FADE_LENGTH,
+  SCROLL_FADE_TRANSITION,
+  type ScrollFadeOptions,
+  scrollFades,
+} from "./widgets/scroll-fades.ts";
 export { Stack, StackMut, type StackOptions } from "./widgets/stack.ts";
 export type { Style } from "./widgets/style.ts";
 export {
