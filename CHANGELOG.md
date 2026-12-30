@@ -48,6 +48,13 @@ a one-line summary.
   quarter at 2: on a layer that is only moved, such a fill's edges are
   moved to the nearest boundaries between device pixels, as text is,
   instead of leaving the tie to each rasterizer.
+- On an iPhone, focusing a text field whose font is under 16 CSS pixels
+  no longer zooms the page and leaves it zoomed after the keyboard is
+  dismissed, clipping the scene on every side until the page, or the
+  web app on the home screen, is opened again. The viewport meta tag
+  says `maximum-scale=1`; each field's control is laid out with a font
+  of at least 16 CSS pixels and scaled down to look the same; and a
+  zoom that happens anyway is undone when a field loses the focus.
 
 ## [0.8.2] - 2026-12-30
 

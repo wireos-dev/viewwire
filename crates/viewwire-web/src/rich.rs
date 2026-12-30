@@ -691,7 +691,15 @@ pub fn toggle_check(target: &Element, client_x: f64) -> bool {
         .and_then(|style| style.get_property_value("padding-left").ok())
         .and_then(|value| value.trim_end_matches("px").parse::<f64>().ok())
         .unwrap_or(24.0);
-    if client_x - rect.left() > padding {
+    // The padding is in the item's own CSS pixels, which the field's
+    // transform scales on the screen (see fields::enlargement).
+    let width = item.client_width() as f64;
+    let on_screen = if width > 0.0 {
+        rect.width() / width
+    } else {
+        1.0
+    };
+    if client_x - rect.left() > padding * on_screen {
         return false;
     }
     let checked = item.get_attribute("data-checked").as_deref() == Some("true");

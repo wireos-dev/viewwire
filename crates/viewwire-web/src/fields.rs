@@ -525,9 +525,15 @@ impl Control {
             }
         };
         let element = &self.element;
-        set(element, "transform", &matrix3d(&inner));
-        set(element, "width", &px(placed.width));
-        set(element, "height", &px(placed.height));
+        // Laid out `k` times as large, and scaled down as much.
+        let k = enlargement(field.font.size);
+        set(
+            element,
+            "transform",
+            &matrix3d(&inner.mul(&Mat4::scale(1.0 / k, 1.0 / k))),
+        );
+        set(element, "width", &px(placed.width * k));
+        set(element, "height", &px(placed.height * k));
         if !Arc::ptr_eq(&self.field, field) || self.shown.is_none() {
             self.style(field);
         }
@@ -552,17 +558,18 @@ impl Control {
             format!("\"{}\"", font.family)
         };
         let style = if font.italic { "italic" } else { "normal" };
+        let k = enlargement(font.size);
         set(
             element,
             "font",
-            &format!("{style} {} {} {family}", font.weight, px(font.size)),
+            &format!("{style} {} {} {family}", font.weight, px(font.size * k)),
         );
         set(element, "color", &css_color(field.color));
         set(element, "caret-color", &css_color(field.color));
         set(
             element,
             "padding",
-            &format!("{} {}", px(field.padding_y), px(field.padding_x)),
+            &format!("{} {}", px(field.padding_y * k), px(field.padding_x * k)),
         );
         let align = match field.alignment {
             HorizontalAlignment::Left => "start",
@@ -593,6 +600,25 @@ impl Control {
         } else if let Some(area) = self.element.dyn_ref::<HtmlTextAreaElement>() {
             area.set_value(value);
         }
+    }
+}
+
+/// The smallest font, in CSS pixels, at which iOS's Safari does not zoom
+/// the page in on a text field that takes the focus.
+const LEAST_UNZOOMED_FONT: f32 = 16.0;
+
+/// How many times as large a field's control is laid out, and its font
+/// set, so that the font is at least [`LEAST_UNZOOMED_FONT`]; its
+/// transform scales it down as much, so that it looks the same. Safari
+/// on iOS zooms in on a smaller font and stays zoomed after the
+/// keyboard is dismissed, clipping the scene on every side. The viewport
+/// meta tag's `maximum-scale=1` stops that too; this is for a page
+/// without it, or a browser that ignores it.
+fn enlargement(font_size: f32) -> f32 {
+    if font_size > 0.0 && font_size < LEAST_UNZOOMED_FONT {
+        LEAST_UNZOOMED_FONT / font_size
+    } else {
+        1.0
     }
 }
 
@@ -693,5 +719,14 @@ mod tests {
             matrix3d(&Mat4::translation(3.0, 4.0, 0.0)),
             "matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 3, 4, 0, 1)"
         );
+    }
+
+    #[test]
+    fn a_small_font_is_laid_out_at_16_css_pixels_and_scaled_down() {
+        assert_eq!(enlargement(8.0), 2.0);
+        assert_eq!(enlargement(15.0) * 15.0, 16.0);
+        assert_eq!(enlargement(16.0), 1.0);
+        assert_eq!(enlargement(34.0), 1.0);
+        assert_eq!(enlargement(0.0), 1.0);
     }
 }
