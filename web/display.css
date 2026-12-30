@@ -67,8 +67,11 @@ body {
   max-width: min(420px, calc(100vw - 16px));
   padding: 6px 8px;
   border-radius: 6px;
-  background: rgba(0, 0, 0, 0.55);
-  color: #ddd;
+  /* Faint, so that what it lies over shows through; the outline keeps
+     the text legible on light pixels too. */
+  background: rgba(0, 0, 0, 0.3);
+  color: #eee;
+  text-shadow: 0 0 2px #000;
   font: 11px/1.4 ui-monospace, Menlo, Consolas, monospace;
   white-space: pre-wrap;
   /* Presses go through to the app. */
