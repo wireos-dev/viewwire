@@ -44,7 +44,7 @@ use viewwire_display::{DrawCommand, GesturePhase, PointerPhase, RoundTrips, Scen
 use viewwire_protocol::v1::{
     AppToDisplay, Capabilities, DisplayToApp, GestureEvent as GestureMessage,
     KeyEvent as KeyMessage, Ping, PointerEvent as PointerMessage, TextFieldEvent, Viewport,
-    app_to_display, display_to_app, gesture_event, key_event, pointer_event::Phase,
+    app_to_display, display_to_app, gesture_event, key_event, operation, pointer_event::Phase,
     text_field_event, wheel_event::DeltaMode,
 };
 use wasm_bindgen::prelude::*;
@@ -200,6 +200,15 @@ impl WebDisplay {
         };
         match message.body {
             Some(app_to_display::Body::Transaction(transaction)) => {
+                // A field's control may have lost the focus, to a press,
+                // since the last frame. The app's request for the focus
+                // came after, and must not be undone at the next frame by
+                // the blur: the scene hears of the blur first.
+                if transaction.operations.iter().any(|operation| {
+                    matches!(operation.kind, Some(operation::Kind::SetKeyboardFocus(_)))
+                }) {
+                    self.send_field_events();
+                }
                 match self.scene.apply(&transaction, now()) {
                     Ok(()) => self.dirty = true,
                     Err(error) => warn(&format!("rejected transaction: {error}")),

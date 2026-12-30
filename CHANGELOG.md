@@ -83,6 +83,10 @@ a one-line summary.
   Notes' request for the editor's focus when a tool was tapped and the
   display had taken the focus to the tap before the service heard, so
   what was typed next went nowhere.
+- The web display applies an app's request for the keyboard focus that
+  comes after a field's control lost the focus to a press, but before
+  the next frame reported the blur, instead of letting that blur undo
+  it.
 - On an iPad, text typed with the on-screen keyboard shows where it is
   typed: when Safari scrolls the page to show the focused field, the
   fields' controls move with the canvas, placed in the page rather than
