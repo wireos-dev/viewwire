@@ -186,3 +186,36 @@ body {
   caret-color: transparent;
   pointer-events: none;
 }
+/* A rich text field's selection while the field has not the focus, as
+   macOS draws the selection of a window that is not the key window:
+   AppKit's unemphasizedSelectedTextBackgroundColor, #DCDCDC in the light
+   appearance and #464646 in the dark one, chosen by the field's text
+   color. Only a background, so the text keeps its color. */
+.viewwire-rich:not(:focus)::selection,
+.viewwire-rich:not(:focus) ::selection {
+  /* The browser's own selection, which some keep drawing in a field
+     that lost the focus, and others do not, gives way to the gray. */
+  background-color: transparent;
+}
+::highlight(viewwire-unfocused-light) {
+  background-color: #dcdcdc;
+}
+::highlight(viewwire-unfocused-dark) {
+  background-color: #464646;
+}
+/* The box over such a field that clips its caret, laid out as the field
+   is, and the caret, which does not blink: AppKit's systemGray, #8E8E93,
+   the same in both appearances, reads on a light page and a dark one. */
+.viewwire-rich-unfocused {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: none;
+  transform-origin: 0 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.viewwire-rich-caret {
+  position: absolute;
+  background: #8e8e93;
+}

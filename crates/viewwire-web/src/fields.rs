@@ -20,6 +20,7 @@ use web_sys::{Document, Element, EventTarget, HtmlElement, HtmlInputElement, Htm
 
 use crate::rich;
 use crate::shortcuts::{self, Held, Shortcut};
+use crate::unfocused::Unfocused;
 
 /// What a control did, which the display passes on at its next frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,6 +62,8 @@ struct Control {
     shown: Option<u64>,
     /// A rich text field's selection while it has not the focus.
     saved: rich::Saved,
+    /// A rich text field's selection drawn while it has not the focus.
+    unfocused: Option<Rc<Unfocused>>,
     _listeners: Vec<Listener>,
     /// Listeners on the document, removed with the control.
     document_listeners: Vec<(&'static str, Listener)>,
@@ -71,6 +74,9 @@ type Listener = Closure<dyn FnMut(web_sys::Event)>;
 
 impl Drop for Control {
     fn drop(&mut self) {
+        if let Some(unfocused) = &self.unfocused {
+            unfocused.hide();
+        }
         let Some(document) = self.element.owner_document() else {
             return;
         };
@@ -344,8 +350,11 @@ impl Fields {
             listeners.push(listener);
         }
         let mut document_listeners = Vec::new();
+        let mut unfocused = None;
         if field.kind == TextFieldKind::Rich {
-            self.listen_rich(id, &element, &saved, &mut listeners)?;
+            let drawn = Rc::new(Unfocused::new(&self.document, &wrapper)?);
+            self.listen_rich(id, &element, &saved, &drawn, &mut listeners)?;
+            unfocused = Some(drawn);
             // The document hears every change of the selection, a field
             // none of them.
             let (document, editor, kept) = (self.document.clone(), element.clone(), saved.clone());
@@ -364,6 +373,7 @@ impl Fields {
             field: field.clone(),
             shown: None,
             saved,
+            unfocused,
             _listeners: listeners,
             document_listeners,
         })
@@ -371,7 +381,8 @@ impl Fields {
 
     /// What a rich text field's control does besides a plain one's: keeps
     /// its selection when it loses the focus, as it does as the selection
-    /// changes, pastes and drops plain text
+    /// changes, and draws it in gray until it has the focus again, pastes
+    /// and drops plain text
     /// only, checks a checklist item pressed on its box, starts a new
     /// checklist item unchecked, makes a list of a line that starts with
     /// its Markdown, and handles its shortcuts.
@@ -380,6 +391,7 @@ impl Fields {
         id: u32,
         element: &HtmlElement,
         saved: &rich::Saved,
+        unfocused: &Rc<Unfocused>,
         listeners: &mut Vec<Closure<dyn FnMut(web_sys::Event)>>,
     ) -> Result<(), JsValue> {
         let mut on = |name: &str, handler: Box<dyn FnMut(web_sys::Event)>| {
@@ -390,10 +402,18 @@ impl Fields {
             added
         };
         let (document, editor, kept) = (self.document.clone(), element.clone(), saved.clone());
+        let drawn = unfocused.clone();
         on(
             "blur",
-            Box::new(move |_| rich::save(&document, &editor, &kept)),
+            Box::new(move |_| {
+                rich::save(&document, &editor, &kept);
+                drawn.show(&editor, kept.borrow().as_ref());
+            }),
         )?;
+        let drawn = unfocused.clone();
+        on("focus", Box::new(move |_| drawn.hide()))?;
+        let (editor, drawn) = (element.clone(), unfocused.clone());
+        on("scroll", Box::new(move |_| drawn.place(&editor)))?;
         let document = self.document.clone();
         on(
             "paste",
@@ -555,12 +575,21 @@ impl Control {
         );
         set(element, "width", &px(placed.width * k));
         set(element, "height", &px(placed.height * k));
-        if !Arc::ptr_eq(&self.field, field) || self.shown.is_none() {
+        let restyled = !Arc::ptr_eq(&self.field, field) || self.shown.is_none();
+        if restyled {
             self.style(field);
         }
         if self.shown.is_none_or(|shown| field.revision > shown) {
             self.set_value(&field.value);
             self.shown = Some(field.revision);
+        }
+        if let Some(unfocused) = &self.unfocused {
+            if restyled {
+                unfocused.set_text_color(field.color);
+            }
+            // A caret drawn follows the field as it moves, and its text
+            // as it is laid out anew.
+            unfocused.place(element);
         }
         self.field = field.clone();
     }
@@ -615,6 +644,11 @@ impl Control {
 
     fn set_value(&self, value: &str) {
         if self.field.kind == TextFieldKind::Rich {
+            // The selection was in the content replaced.
+            self.saved.borrow_mut().take();
+            if let Some(unfocused) = &self.unfocused {
+                unfocused.hide();
+            }
             if let Some(document) = self.element.owner_document()
                 && let Err(error) = rich::build(&document, &self.element, value)
             {

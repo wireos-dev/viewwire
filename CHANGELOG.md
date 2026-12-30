@@ -11,6 +11,15 @@ a one-line summary.
 
 ### Changed
 
+- A rich text field without the focus keeps showing its last selection,
+  in gray, as macOS shows the selection of a window that is not in
+  front: a selected range keeps a light gray background (a dark gray
+  under light text), and a caret stays as a gray line that does not
+  blink. An editing command sent to such a field applies there, and an
+  iPad draws no selection outside the field with the focus, so a tool
+  of Notes' toolbar acted where nothing was shown. The range is drawn
+  with the CSS Custom Highlight API (Safari 17.2, Chrome 105); a browser
+  without it draws the caret only.
 - An editing command, such as bold or a heading, sent to a rich text
   field that has not the focus applies at the selection it last had and
   leaves the focus where it was, without a focus or blur event to the

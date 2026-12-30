@@ -1336,7 +1336,11 @@ text field is invalid. A field without the keyboard focus is changed
 at the selection it had last and does not take the focus, nor send a
 focus event: formatting needs no keyboard, and the focus would bring up
 an on-screen one. An app that wants the field focused after the
-command sets the keyboard focus on it too.
+command sets the keyboard focus on it too. So that the user sees where
+such a command applies, the display keeps drawing a field's last
+selection while the field has not the focus, in gray, as macOS draws
+the selection of a window that is not in front: a range with a gray
+background, a caret as a gray line that does not blink.
 
 The user can do the same from the keyboard, with Apple Notes'
 shortcuts, made with Command on Apple's platforms and with Control

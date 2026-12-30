@@ -32,6 +32,7 @@ mod renderer;
 mod rich;
 mod scale;
 mod shortcuts;
+mod unfocused;
 mod wheels;
 mod zoom;
 
