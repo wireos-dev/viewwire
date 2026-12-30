@@ -9,6 +9,13 @@ a one-line summary.
 
 ## [Unreleased]
 
+### Changed
+
+- The page's icons are WireOS's new logo, the same as wireos.dev's,
+  with a `favicon.ico` beside the SVG for browsers that want one.
+  `scripts/make-touch-icon.py`, which drew only rectangles, is gone:
+  the touch icon is drawn with the logo.
+
 ### Added
 
 - `ScrollView`'s `onScroll` option sends a message with the offset and
