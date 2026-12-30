@@ -653,12 +653,24 @@ impl WebDisplay {
     /// shows them at `now`, and gives the focused one the browser's focus.
     fn follow_fields(&mut self, now: f64) {
         let placed = self.scene.text_fields(now);
+        // The canvas's place in the page, not in the window: the controls'
+        // container is placed in the page too, so the two move together
+        // when the browser scrolls the page, as iOS's Safari does when its
+        // keyboard comes up, which draws nothing and calls no frame here.
         let rect = self.canvas.get_bounding_client_rect();
+        let (scroll_x, scroll_y) = web_sys::window()
+            .map(|window| {
+                (
+                    window.scroll_x().unwrap_or(0.0),
+                    window.scroll_y().unwrap_or(0.0),
+                )
+            })
+            .unwrap_or((0.0, 0.0));
         let scene = &self.scene;
         self.fields.follow(
             &placed,
             1.0 / self.renderer.css_to_logical(),
-            (rect.left(), rect.top()),
+            (rect.left() + scroll_x, rect.top() + scroll_y),
             |id| scene.text_field(id).is_some(),
             scene.keyboard_focus(),
         );

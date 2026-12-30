@@ -75,9 +75,12 @@ body {
   display: none;
 }
 /* The browser's controls that edit the scene's text fields, placed by the
-   display over their layers. Only the controls take presses. */
+   display over their layers. Only the controls take presses. Placed in
+   the page, as the canvas is, and not fixed to the window: when iOS's
+   Safari scrolls the page for its keyboard, the controls stay over the
+   canvas instead of over another part of the scene. */
 .viewwire-fields {
-  position: fixed;
+  position: absolute;
   left: 0;
   top: 0;
   width: 0;
