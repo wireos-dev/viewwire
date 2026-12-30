@@ -1102,12 +1102,27 @@ impl SceneProxy {
     }
 
     pub fn set_keyboard_focus(&mut self, layer: Option<LayerId>) {
+        self.focus(layer, false);
+    }
+
+    /// Like [`SceneProxy::set_keyboard_focus`], but tells the display even
+    /// if it was told already: a text field may have lost the focus on the
+    /// display, to a press elsewhere, before the app heard of it, and an
+    /// app's own request for the focus must reach the display all the
+    /// same. A host passes on so an embedded app's request, which
+    /// [`Embedded::take_focus_request`](crate::Embedded::take_focus_request)
+    /// tells of.
+    pub fn set_keyboard_focus_again(&mut self, layer: Option<LayerId>) {
+        self.focus(layer, true);
+    }
+
+    fn focus(&mut self, layer: Option<LayerId>, again: bool) {
         if let Some(layer) = layer {
             self.node(layer);
         }
         if let Some(embedding) = &mut self.embedding {
             embedding.keyboard_focus = Some(layer);
-        } else if self.keyboard_focus != layer {
+        } else if again || self.keyboard_focus != layer {
             self.keyboard_focus = layer;
             let layer_id = layer.map_or(0, LayerId::get);
             self.push(Kind::SetKeyboardFocus(SetKeyboardFocus { layer_id }));

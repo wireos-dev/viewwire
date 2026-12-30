@@ -44,6 +44,9 @@ pub struct Embedded {
     layers: Vec<LayerId>,
     /// The layer the app last asked the keyboard focus for.
     keyboard_focus: Option<LayerId>,
+    /// Whether the app asked for the keyboard focus since the host last
+    /// took the request.
+    focus_requested: bool,
 }
 
 impl Embedded {
@@ -62,6 +65,7 @@ impl Embedded {
             frame,
             layers: ran.created,
             keyboard_focus: ran.keyboard_focus.flatten(),
+            focus_requested: ran.keyboard_focus.is_some(),
         }
     }
 
@@ -168,6 +172,16 @@ impl Embedded {
         self.keyboard_focus.filter(|&layer| ui.exists(layer))
     }
 
+    /// Whether the app asked for the keyboard focus since this was last
+    /// called. A host passes such a request on with
+    /// [`SceneProxy::set_keyboard_focus_again`], since the display may
+    /// have taken the focus from the field before the host heard of it,
+    /// and [`SceneProxy::set_keyboard_focus`] would take the request for
+    /// no change.
+    pub fn take_focus_request(&mut self) -> bool {
+        std::mem::take(&mut self.focus_requested)
+    }
+
     /// Whether the app has ended by itself; see
     /// [`SceneGraphApp::finished`].
     pub fn finished(&self) -> bool {
@@ -204,6 +218,7 @@ impl Embedded {
         self.layers.extend(ran.created);
         if let Some(asked) = ran.keyboard_focus {
             self.keyboard_focus = asked;
+            self.focus_requested = true;
         }
         // Forget layers the app removed, so the list does not grow forever.
         self.layers.retain(|&id| ui.exists(id));
@@ -213,6 +228,7 @@ impl Embedded {
 #[cfg(test)]
 mod tests {
     use viewwire_display::Scene;
+    use viewwire_protocol::v1::{Operation, SetKeyboardFocus, operation::Kind};
 
     use super::*;
     use crate::{PointerPhase, Props, hex, rect};
@@ -473,6 +489,42 @@ mod tests {
         host.ui.set_keyboard_focus(front.keyboard_focus(&host.ui));
         host.sync();
         assert_eq!(host.scene.keyboard_focus(), None);
+    }
+
+    #[test]
+    fn an_apps_request_for_the_focus_is_passed_on_even_without_a_change() {
+        let mut host = Host::new();
+        let typist: Box<dyn SceneGraphApp> = Box::new(Typist::default());
+        let mut app = Embedded::start(
+            typist,
+            &mut host.ui,
+            host.slot,
+            rect(0.0, 40.0, 800.0, 560.0),
+        );
+        let field = app.keyboard_focus(&host.ui).expect("asked");
+        assert!(app.take_focus_request(), "asked at its start");
+        assert!(!app.take_focus_request(), "taken");
+        host.ui.set_keyboard_focus(Some(field));
+        host.sync();
+        assert_eq!(host.scene.keyboard_focus(), Some(field.get()));
+        // The host believes the field focused, but the display may have
+        // taken the focus from it already: a request is sent again.
+        host.ui.set_keyboard_focus(Some(field));
+        assert!(
+            host.ui.take_transaction().is_none(),
+            "no change, so nothing sent"
+        );
+        host.ui.set_keyboard_focus_again(Some(field));
+        let sent = host.ui.take_transaction().expect("sent again");
+        assert!(matches!(
+            sent.operations[..],
+            [Operation { kind: Some(Kind::SetKeyboardFocus(SetKeyboardFocus { layer_id })) }]
+                if layer_id == field.get()
+        ));
+        // Giving the focus up is a request too.
+        assert!(app.key(&mut host.ui, &key(field, "Escape", "")));
+        assert!(app.take_focus_request());
+        assert_eq!(app.keyboard_focus(&host.ui), None);
     }
 
     #[test]
