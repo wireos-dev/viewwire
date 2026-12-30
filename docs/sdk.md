@@ -842,9 +842,10 @@ shortcut such as Ctrl+C. An up may arrive without its down, and a down
 without its up, since the focus can move while a key is held. The web
 display keeps a few keys for the browser, such as F5 and everything
 pressed with Command
-([protocol](protocol.md#the-web-displays-keys)), and reports no text
-that an input method composes, nor pasted text; a phone's soft keyboard
-does not appear
+([protocol](protocol.md#the-web-displays-keys)). On a phone or a
+tablet, a tap on the layer with the focus brings up the soft keyboard,
+and what is typed with it, an input method's text once composed among
+it, comes as a key for each character, with an empty `code`
 ([open question 11](open-questions.md#11-how-does-text-from-an-input-method-editor-reach-the-app)).
 
 What the user types is not for logs: do not print key events.

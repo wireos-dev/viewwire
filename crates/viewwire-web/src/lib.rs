@@ -12,7 +12,9 @@
 //! over layers that ask for them, added up for each frame (see
 //! [`wheels`]), and keys while a layer has the keyboard focus
 //! (see [`keys`]). Text fields are edited by the browser's own controls,
-//! placed over their layers (see [`fields`]). The page's query string is passed on to
+//! placed over their layers (see [`fields`]); a tap with a finger where
+//! keys go brings up the on-screen keyboard for the app's keys (see
+//! [`onscreen`]). The page's query string is passed on to
 //! the WebSocket URL, so that the server can use it, for example to choose
 //! an app.
 
@@ -24,6 +26,7 @@ mod keys;
 mod locale;
 mod markdown;
 mod moves;
+mod onscreen;
 mod presses;
 mod renderer;
 mod rich;
@@ -53,6 +56,7 @@ use debug::{DebugInfo, FrameCounter, Traffic};
 use fields::{FieldEvent, Fields};
 use fonts::Fonts;
 use moves::{Modifiers, Move, PendingMoves};
+use onscreen::{OnScreenKeyboard, TypedKey};
 use presses::{Presses, buttons_from_web};
 use renderer::Renderer;
 use wheels::{PendingWheel, Wheel};
@@ -104,6 +108,7 @@ async fn run() -> Result<(), JsValue> {
     web_sys::console::info_1(&format!("ViewWire: display build {}", build::name()).into());
     web_sys::console::info_1(&format!("ViewWire: drawing with {}", renderer.api()).into());
 
+    let document = window.document().ok_or("no document")?;
     let shortcut_modifier = keys::shortcut_modifier(&platform(&window));
     let mac = shortcut_modifier == viewwire_protocol::v1::capabilities::ShortcutModifier::Meta;
     let display = Rc::new(RefCell::new(WebDisplay {
@@ -123,9 +128,17 @@ async fn run() -> Result<(), JsValue> {
         fonts: Fonts::new(scale)?,
         shortcut_modifier,
         capabilities: None,
-        fields: Fields::new(&window.document().ok_or("no document")?, &canvas, mac)?,
+        fields: Fields::new(&document, &canvas, mac)?,
+        onscreen: OnScreenKeyboard::new(&document, &canvas)?,
+        tap: None,
         canvas: canvas.clone(),
     }));
+    {
+        let display_for_typing = display.clone();
+        display.borrow().onscreen.listen(move |typed| {
+            display_for_typing.borrow_mut().typed(&typed);
+        })?;
+    }
 
     listen_for_pointers(&canvas, &display)?;
     listen_for_keys(&window, &display)?;
@@ -166,6 +179,11 @@ struct WebDisplay {
     capabilities: Option<Capabilities>,
     /// The browser's controls that edit the text fields.
     fields: Fields,
+    /// The hidden control that brings up the on-screen keyboard.
+    onscreen: OnScreenKeyboard,
+    /// Where a finger or a pen that may tap went down: its pointer, and
+    /// the place in CSS pixels.
+    tap: Option<(i32, f64, f64)>,
     canvas: HtmlCanvasElement,
 }
 
@@ -267,6 +285,11 @@ impl WebDisplay {
         if keys::left_to_browser(&key, meta, event.is_composing()) {
             return false;
         }
+        // A key of an on-screen keyboard that says not which it is, as
+        // Android's do, types into the hidden control, which sends it.
+        if key == "Unidentified" && self.onscreen.is(event.target().as_ref()) {
+            return false;
+        }
         let down = phase == key_event::Phase::Down;
         let text = if down {
             keys::text(&key, control, meta, event.get_modifier_state("AltGraph")).to_owned()
@@ -292,6 +315,67 @@ impl WebDisplay {
         };
         self.send_field_changes();
         self.send(display_to_app::Body::Key(message))
+    }
+
+    /// Sends the keys for what was typed into the on-screen keyboard's
+    /// control, each down and up, while a layer has the keyboard focus.
+    fn typed(&mut self, typed: &[TypedKey]) {
+        if self.scene.keyboard_focus().is_none() {
+            return;
+        }
+        self.send_field_changes();
+        for typed in typed {
+            for phase in [key_event::Phase::Down, key_event::Phase::Up] {
+                let message = KeyMessage {
+                    phase: phase.into(),
+                    // The scene fills in the focused layer.
+                    layer_id: 0,
+                    code: typed.code.to_owned(),
+                    key: typed.key.clone(),
+                    text: if phase == key_event::Phase::Down {
+                        typed.text.clone()
+                    } else {
+                        String::new()
+                    },
+                    ..Default::default()
+                };
+                if let Some(message) = self.scene.key_event(message) {
+                    self.send(display_to_app::Body::Key(message));
+                }
+            }
+        }
+    }
+
+    /// Follows a finger or a pen from press to release, and on a tap
+    /// where keys go gives the on-screen keyboard's control the focus,
+    /// in the handler of the release, which iOS asks for; a tap anywhere
+    /// else puts the keyboard away. A mouse leaves it as it is, and so
+    /// a physical keyboard is used as before.
+    fn follow_tap(&mut self, event: &PointerEvent, presses: &[presses::Press]) {
+        if !matches!(event.pointer_type().as_str(), "touch" | "pen") {
+            return;
+        }
+        let Some(press) = presses.iter().find(|press| press.is_primary()) else {
+            return;
+        };
+        let (x, y) = (event.client_x(), event.client_y());
+        if press.down {
+            self.tap = Some((event.pointer_id(), x, y));
+            return;
+        }
+        let Some((pointer, start_x, start_y)) = self.tap.take() else {
+            return;
+        };
+        if pointer != event.pointer_id() || (x - start_x).hypot(y - start_y) > onscreen::TAP_SLOP {
+            return;
+        }
+        let (x, y) = self.renderer.to_logical(event.offset_x(), event.offset_y());
+        let layer = self.scene.hit_test(x, y, now());
+        if self.scene.takes_keys_at(layer) {
+            self.onscreen.focus();
+        } else {
+            self.onscreen.blur();
+        }
     }
 
     fn send_viewport(&self) {
@@ -384,6 +468,7 @@ impl WebDisplay {
             };
             self.pointer(phase, event, press.button);
         }
+        self.follow_tap(event, &presses);
         presses.iter().any(|press| press.down)
     }
 
@@ -626,6 +711,12 @@ impl WebDisplay {
         self.send_wheels();
         self.send_text_sizes();
         let fields_moved = self.send_field_events();
+        // The keyboard goes away when no layer takes keys any more, and a
+        // text field's control takes the focus on its own.
+        let focus = self.scene.keyboard_focus();
+        if focus.is_none_or(|id| self.scene.text_field(id).is_some()) {
+            self.onscreen.blur();
+        }
         let now = now();
         self.send_ping(now);
         // A picture that has loaded is drawn as soon as it is uploaded, and

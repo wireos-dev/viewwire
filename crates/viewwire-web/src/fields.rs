@@ -636,7 +636,7 @@ impl Control {
 /// December 2026, where the home screen's field, at 14, zoomed the page
 /// in and left it zoomed. The tests pin it as a literal, so that a change
 /// here is a change to them too.
-const LEAST_UNZOOMED_FONT: f32 = 16.0;
+pub(crate) const LEAST_UNZOOMED_FONT: f32 = 16.0;
 
 /// How many times as large a field's control is laid out, and its font
 /// set, so that the font is at least [`LEAST_UNZOOMED_FONT`]; its

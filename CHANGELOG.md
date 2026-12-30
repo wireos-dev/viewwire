@@ -45,6 +45,15 @@ a one-line summary.
 
 ### Added
 
+- A tap with a finger or a pen on the layer that has the keyboard
+  focus, or inside it, brings up the on-screen keyboard when that layer
+  is no text field, as a terminal's is: the display gives a hidden
+  `<textarea>` the browser's focus, and sends what is typed into it as
+  the keys a physical keyboard sends. Text from autocorrect, dictation,
+  or an input method's composition comes as a key for each character,
+  Return as Enter, and delete as Backspace. A tap elsewhere puts the
+  keyboard away, and a mouse never brings it up.
+  `Scene::takes_keys_at` says where such a tap lands.
 - `ScrollView`'s `onScroll` option sends a message with the offset and
   the range, a `ScrollPosition`, when either changes: after a layout,
   and when a drag, a fling, or the wheel moves the content, where the

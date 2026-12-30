@@ -505,7 +505,9 @@ devices working without letting them shape new features.
 platform's, which reports the text
 ([design decision 31](design-decisions.md#31-text-fields-are-edited-by-the-displays-own-controls)).
 An app that takes keys itself, such as a terminal, still gets no
-composition.
+composition in progress: the web display sends what an input method or
+a soft keyboard commits as a key for each character
+([protocol](protocol.md#the-web-displays-keys)).
 
 ### Question
 

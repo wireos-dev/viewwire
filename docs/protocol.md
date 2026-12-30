@@ -1204,8 +1204,18 @@ locked, they go to the app, and a shell deletes a word on Ctrl+W.
 a key, and neither Control nor Meta is held; AltGr, which Windows reports
 as Control with Alt, does not count as Control.
 
-A canvas has no text field, so a touch device's soft keyboard does not
-appear, and an input method cannot compose
+A canvas has no text field, so a touch device's soft keyboard would not
+appear for it. The web display keeps a hidden `<textarea>` for that: a
+tap with a finger or a pen on the layer with the keyboard focus, or
+inside it, when that layer is no text field, gives the control the
+browser's focus, which brings up the soft keyboard, and a tap
+elsewhere takes it away. A key that the browser reports goes to the app
+as any other; text that comes without one, from autocorrect,
+dictation, or an input method once its composition ends, goes as a key
+for each character, with `key` and `text` that character and `code`
+empty, since the layout is not known; a line break is Enter, and a
+deletion Backspace. The app sees no composition while it is in
+progress
 ([open question 11](open-questions.md#11-how-does-text-from-an-input-method-editor-reach-the-app)).
 
 #### Design notes

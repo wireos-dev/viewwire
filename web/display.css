@@ -164,3 +164,25 @@ body {
 .viewwire-rich ul[data-marker=check] > li[data-checked=true] {
   opacity: 0.6;
 }
+/* The hidden control that brings up the on-screen keyboard for a layer
+   that takes keys, such as a terminal's: at the canvas's top left
+   corner, where Safari need not scroll the page to show it, and seen
+   by nobody. Its font size is set by the display. */
+.viewwire-keys {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  opacity: 0;
+  color: transparent;
+  background: transparent;
+  caret-color: transparent;
+  pointer-events: none;
+}
