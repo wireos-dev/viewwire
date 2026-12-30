@@ -122,7 +122,8 @@ export interface GridProps<Msg> extends ElementProps<Msg> {
   readonly gap?: number;
   readonly padding?: Insets;
 }
-export interface ScrollProps<Msg> extends ElementProps<Msg>, ScrollOptions {
+export interface ScrollProps<Msg>
+  extends ElementProps<Msg>, ScrollOptions<Msg> {
   readonly axis?: "vertical" | "horizontal";
 }
 /** A label's text is its `text`, or else its children. */
@@ -187,10 +188,11 @@ export function Grid<Msg>(props: GridProps<Msg>): View<Msg> {
 
 /** A `ScrollView`, vertical unless `axis` says otherwise. */
 export function Scroll<Msg>(props: ScrollProps<Msg>): View<Msg> {
-  const { id, held } = props;
+  const { id, held, onScroll } = props;
   const options = {
     ...(id === undefined ? {} : { id }),
     ...(held === undefined ? {} : { held }),
+    ...(onScroll === undefined ? {} : { onScroll }),
   };
   return viewOf(new ScrollView(props.axis ?? "vertical", options), props);
 }

@@ -145,8 +145,11 @@ export {
 } from "./widgets/linear.ts";
 export { Press, type PressChange } from "./widgets/press.ts";
 export {
+  SCROLL_REPORT_INTERVAL,
+  SCROLL_SETTLE_DELAY,
   ScrollId,
   type ScrollOptions,
+  type ScrollPosition,
   ScrollView,
   ScrollViewMut,
 } from "./widgets/scroll.ts";

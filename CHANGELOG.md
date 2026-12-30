@@ -9,6 +9,15 @@ a one-line summary.
 
 ## [Unreleased]
 
+### Added
+
+- `ScrollView`'s `onScroll` option sends a message with the offset and
+  the range, a `ScrollPosition`, when either changes: after a layout,
+  and when a drag, a fling, or the wheel moves the content, where the
+  display says it will stop. While the content moves it is sent at most
+  once a second, `SCROLL_REPORT_INTERVAL`, and where it stops 150 ms
+  after a drag ends or the wheel stops, `SCROLL_SETTLE_DELAY`.
+
 ## [0.8.2] - 2026-12-30
 
 `Label` and `Button` as wide as the display measures their text, with

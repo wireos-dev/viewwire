@@ -41,14 +41,41 @@ export const ScrollId = {
   },
 };
 
+/** Where a scroll view is scrolled, as `ScrollOptions.onScroll` tells
+ * it. */
+export interface ScrollPosition {
+  /** How far the content is scrolled, in logical pixels: see
+   * `ScrollView.offset`. */
+  readonly offset: number;
+  /** How far the content can be scrolled, in logical pixels: see
+   * `ScrollView.range`. */
+  readonly range: number;
+}
+
 /** What a scroll view is made with, besides its axis. */
-export interface ScrollOptions {
+export interface ScrollOptions<Msg = never> {
   /** Names the view, for `Commands.scrollTo`. */
   readonly id?: ScrollId;
   /** Whether the view holds its content where it is: see
    * `ScrollView.held`. */
   readonly held?: boolean;
+  /** The message to send when the offset or the range changes: see
+   * `ScrollView.onScroll`. */
+  readonly onScroll?: (position: ScrollPosition) => Msg;
 }
+
+/** How often, at most, a scroll view tells `onScroll` where it is while
+ * it moves, in milliseconds: often enough for what a view shows of it,
+ * such as a fade at an edge, and seldom enough that a drag, which the
+ * display reports at every movement, does not render the app's view
+ * again at every frame. */
+export const SCROLL_REPORT_INTERVAL = 1000;
+/** How long after a drag ends, or the wheel stops, a scroll view tells
+ * `onScroll` where the content stops, if it has not yet, in
+ * milliseconds. The display reports each turn of the wheel as a gesture
+ * that began and ended, so the last of them is the one followed by this
+ * long without another. */
+export const SCROLL_SETTLE_DELAY = 150;
 
 /** `value` brought within 0 to `most`. */
 function within(value: number, most: number): number {
@@ -78,12 +105,13 @@ function within(value: number, most: number): number {
  * before the hold, as when a long press on the content starts a
  * selection that the pointer then drags.
  *
- * As a view, it describes only the axis, its ID, and the hold: where the content is
- * scrolled is the widget's, moved by the display, and stays when the
- * view is reconciled. The app scrolls it with a command,
- * `Commands.scrollTo`, which finds it by the ID given as `id`.
+ * As a view, it describes only the axis, its ID, the hold, and
+ * `onScroll`: where the content is scrolled is the widget's, moved by
+ * the display, and stays when the view is reconciled. The app scrolls
+ * it with a command, `Commands.scrollTo`, which finds it by the ID
+ * given as `id`, and hears where it is with `onScroll`.
  */
-export class ScrollView implements WidgetView<never> {
+export class ScrollView<Msg = never> implements WidgetView<Msg> {
   /** `"vertical"` for a view that scrolls up and down, `"horizontal"`
    * for one that scrolls left and right. */
   readonly axis: "vertical" | "horizontal";
@@ -93,6 +121,25 @@ export class ScrollView implements WidgetView<never> {
    * neither with a drag nor with the wheel, and the content's widgets
    * keep a press that moves. The offset stays where it was held. */
   readonly held: boolean;
+  /** Makes the message sent when the offset or the range changes, if
+   * any: after the first layout, after a layout that changed the range or
+   * moved the offset into it, and when the display says where a drag,
+   * a fling, or the wheel moves it. It is sent at once if it was not
+   * sent for `SCROLL_REPORT_INTERVAL`, else when that has passed, so at
+   * most once every interval while the content moves; and
+   * `SCROLL_SETTLE_DELAY` after a drag ends or the wheel stops, if that
+   * is sooner, with where the display says the content will stop, so
+   * after a fling it is heard as the fling starts. A change that waits
+   * is sent at a tick, which the view asks for when it is due. */
+  readonly onScroll: ((position: ScrollPosition) => Msg) | undefined;
+  /** The offset and the range last sent with `onScroll`, and when, in
+   * milliseconds as `performance.now` counts them. */
+  private told: [offset: number, range: number, at: number] | undefined;
+  /** Whether the view changed since `onScroll` was last told. */
+  private untold = false;
+  /** When the display said a drag ended, or the wheel turned, with no
+   * movement since, in milliseconds as `performance.now` counts them. */
+  private settledAt: number | undefined;
   /** Where the app asked to scroll to, and how, until the next layout,
    * which knows how far the content can be scrolled. */
   private target: [offset: number, glide: Transition | undefined] | undefined;
@@ -116,10 +163,14 @@ export class ScrollView implements WidgetView<never> {
    * since the hold froze it: until it ends. */
   private ignoring = false;
 
-  constructor(axis: "vertical" | "horizontal", options: ScrollOptions = {}) {
+  constructor(
+    axis: "vertical" | "horizontal",
+    options: ScrollOptions<Msg> = {},
+  ) {
     this.axis = axis;
     this.scrollId = options.id;
     this.held = options.held ?? false;
+    this.onScroll = options.onScroll;
   }
 
   /** How far the content is scrolled, in logical pixels, as the app
@@ -215,9 +266,58 @@ export class ScrollView implements WidgetView<never> {
     this.send(cx.ui, cx.childLayer(content));
     // Only the offset asked for glides, not a later one.
     this.glide = undefined;
+    this.untold ||= this.onScroll !== undefined && !this.toldNow();
   }
 
-  intercept(_cx: EventCx<never>, event: WidgetPointer): boolean {
+  /** Whether `onScroll` was last told the offset and the range as they
+   * are. */
+  private toldNow(): boolean {
+    const { told } = this;
+    return told?.[0] === this.scrolled && told[1] === this.reach;
+  }
+
+  /** How long until `onScroll` is due to be told what changed, in
+   * milliseconds: 0 if it is now. */
+  private wait(): number {
+    const now = performance.now();
+    const at = this.told?.[2];
+    const due = at === undefined ? now : at + SCROLL_REPORT_INTERVAL;
+    const settled =
+      this.settledAt === undefined
+        ? Infinity
+        : this.settledAt + SCROLL_SETTLE_DELAY;
+    return larger(Math.min(due, settled) - now, 0);
+  }
+
+  /** Tells `onScroll` the offset and the range, if they changed since it
+   * was last told and it is due; else it is told at the tick it asks
+   * for. */
+  private tell(cx: EventCx<Msg>): void {
+    if (this.onScroll === undefined || this.toldNow()) {
+      this.untold = false;
+      return;
+    }
+    this.untold = true;
+    if (this.wait() > 0) {
+      return;
+    }
+    this.untold = false;
+    this.told = [this.scrolled, this.reach, performance.now()];
+    cx.send(this.onScroll({ offset: this.scrolled, range: this.reach }));
+  }
+
+  /** When `onScroll` is due to be told what changed, if anything did. */
+  tickInterval(): number | undefined {
+    return this.untold ? this.wait() : undefined;
+  }
+
+  tick(cx: EventCx<Msg>): void {
+    if (this.untold) {
+      this.tell(cx);
+    }
+  }
+
+  intercept(_cx: EventCx<Msg>, event: WidgetPointer): boolean {
     if (this.held) {
       this.presses.delete(event.pointerId);
       return false;
@@ -244,13 +344,13 @@ export class ScrollView implements WidgetView<never> {
     return scrolls;
   }
 
-  pointer(_cx: EventCx<never>, event: WidgetPointer): Response {
+  pointer(_cx: EventCx<Msg>, event: WidgetPointer): Response {
     // The display scrolls; the view only keeps the pointer from reaching
     // the widgets around it.
     return event.phase === "down" ? "capture" : "handled";
   }
 
-  gesture(cx: EventCx<never>, event: GestureEvent): void {
+  gesture(cx: EventCx<Msg>, event: GestureEvent): void {
     const ended = event.phase === "ended";
     this.dragged = !ended;
     if (this.held || this.ignoring) {
@@ -273,6 +373,10 @@ export class ScrollView implements WidgetView<never> {
       // What the display has already: no need to send it back.
       this.sent[2] = this.scrolled;
     }
+    // Where a drag or the wheel leaves the content is told soon, so
+    // that what the app shows of it is not left behind for long.
+    this.settledAt = ended ? performance.now() : undefined;
+    this.tell(cx);
   }
 
   /** Asks to scroll to `offset` at the next layout. Only for the
@@ -290,6 +394,20 @@ export class ScrollView implements WidgetView<never> {
     this.ignoring ||= held && this.dragged;
   }
 
+  /** Sends `onScroll`'s messages from now on, or stops. Only for the
+   * library's own use: a view does it when it is reconciled. */
+  listen(onScroll: ((position: ScrollPosition) => Msg) | undefined): void {
+    const before = this.onScroll;
+    (this as { onScroll: typeof onScroll }).onScroll = onScroll;
+    if (onScroll === undefined) {
+      this.told = undefined;
+      this.untold = false;
+    } else if (before === undefined) {
+      // A view that begins to listen hears where the content is.
+      this.untold = true;
+    }
+  }
+
   /** Scrolls back to the start along another axis. Only for the
    * library's own use: a view does it when it is reconciled. */
   turn(axis: "vertical" | "horizontal"): void {
@@ -299,23 +417,32 @@ export class ScrollView implements WidgetView<never> {
     this.presses.clear();
   }
 
-  edit(borrowed: Borrowed<ScrollView>): ScrollViewMut {
+  edit(borrowed: Borrowed<ScrollView<Msg>>): ScrollViewMut<Msg> {
     return new ScrollViewMut(borrowed);
   }
 
-  makeWidget(): ScrollView {
-    return new ScrollView(this.axis, { id: this.scrollId, held: this.held });
+  makeWidget(): ScrollView<Msg> {
+    const { scrollId: id, held } = this;
+    const onScroll = this.onScroll;
+    return new ScrollView<Msg>(this.axis, {
+      id,
+      held,
+      ...(onScroll === undefined ? {} : { onScroll }),
+    });
   }
 
   /** Keeps the offset, unless the axis changed, which scrolls back to
-   * the start, and holds the content or lets it go. */
-  reconcileWidget(_previous: ScrollView, widget: ScrollViewMut): void {
+   * the start, holds the content or lets it go, and takes `onScroll`. */
+  reconcileWidget(
+    _previous: ScrollView<Msg>,
+    widget: ScrollViewMut<Msg>,
+  ): void {
     widget.follow(this);
   }
 }
 
 /** A scroll view borrowed from its tree, to change it. */
-export class ScrollViewMut extends WidgetMut<ScrollView> {
+export class ScrollViewMut<Msg = never> extends WidgetMut<ScrollView<Msg>> {
   /** Scrolls to `offset` logical pixels from the start, within the
    * range, unless a finger holds the content. It happens at the next
    * layout, so that the offset can lie in content added just before. */
@@ -334,10 +461,11 @@ export class ScrollViewMut extends WidgetMut<ScrollView> {
     this.requestLayout();
   }
 
-  /** Takes the ID, the axis, and the hold of `view`, a description.
-   * Only for the library's own use. */
-  follow(view: ScrollView): void {
+  /** Takes the ID, the axis, the hold, and `onScroll` of `view`, a
+   * description. Only for the library's own use. */
+  follow(view: ScrollView<Msg>): void {
     this.state.scrollId = view.scrollId;
+    this.widget.listen(view.onScroll);
     if (this.widget.held !== view.held) {
       this.widget.hold(view.held);
       this.requestLayout();

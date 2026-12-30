@@ -51,7 +51,12 @@ export type Msg =
   | { readonly kind: "save" }
   | { readonly kind: "volume"; readonly value: number }
   | { readonly kind: "mute"; readonly on: boolean }
-  | { readonly kind: "title"; readonly text: string };
+  | { readonly kind: "title"; readonly text: string }
+  | {
+      readonly kind: "scrolled";
+      readonly offset: number;
+      readonly range: number;
+    };
 
 const BUTTON: ButtonStyle = {
   background: hex(0x2f6fed),
@@ -270,13 +275,19 @@ export function scroll(
 ): View<Msg> {
   // #region scroll
   // In the app's state: const scroll = ScrollId.create();
-  const feed = element(new ScrollView("vertical", { id: scroll }), {
-    sizing: Sizing.FILL,
-    children: element(new Column({ gap: 8 }), {
-      sizing: { width: "fill", height: "fit" },
-      children: lines.map((line) => new Label(line)),
+  const feed = element<Msg>(
+    new ScrollView<Msg>("vertical", {
+      id: scroll,
+      onScroll: ({ offset, range }) => ({ kind: "scrolled", offset, range }),
     }),
-  });
+    {
+      sizing: Sizing.FILL,
+      children: element(new Column({ gap: 8 }), {
+        sizing: { width: "fill", height: "fit" },
+        children: lines.map((line) => new Label(line)),
+      }),
+    },
+  );
   // In update, at once or with a transition:
   commands.scrollTo(scroll, 0);
   commands.glideTo(scroll, 0, GLIDE);

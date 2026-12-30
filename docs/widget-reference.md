@@ -462,19 +462,26 @@ clips the child to its frame.
 | View | `new ScrollView(axis, options)`, with `"vertical"` or `"horizontal"`, and one child |
 | `id` | A `ScrollId` from `ScrollId.create()`, which identifies the view for commands; none |
 | `held` | Whether the content is held where it is: a drag over it scrolls nothing and stays with the content's widgets, even one that began before the hold, and the wheel scrolls nothing, as when a long press on the content starts a selection that the pointer then drags; false |
+| `onScroll` | A function from a `ScrollPosition`, `{ offset, range }` in logical pixels, to the message to send when either changes: after a layout that changes the range, and when a drag, a fling, or the wheel moves the content. It is sent at once if none was sent for `SCROLL_REPORT_INTERVAL`, a second, and else when that has passed, so at most once a second while the content moves, though the display reports every movement of a drag; and `SCROLL_SETTLE_DELAY`, 150 ms, after a drag ends or the wheel stops, if that is sooner, so that the last position is not heard late. A message that waits is sent at a tick, which the view asks for. The offset is where the display says the content will stop, so after a fling it is heard as the fling starts, not as the content glides; none |
 | Throws | If it has more than one child |
 | Editor | `ScrollViewMut`: `scrollTo(offset)`, `glideTo(offset, transition)` |
-| Notes | The view describes only the axis, the ID, and the hold. The scroll offset is the display's state, not the app's, so the app changes it with a command: `commands.scrollTo(id, offset)` immediately, or `commands.glideTo(id, offset, transition)`, with a `ScrollId` the app created, keeps in its state, and passed to the view ([design decision 18](design-decisions.md#18-an-update-asks-for-commands-and-effects-are-state-where-they-can-be)). A view with another axis scrolls back to the start |
+| Notes | The view describes only the axis, the ID, the hold, and `onScroll`. The scroll offset is the display's state, not the app's, so the app changes it with a command: `commands.scrollTo(id, offset)` immediately, or `commands.glideTo(id, offset, transition)`, with a `ScrollId` the app created, keeps in its state, and passed to the view ([design decision 18](design-decisions.md#18-an-update-asks-for-commands-and-effects-are-state-where-they-can-be)). A view with another axis scrolls back to the start. With `onScroll`, a view can show what the offset says, such as a fade at an edge with more to scroll to |
 
 ```ts
 // In the app's state: const scroll = ScrollId.create();
-const feed = element(new ScrollView("vertical", { id: scroll }), {
-  sizing: Sizing.FILL,
-  children: element(new Column({ gap: 8 }), {
-    sizing: { width: "fill", height: "fit" },
-    children: lines.map((line) => new Label(line)),
+const feed = element<Msg>(
+  new ScrollView<Msg>("vertical", {
+    id: scroll,
+    onScroll: ({ offset, range }) => ({ kind: "scrolled", offset, range }),
   }),
-});
+  {
+    sizing: Sizing.FILL,
+    children: element(new Column({ gap: 8 }), {
+      sizing: { width: "fill", height: "fit" },
+      children: lines.map((line) => new Label(line)),
+    }),
+  },
+);
 // In update, at once or with a transition:
 commands.scrollTo(scroll, 0);
 commands.glideTo(scroll, 0, GLIDE);
