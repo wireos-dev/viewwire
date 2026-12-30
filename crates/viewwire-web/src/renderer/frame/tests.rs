@@ -79,6 +79,16 @@ fn frame_with(
     root: v1::LayerProperties,
     hdr: bool,
 ) -> (Frame, FixedText) {
+    frame_at(children, root, hdr, 2.0)
+}
+
+/// As [`frame_with`], at `scale` device pixels per logical pixel.
+fn frame_at(
+    children: Vec<v1::LayerProperties>,
+    root: v1::LayerProperties,
+    hdr: bool,
+    scale: f32,
+) -> (Frame, FixedText) {
     let ids: Vec<u32> = (2..2 + children.len() as u32).collect();
     let mut operations: Vec<v1::Operation> = children
         .into_iter()
@@ -107,7 +117,7 @@ fn frame_with(
     frame.build(
         &commands,
         (200.0, 100.0),
-        2.0,
+        scale,
         hdr,
         &mut texts,
         &mut pictures,
@@ -265,6 +275,36 @@ fn fixed_pitch_text_is_rasterized_apart_with_its_cells() {
 fn clip(frame: &Frame, vertex: usize) -> [f32; 3] {
     let v = &frame.vertices[vertex * VERTEX_FLOATS..];
     [v[0], v[1], v[2]]
+}
+
+#[test]
+fn a_square_fill_is_snapped_to_device_pixels() {
+    // The root, from 0.5 to 11 logical pixels across, at 3 device pixels each: its
+    // left edge, in the middle of device pixel 1, moves to 2.
+    let square = v1::LayerProperties {
+        frame: Some(v1::Rect {
+            x: 0.5,
+            y: 0.5,
+            width: 10.5,
+            height: 10.5,
+        }),
+        ..fill(v1::BlendMode::Normal)
+    };
+    let rounded = v1::LayerProperties {
+        corner_radius: Some(2.0),
+        ..square.clone()
+    };
+    let device_x = |frame: &Frame, vertex| (clip(frame, vertex)[0] + 1.0) / 2.0 * 600.0;
+    let (frame, _) = frame_at(Vec::new(), square.clone(), false, 3.0);
+    assert!((device_x(&frame, 0) - 2.0).abs() < 1e-3);
+    assert!((device_x(&frame, 5) - 33.0).abs() < 1e-3);
+    // At 2 device pixels per logical pixel the edges are on boundaries.
+    let (frame, _) = frame_at(Vec::new(), square, false, 2.0);
+    assert!(((clip(&frame, 0)[0] + 1.0) / 2.0 * 400.0 - 1.0).abs() < 1e-3);
+    // A rounded fill is antialiased by the shader, and left where it is.
+    let (frame, _) = frame_at(Vec::new(), rounded, false, 3.0);
+    let margin = ROUNDED_FILL_MARGIN * 3.0;
+    assert!((device_x(&frame, 0) - (1.5 - margin)).abs() < 1e-3);
 }
 
 #[test]

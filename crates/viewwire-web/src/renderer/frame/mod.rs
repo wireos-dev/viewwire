@@ -318,7 +318,7 @@ impl Frame {
                     highlight,
                     blend,
                 } => {
-                    let area = fill_area(quad);
+                    let area = self.snapped_fill_area(quad);
                     self.push_untextured(quad, area, Kind::Fill, *color, highlight, *blend);
                 }
                 DrawCommand::Gradient {
@@ -336,7 +336,7 @@ impl Frame {
                         shape: gradient.shape,
                         row,
                     };
-                    let area = fill_area(quad);
+                    let area = self.snapped_fill_area(quad);
                     // The color comes from the gradient table.
                     let color = Color::default();
                     self.push_untextured(quad, area, kind, color, highlight, *blend);
@@ -796,6 +796,34 @@ impl Frame {
             .pass
             .batches
             .push(Batch::Text { first, key, blend });
+    }
+}
+
+impl Frame {
+    /// The area a fill of a color or a gradient covers: as [`fill_area`]
+    /// says, but with square corners on a layer that is only moved, with
+    /// its edges moved to the nearest boundaries between device pixels.
+    /// The shader does not antialias such a fill, and an edge in the
+    /// middle of a device pixel, where half a logical pixel puts it at 3
+    /// device pixels per logical pixel, is a tie that the rasterizers of
+    /// WebGPU and WebGL 2 break differently.
+    fn snapped_fill_area(&mut self, quad: &Quad) -> [f32; 4] {
+        let area = fill_area(quad);
+        if quad.corner_radius > 0.0 {
+            return area;
+        }
+        let Some((tx, ty)) = quad.transform.as_translation() else {
+            return area;
+        };
+        let scale = self.current().scale;
+        let snap = |value: f32, offset: f32| ((offset + value) * scale).round() / scale - offset;
+        let [left, top, right, bottom] = area;
+        [
+            snap(left, tx),
+            snap(top, ty),
+            snap(right, tx),
+            snap(bottom, ty),
+        ]
     }
 }
 

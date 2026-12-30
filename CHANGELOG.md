@@ -33,6 +33,15 @@ a one-line summary.
   layer whose gradient goes from clear to a color the app gives, which
   takes no pointer and fades in and out.
 
+### Fixed
+
+- WebGPU and WebGL 2 draw the same pixels at an edge of a fill with
+  square corners that falls in the middle of a device pixel, which half
+  a logical pixel does at 3 device pixels per logical pixel and a
+  quarter at 2: on a layer that is only moved, such a fill's edges are
+  moved to the nearest boundaries between device pixels, as text is,
+  instead of leaving the tie to each rasterizer.
+
 ## [0.8.2] - 2026-12-30
 
 `Label` and `Button` as wide as the display measures their text, with
