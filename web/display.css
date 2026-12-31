@@ -231,9 +231,11 @@ body {
 /* The hidden control that brings up the on-screen keyboard for a layer
    that takes keys, such as a terminal's: at the canvas's top left
    corner, where Safari need not scroll the page to show it, and seen
-   by nobody. Its font size is set by the display. */
+   by nobody. Its font size is set by the display. Fixed, so that
+   nothing in the page's layout, such as the canvas made smaller for the
+   keyboard, moves it. */
 .viewwire-keys {
-  position: absolute;
+  position: fixed;
   left: 0;
   top: 0;
   width: 1px;

@@ -2260,7 +2260,22 @@ terminal's cursor line, at the bottom, is under the keyboard.
   sideways, the Terminal's last line stayed under the keyboard. The web
   display's viewport diagnostic
   ([troubleshooting](troubleshooting.md#the-on-screen-keyboard-covers-the-app-or-goes-away-at-once))
-  was added to see what the browser reports there.
+  was added to see what the browser reports there, and showed two
+  causes, both fixed:
+  - In the web app the visual viewport's `scale` was 1.15 with the
+    keyboard and without it: Safari's page zoom for the site, not a
+    pinch. The visual viewport was as wide as the layout viewport, 1052
+    CSS pixels, and 325 of the layout viewport's 697 high with the
+    keyboard up; the display took the scale for a zoom and limited
+    nothing. A pinch is now told by a visual viewport narrower than the
+    layout viewport (`PINCH_SLACK`), and never by the scale.
+  - In Chrome, 1210 by 696 with a keyboard that left 197, the control
+    lost the focus 40 ms after the canvas was made smaller, to no other
+    element and not by the display, and the keyboard went away. The
+    `touchend` that gives the control the focus now cancels its default
+    action, the mouse events and the click that WebKit sends after a
+    tap, and the control is fixed to the window, where the canvas's
+    layout cannot move it.
 
 ## 35. An animation that repeats forever can play in step with the display's clock
 

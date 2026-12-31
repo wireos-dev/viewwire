@@ -86,6 +86,13 @@ a one-line summary.
 
 ### Fixed
 
+- On an iPad, the canvas ends above the on-screen keyboard that keys
+  brought up in a web app on the home screen whose page Safari zooms,
+  and the keyboard stays up in Chrome: a page zoom, whose visual
+  viewport is as wide as the page, is no longer taken for a pinch, and
+  the tap that brings the keyboard up cancels the mouse events and the
+  click after it, which took the focus from the hidden control in
+  Chrome once the canvas was made smaller (design decision 34).
 - Rich text that read back from its Markdown as something else now
   survives: italic text that turns bold too, which lost its bold; a
   dashed item whose text starts with `[ ] ` or `[x] `, which became a

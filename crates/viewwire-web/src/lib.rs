@@ -519,10 +519,14 @@ impl WebDisplay {
     }
 
     /// Does what the tap that just ended decided, in the handler of its
-    /// `touchend`.
-    fn touch_ended(&mut self) {
-        if let Some(wants_keys) = self.tap_decision.take() {
-            self.apply_tap(wants_keys);
+    /// `touchend`, and says whether it gave the control the focus.
+    fn touch_ended(&mut self) -> bool {
+        match self.tap_decision.take() {
+            Some(wants_keys) => {
+                self.apply_tap(wants_keys);
+                wants_keys
+            }
+            None => false,
         }
     }
 
@@ -1188,8 +1192,16 @@ fn listen_for_pointers(
     // `pointerup` decided whether it should: see `tap_decision`.
     let on_touch_end = {
         let display = display.clone();
-        Closure::<dyn FnMut(web_sys::Event)>::new(move |_event: web_sys::Event| {
-            display.borrow_mut().touch_ended();
+        Closure::<dyn FnMut(web_sys::Event)>::new(move |event: web_sys::Event| {
+            // The tap's default action, the mouse events and the click
+            // that WebKit sends after it, is cancelled once the control
+            // has the focus: on an iPad, in Chrome, the control lost the
+            // focus 40 ms after the canvas was made smaller for the
+            // keyboard, with no element taking it, and the keyboard went
+            // away, as the viewport diagnostic showed.
+            if display.borrow_mut().touch_ended() {
+                event.prevent_default();
+            }
         })
     };
     canvas.add_event_listener_with_callback("touchend", on_touch_end.as_ref().unchecked_ref())?;
