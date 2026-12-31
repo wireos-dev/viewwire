@@ -141,6 +141,10 @@ body {
 .viewwire-rich h1 { font-size: 1.6em; }
 .viewwire-rich h2 { font-size: 1.3em; }
 .viewwire-rich h3 { font-size: 1.1em; }
+/* A heading is bold already, so bold in it changes nothing, and the
+   Bold command does nothing there (blocks.rs): the bold of text that
+   becomes a heading is kept for when it is body text again. */
+.viewwire-rich :is(h1, h2, h3) :is(b, strong) { font-weight: inherit; }
 .viewwire-rich pre {
   font-family: monospace;
   white-space: pre-wrap;

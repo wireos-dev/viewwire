@@ -495,6 +495,31 @@ mod tests {
         assert_eq!(parse(&markdown), blocks, "{markdown}");
     }
 
+    /// Code holds no styles, so a line made code drops them, as the field
+    /// does to what it draws (see blocks.rs); styles of text in a heading
+    /// survive, though bold is drawn as the heading is.
+    #[test]
+    fn code_holds_no_styles_and_headings_hold_them() {
+        let mut code = Block::new(BlockKind::Code);
+        code.push("x ", Marks::default());
+        let bold = Marks {
+            bold: true,
+            ..Marks::default()
+        };
+        code.push("y", bold);
+        assert_eq!(write(&[code]), "```\nx y\n```");
+        assert_eq!(parse("```\nx **y**\n```")[0].plain(), "x **y**");
+        round_trip("# x **y**\n## *a* ~~b~~ <u>c</u>");
+    }
+
+    #[test]
+    fn the_reported_lines_survive() {
+        // What the field gives once a checklist on a title and a list on
+        // one line of a title of two make what the Markdown can say.
+        round_trip("# T\n- [ ] a");
+        round_trip("# T\n# a\n* b");
+    }
+
     #[test]
     fn numbers_restart_after_another_block() {
         let mut blocks = parse("1. a\n1. b\nx\n7. c");

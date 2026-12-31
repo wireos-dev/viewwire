@@ -18,6 +18,7 @@
 //! the WebSocket URL, so that the server can use it, for example to choose
 //! an app.
 
+mod blocks;
 mod build;
 mod debug;
 mod fields;
@@ -33,6 +34,7 @@ mod renderer;
 mod rich;
 mod scale;
 mod shortcuts;
+mod tidy;
 mod unfocused;
 mod viewport_probe;
 mod wheels;

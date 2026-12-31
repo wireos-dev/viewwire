@@ -12,8 +12,10 @@ use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
 use web_sys::{Document, Element, HtmlElement, Node, Range};
 
+use crate::blocks::{self, Step};
 use crate::markdown::{self, Block, BlockKind, Marks};
 use crate::shortcuts;
+use crate::tidy;
 
 /// Replaces the content of `element` with what `markdown` says. Empty
 /// Markdown leaves it empty, so that its placeholder shows.
@@ -355,13 +357,14 @@ pub fn save(document: &Document, element: &HtmlElement, saved: &Saved) {
 /// takes any name, such as `insertHTML`, is not used, and clippy refuses
 /// it.
 #[derive(Clone, Copy)]
-enum Exec {
+pub(crate) enum Exec {
     Undo,
     Redo,
     Bold,
     Italic,
     Underline,
     StrikeThrough,
+    RemoveFormat,
     FormatBlock(&'static str),
     InsertOrderedList,
     InsertUnorderedList,
@@ -383,6 +386,7 @@ impl Exec {
             Exec::Italic => "italic",
             Exec::Underline => "underline",
             Exec::StrikeThrough => "strikeThrough",
+            Exec::RemoveFormat => "removeFormat",
             Exec::FormatBlock(_) => "formatBlock",
             Exec::InsertOrderedList => "insertOrderedList",
             Exec::InsertUnorderedList => "insertUnorderedList",
@@ -400,7 +404,7 @@ impl Exec {
 /// `document.execCommand(command, false, value)`. A block tag of
 /// `FormatBlock` is one of the display's own; the value of `InsertText`
 /// is text, which the browser inserts as text.
-fn exec(document: &Document, command: Exec, value: &str) {
+pub(crate) fn exec(document: &Document, command: Exec, value: &str) {
     let value = match command {
         Exec::FormatBlock(tag) => tag,
         _ => value,
@@ -476,16 +480,6 @@ pub fn apply(
     match command {
         EditCommand::Undo => run(Exec::Undo),
         EditCommand::Redo => run(Exec::Redo),
-        EditCommand::Bold => run(Exec::Bold),
-        EditCommand::Italic => run(Exec::Italic),
-        EditCommand::Underline => run(Exec::Underline),
-        EditCommand::Strikethrough => run(Exec::StrikeThrough),
-        EditCommand::Title => block(document, element, "h1"),
-        EditCommand::Heading => block(document, element, "h2"),
-        EditCommand::Subheading => block(document, element, "h3"),
-        EditCommand::Body => block(document, element, "div"),
-        EditCommand::Monospaced => block(document, element, "pre"),
-        EditCommand::NumberedList => run(Exec::InsertOrderedList),
         EditCommand::Indent | EditCommand::Outdent => {
             let checks = checks_at_selection(document, element);
             run(if command == EditCommand::Indent {
@@ -497,14 +491,124 @@ pub fn apply(
             keep_checks(document, element, &checks);
             return true;
         }
-        EditCommand::BulletedList => unordered(document, element, "bulleted"),
-        EditCommand::DashedList => unordered(document, element, "dashed"),
-        EditCommand::Checklist => unordered(document, element, "check"),
+        _ => {}
     }
-    matches!(
-        command,
-        EditCommand::BulletedList | EditCommand::DashedList | EditCommand::Checklist
-    )
+    let mut changed = false;
+    let lines = lines_at_selection(document, element);
+    for step in blocks::plan(command, &lines) {
+        match step {
+            Step::LeaveLists => leave_lists(document, element),
+            Step::Format(tag) => run(Exec::FormatBlock(tag)),
+            Step::List(EditCommand::NumberedList) | Step::Unlist(EditCommand::NumberedList) => {
+                run(Exec::InsertOrderedList);
+            }
+            Step::Unlist(_) => run(Exec::InsertUnorderedList),
+            Step::List(list) => {
+                let marker = match list {
+                    EditCommand::DashedList => "dashed",
+                    EditCommand::Checklist => "check",
+                    _ => "bulleted",
+                };
+                unordered(document, element, marker, &lines);
+                changed = true;
+            }
+            Step::Style(style) => run(match style {
+                EditCommand::Bold => Exec::Bold,
+                EditCommand::Italic => Exec::Italic,
+                EditCommand::Underline => Exec::Underline,
+                _ => Exec::StrikeThrough,
+            }),
+            Step::Tidy => changed |= tidy::styles(document, element),
+        }
+    }
+    changed
+}
+
+/// The blocks of the lines that the selection touches inside `element`,
+/// in order, a line once for each of its pieces of text: those of the
+/// line the caret is on, for a caret.
+fn lines_at_selection(document: &Document, element: &HtmlElement) -> Vec<BlockKind> {
+    let Some(range) = selection_in(document, element) else {
+        return Vec::new();
+    };
+    let mut nodes = Vec::new();
+    line_nodes(element.as_ref(), &range, &mut nodes);
+    let mut kinds: Vec<BlockKind> = nodes.iter().map(|node| kind_of(node, element)).collect();
+    if kinds.is_empty()
+        && let Ok(start) = range.start_container()
+    {
+        // A caret on an empty line touches no text, only its element.
+        kinds.push(kind_of(&start, element));
+    }
+    kinds
+}
+
+/// The text and the line breaks inside `node` that `range` touches, in
+/// order.
+fn line_nodes(node: &Node, range: &Range, out: &mut Vec<Node>) {
+    let children = node.child_nodes();
+    for index in 0..children.length() {
+        let Some(child) = children.item(index) else {
+            continue;
+        };
+        if !range.intersects_node(&child).unwrap_or(false) {
+            continue;
+        }
+        let text = child.node_type() == Node::TEXT_NODE;
+        let brk = child
+            .dyn_ref::<Element>()
+            .is_some_and(|child| child.tag_name().eq_ignore_ascii_case("br"));
+        if text || brk {
+            out.push(child);
+        } else {
+            line_nodes(&child, range, out);
+        }
+    }
+}
+
+/// The block of the line that `node` is on, inside `element`.
+fn kind_of(node: &Node, element: &HtmlElement) -> BlockKind {
+    let start = match node.dyn_ref::<Element>() {
+        Some(start) => start.clone(),
+        None => match node.parent_element() {
+            Some(parent) => parent,
+            None => return BlockKind::Paragraph,
+        },
+    };
+    let within = |selector: &str| {
+        start.closest(selector).ok().flatten().filter(|found| {
+            AsRef::<Element>::as_ref(element) != found && element.contains(Some(found))
+        })
+    };
+    if let Some(item) = within("li") {
+        let list = item.parent_element();
+        let tag = list
+            .as_ref()
+            .map(|list| list.tag_name().to_ascii_uppercase());
+        if tag.as_deref() == Some("OL") {
+            return BlockKind::Numbered;
+        }
+        return match list
+            .and_then(|list| list.get_attribute("data-marker"))
+            .as_deref()
+        {
+            Some("dashed") => BlockKind::Dashed,
+            Some("check") => {
+                BlockKind::Check(item.get_attribute("data-checked").as_deref() == Some("true"))
+            }
+            _ => BlockKind::Bulleted,
+        };
+    }
+    match within("h1, h2, h3, h4, h5, h6, pre")
+        .map(|block| block.tag_name().to_ascii_uppercase())
+        .as_deref()
+    {
+        Some("H1") => BlockKind::Title,
+        Some("H2") => BlockKind::Heading,
+        Some("PRE") => BlockKind::Code,
+        Some(_) => BlockKind::Subheading,
+        None => BlockKind::Paragraph,
+    }
 }
 
 /// The checklist items that the selection touches, in order, inside
@@ -550,10 +654,10 @@ pub fn restore(document: &Document, saved: &Saved) {
     }
 }
 
-/// Makes the paragraphs of the selection blocks of `tag`, taking them out
-/// of the lists they are in first, as Apple Notes does: a list item is no
-/// heading.
-fn block(document: &Document, element: &HtmlElement, tag: &'static str) {
+/// Takes the lines of the selection out of the lists they are in, as
+/// Apple Notes does before it gives them another block: a list item is
+/// no heading.
+fn leave_lists(document: &Document, element: &HtmlElement) {
     for _ in 0..=markdown::MAX_DEPTH {
         let Some(list) = list_at_selection(document, element) else {
             break;
@@ -564,7 +668,6 @@ fn block(document: &Document, element: &HtmlElement, tag: &'static str) {
             exec(document, Exec::InsertUnorderedList, "");
         }
     }
-    exec(document, Exec::FormatBlock(tag), "");
 }
 
 /// Gives each unordered list without a marker, which only the browser
@@ -582,11 +685,11 @@ fn mark_nested(element: &HtmlElement) {
     }
 }
 
-/// Makes the selection a list marked `wanted`, takes it out of one that
-/// is, or marks a list of another marker anew.
-fn unordered(document: &Document, element: &HtmlElement, wanted: &str) {
-    let toggle = || exec(document, Exec::InsertUnorderedList, "");
-    let unordered = |list: &Element| list.tag_name().eq_ignore_ascii_case("ul");
+/// Makes the lines of the selection, whose blocks are `lines`, items of
+/// lists marked `wanted`: the browser's command makes a list of those in
+/// none, and the items of the unordered lists they are in are marked
+/// anew.
+fn unordered(document: &Document, element: &HtmlElement, wanted: &str, lines: &[BlockKind]) {
     let marker_of = |list: &Element| {
         list.get_attribute("data-marker")
             .unwrap_or_else(|| "bulleted".to_owned())
@@ -600,17 +703,47 @@ fn unordered(document: &Document, element: &HtmlElement, wanted: &str) {
             Some((item, marker_of(&list)))
         })
         .collect();
-    match list_at_selection(document, element) {
-        Some(list) if unordered(&list) && marker_of(&list) == wanted => {
-            toggle();
-            return;
+    let unordered_item = |kind: &BlockKind| {
+        matches!(
+            kind,
+            BlockKind::Bulleted | BlockKind::Dashed | BlockKind::Check(_)
+        )
+    };
+    if lines.is_empty() || !lines.iter().all(unordered_item) {
+        exec(document, Exec::InsertUnorderedList, "");
+    }
+    for list in lists_at_selection(document, element) {
+        if list.tag_name().eq_ignore_ascii_case("ul") {
+            mark_items(document, &list, wanted, &before);
         }
-        Some(list) if unordered(&list) => {}
-        _ => toggle(),
+    }
+}
+
+/// The innermost lists of the lines that the selection touches inside
+/// `element`, in order, each once.
+fn lists_at_selection(document: &Document, element: &HtmlElement) -> Vec<Element> {
+    let mut lists: Vec<Element> = Vec::new();
+    let mut add = |list: Element| {
+        if !lists.contains(&list) {
+            lists.push(list);
+        }
+    };
+    if let Some(range) = selection_in(document, element) {
+        let mut nodes = Vec::new();
+        line_nodes(element.as_ref(), &range, &mut nodes);
+        for node in nodes {
+            let start = node.parent_element();
+            if let Some(list) = start.and_then(|start| start.closest("ul, ol").ok().flatten())
+                && element.contains(Some(&list))
+            {
+                add(list);
+            }
+        }
     }
     if let Some(list) = list_at_selection(document, element) {
-        mark_items(document, &list, wanted, &before);
+        add(list);
     }
+    lists
 }
 
 /// Marks the items of `list` that the selection touches, or that it did
@@ -676,10 +809,10 @@ fn mark_items(document: &Document, list: &Element, wanted: &str, before: &[(Elem
 
 /// Where the selection is, kept while nodes it is in move, which takes
 /// it out of them.
-struct Kept(Option<(Node, u32, Node, u32)>);
+pub(crate) struct Kept(Option<(Node, u32, Node, u32)>);
 
 impl Kept {
-    fn now(document: &Document) -> Kept {
+    pub(crate) fn now(document: &Document) -> Kept {
         Kept(
             document
                 .get_selection()
@@ -696,7 +829,7 @@ impl Kept {
         )
     }
 
-    fn restore(&self, document: &Document) {
+    pub(crate) fn restore(&self, document: &Document) {
         if let (Some((anchor, at, focus, to)), Some(selection)) =
             (&self.0, document.get_selection().ok().flatten())
         {
@@ -772,6 +905,11 @@ pub fn uncheck_new_items(element: &HtmlElement, items: &Items) {
 
 /// The elements inside `element` that `selector` matches.
 fn elements(element: &HtmlElement, selector: &str) -> Vec<Element> {
+    elements_in(element, selector)
+}
+
+/// The elements inside `element` that `selector` matches.
+pub(crate) fn elements_in(element: &Element, selector: &str) -> Vec<Element> {
     let Ok(list) = element.query_selector_all(selector) else {
         return Vec::new();
     };
