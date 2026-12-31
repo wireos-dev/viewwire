@@ -424,75 +424,73 @@ mod tests {
         fn number(&mut self) -> f32 {
             NUMBERS[self.below(NUMBERS.len())]
         }
-
-        fn color(&mut self) -> v1::Color {
-            v1::Color {
-                red: self.number(),
-                green: 0.5,
-                blue: 0.5,
-                alpha: self.number(),
-            }
-        }
     }
 
-    /// Properties with one group of values from [`NUMBERS`], each group
-    /// one the checks look at.
+    /// Properties with one group of values the checks look at, in which
+    /// one value is from [`NUMBERS`] and the others are valid, so that
+    /// each limit decides alone.
     fn random_props(random: &mut Random) -> v1::LayerProperties {
         let mut props = v1::LayerProperties::default();
-        match random.below(13) {
+        let group = random.below(13);
+        // `v(i, valid)` is a value from NUMBERS for the one field picked of
+        // up to four, and `valid` for the others.
+        let which = random.below(4);
+        let mut v = |i: usize, valid: f32| if i == which { random.number() } else { valid };
+        let color = |red: f32, alpha: f32| v1::Color {
+            red,
+            green: 0.5,
+            blue: 0.5,
+            alpha,
+        };
+        match group {
             0 => {
                 props.frame = Some(v1::Rect {
-                    x: random.number(),
+                    x: v(0, 0.0),
                     y: 0.0,
-                    width: random.number(),
+                    width: v(1, 10.0),
                     height: 1.0,
                 });
             }
-            1 => props.opacity = Some(random.number()),
-            2 => props.background_color = Some(random.color()),
+            1 => props.opacity = Some(v(which, 1.0)),
+            2 => props.background_color = Some(color(v(0, 1.0), v(1, 1.0))),
             3 => {
                 props.transform = Some(v1::Transform {
-                    translate_z: random.number(),
-                    scale_x: Some(random.number()),
-                    anchor_y: Some(random.number()),
+                    translate_z: v(0, 0.0),
+                    scale_x: Some(v(1, 1.0)),
+                    anchor_y: Some(v(2, 0.5)),
                     ..Default::default()
                 });
             }
-            4 => props.child_perspective = Some(random.number()),
+            4 => props.child_perspective = Some(v(which, 0.0)),
             5 => {
                 props.shadow = Some(v1::Shadow {
-                    offset_x: random.number(),
-                    radius: random.number(),
-                    color: Some(random.color()),
+                    offset_x: v(0, 0.0),
+                    radius: v(1, 4.0),
+                    color: Some(color(v(2, 0.0), v(3, 1.0))),
                     ..Default::default()
                 });
             }
             6 => {
                 props.child_light = Some(v1::Light {
-                    direction_z: random.number(),
-                    diffuse: Some(random.number()),
-                    shininess: Some(random.number()),
-                    highlight_brightness: Some(random.number()),
+                    direction_z: v(0, 1.0),
+                    diffuse: Some(v(1, 1.0)),
+                    shininess: Some(v(2, 10.0)),
+                    highlight_brightness: Some(v(3, 1.0)),
                     ..Default::default()
                 });
             }
-            7 => props.corner_radius = Some(random.number()),
+            7 => props.corner_radius = Some(v(which, 0.0)),
             8 => {
                 let stop = |position| v1::GradientStop {
                     position,
-                    color: Some(v1::Color {
-                        red: 1.0,
-                        green: 1.0,
-                        blue: 1.0,
-                        alpha: 1.0,
-                    }),
+                    color: Some(color(1.0, 1.0)),
                 };
                 props.background_gradient = Some(v1::Gradient {
-                    stops: vec![stop(random.number()), stop(random.number())],
+                    stops: vec![stop(v(0, 0.0)), stop(v(1, 1.0))],
                     shape: Some(v1::gradient::Shape::Radial(v1::RadialGradient {
-                        center_x: random.number(),
+                        center_x: v(2, 0.5),
                         center_y: 0.5,
-                        radius_x: random.number(),
+                        radius_x: v(3, 0.5),
                         radius_y: 0.5,
                     })),
                 });
@@ -500,28 +498,29 @@ mod tests {
             9 => {
                 props.subtree_effect = Some(v1::SubtreeEffect {
                     kind: Some(v1::subtree_effect::Kind::Lens(v1::LensEffect {
-                        strength: random.number(),
-                        radius_x: Some(random.number()),
+                        strength: v(0, 0.5),
+                        radius_x: Some(v(1, 0.5)),
                         ..Default::default()
                     })),
                 });
             }
-            10 => props.backdrop_blur = Some(random.number()),
+            10 => props.backdrop_blur = Some(v(which, 0.0)),
             11 => {
                 props.text = Some(v1::Text {
                     content: "Hi".into(),
-                    cell_width: random.number(),
-                    cell_height: random.number(),
+                    cell_width: v(0, 8.0),
+                    cell_height: v(1, 16.0),
                     ..Default::default()
                 });
             }
             _ => {
+                let weight = [400, 0, 1000, 1001][which];
                 props.text = Some(v1::Text {
                     content: "Hi".into(),
                     font: Some(v1::Font {
                         family: "sans-serif".into(),
-                        size: random.number(),
-                        weight: [0, 400, 1000, 1001][random.below(4)],
+                        size: v(0, 16.0),
+                        weight,
                         ..Default::default()
                     }),
                     ..Default::default()
