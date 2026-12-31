@@ -58,6 +58,7 @@ a one-line summary.
 
 ### Changed
 
+- A band of light sweeps every 15 seconds, not 30 (`SHINE_PERIOD_MS`).
 - A wheel settles a gesture value with snap points on one of them once
   it has not turned for half a second, with the transition, as a release
   does, instead of leaving it between them: on the first snap point the

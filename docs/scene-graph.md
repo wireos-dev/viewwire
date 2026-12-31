@@ -356,7 +356,7 @@ flowchart TD
         rim["rim<br/>gradient: the glass's edge"]
         caustic["caustic<br/>gradient, additive:<br/>light focused by the dome"]
         dome["dome<br/>gradient: the reflection<br/>of the pointer's light"]
-        shine["shine<br/>gradient band, additive,<br/>sweeping every 30 s"]
+        shine["shine<br/>gradient band, additive,<br/>sweeping every 15 s"]
         root --> tile
         root --> label
         tile --> face

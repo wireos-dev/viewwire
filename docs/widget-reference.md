@@ -425,7 +425,7 @@ A tile under glass: its face, in the tile's color, magnified toward the
 middle by a lens; an edge that reflects more light, as glass does at a
 low angle; a dome whose highlight follows a hovering pointer, with the
 light it focuses gathering on the far side; and a band of light that
-sweeps across every 30 seconds, `SHINE_PERIOD_MS`, together with every
+sweeps across every 15 seconds, `SHINE_PERIOD_MS`, together with every
 other band (see [Shine](#shine)). The display plays the band by itself. A glossy button is `new Button(text, style, { gloss:
 true })`:
 
@@ -451,7 +451,7 @@ launcher does for its icons:
 
 ### Shine
 
-A band of light that sweeps across the widget every 30 seconds,
+A band of light that sweeps across the widget every 15 seconds,
 `SHINE_PERIOD_MS`, at the same moments as every other band, a
 `Gloss`'s included, whichever app made it and whenever: its animation
 plays in step with the display's clock
@@ -478,7 +478,7 @@ return element(new Stack(), {
 
 ### ShineLabel
 
-A label whose letters let a band of colors through every 30 seconds,
+A label whose letters let a band of colors through every 15 seconds,
 `SHINE_PERIOD_MS`, at the moments every band of light sweeps: the
 colors slide behind the letters from left to right, as through a
 window, and the text is in its color before and after, and around the

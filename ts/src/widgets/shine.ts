@@ -21,8 +21,10 @@ import type { Constraints, Size } from "./layout.ts";
 import type { LayoutCx, WidgetView } from "./widget.ts";
 
 /** How often a band of light sweeps across, the same for every band:
- * rarely enough not to distract. Picked on the launcher's icons. */
-export const SHINE_PERIOD_MS = 30_000;
+ * rarely enough not to distract. Picked on the launcher's icons, first
+ * at 30 seconds, then halved by the owner on 2027-01-01 so that the
+ * light is seen more often. */
+export const SHINE_PERIOD_MS = 15_000;
 /** How long a band takes to cross a tile, unless told otherwise: a
  * glint, not a motion to follow. Picked on the launcher's icons. */
 export const SHINE_SWEEP_MS = 350;
