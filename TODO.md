@@ -215,6 +215,15 @@ That document is the one to follow; what is planned here comes from it.
 - [x] Embed an app that runs in another process (`RemoteApp`). (P1)
 - [ ] Wake an app when a message for it arrives from outside, so that
   `RemoteApp` need not look for messages every few milliseconds. (P2)
+- [ ] An embedded app's root that has a parent in the app's own tree
+  is moved into the slot, so the host's tree is no longer the app's:
+  after `set 1`, `set 2 [1]`, `root 1`, `remove 2`, the app's display
+  has no layer, but its host keeps layer 1, which `RemoteApp` still
+  maps, and an app that repeats this grows its host's layers beyond
+  its own. Decide whether a display refuses a root with a parent, or
+  `RemoteApp` keeps the app's tree and removes what the app's display
+  would. The random test of `RemoteApp` sets only roots without a
+  parent until then. (P1)
 
 ## Native displays and bundled apps
 

@@ -593,3 +593,137 @@ fn a_remote_app_hears_its_own_text_fields_and_edits_them() {
         .text_field(&mut host.ui, &event(root, TextFieldEventKind::Blur));
     assert_eq!(host.app.keyboard_focus(&host.ui), None);
 }
+
+/// A link that hands over the messages a test queued, as a host that
+/// checked them first would.
+struct Checked(Written);
+
+impl Link for Checked {
+    fn send(&mut self, _message: Vec<u8>) {}
+
+    fn receive(&mut self) -> Option<Vec<u8>> {
+        self.0.lock().unwrap().pop_front()
+    }
+
+    fn failed(&mut self, error: &RemoteError) {
+        panic!("a checked message failed: {error}");
+    }
+}
+
+/// SplitMix64, for the transactions of the next test, from a fixed seed
+/// so that a failure is the same on every run.
+struct Random(u64);
+
+impl Random {
+    fn below(&mut self, n: u64) -> u64 {
+        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        (z ^ (z >> 31)) % n
+    }
+
+    /// One of the remote app's layer IDs: few, so that operations meet
+    /// the same layers, and 0, which is invalid.
+    fn id(&mut self) -> u32 {
+        self.below(9) as u32
+    }
+
+    /// One that is never a child, so that a root never has a parent,
+    /// which an embedded app's root cannot have yet (see TODO.md).
+    fn top(&mut self) -> u32 {
+        self.below(3) as u32
+    }
+
+    /// One that may be a child.
+    fn child(&mut self) -> u32 {
+        3 + self.below(6) as u32
+    }
+}
+
+fn random_operation(random: &mut Random) -> Operation {
+    let kind = match random.below(7) {
+        0..=2 => Kind::SetLayer(v1::SetLayer {
+            id: random.id(),
+            properties: Some(v1::LayerProperties {
+                frame: Some(v1::Rect {
+                    x: random.below(50) as f32,
+                    y: 0.0,
+                    width: 10.0,
+                    height: 10.0,
+                }),
+                ..Default::default()
+            }),
+            children: (random.below(2) == 0).then(|| v1::LayerList {
+                ids: (0..random.below(4)).map(|_| random.child()).collect(),
+            }),
+        }),
+        3 => Kind::RemoveLayer(v1::RemoveLayer { id: random.id() }),
+        4 => Kind::SetRoot(v1::SetRoot { id: random.top() }),
+        5 => Kind::SetKeyboardFocus(v1::SetKeyboardFocus {
+            layer_id: random.id(),
+        }),
+        _ => Kind::SetGestureValue(v1::SetGestureValue {
+            layer_id: random.id(),
+            axis: v1::set_gesture_value::Axis::X.into(),
+            start: 0.0,
+            end: 10.0,
+            bindings: (0..random.below(3))
+                .map(|_| v1::GestureBinding {
+                    layer_id: random.id(),
+                    at_start: None,
+                    at_end: None,
+                })
+                .collect(),
+            ..Default::default()
+        }),
+    };
+    operation(kind)
+}
+
+/// Whatever a remote app sends that its own display would take, its host's
+/// display takes too, once its layers are renamed, and the host's own
+/// layers stay as they were: what the launcher service relies on, which
+/// checks an app's messages against a scene of the app's own.
+#[test]
+fn what_an_apps_own_display_takes_its_hosts_display_takes() {
+    /// Picked: enough transactions to meet every kind of operation in
+    /// many orders, in well under a second.
+    const TRANSACTIONS: usize = 2_000;
+    let mut ui = SceneProxy::new();
+    let root = ui.create_layer(Props::new().frame(rect(0.0, 0.0, 800.0, 600.0)));
+    let slot = ui.create_layer(Props::new().frame(SLOT));
+    ui.set_children(root, &[slot]);
+    ui.set_root(root);
+    let queued = Written::default();
+    let remote: Box<dyn SceneGraphApp> = Box::new(RemoteApp::new(Checked(queued.clone())));
+    let mut app = Embedded::start(remote, &mut ui, slot, SLOT);
+    let mut host = Scene::new();
+    let mut own = Scene::new();
+    let mut random = Random(0x4e30_7e5a);
+    let mut taken = 0;
+    for step in 0..TRANSACTIONS {
+        let operations = (0..random.below(5) + 1)
+            .map(|_| random_operation(&mut random))
+            .collect();
+        let transaction = Transaction { operations };
+        if own.apply(&transaction, 0.0).is_err() {
+            continue;
+        }
+        taken += 1;
+        let body = app_to_display::Body::Transaction(transaction);
+        let bytes = AppToDisplay { body: Some(body) }.encode_to_vec();
+        queued.lock().unwrap().push_back(bytes);
+        app.tick(&mut ui);
+        if let Some(transaction) = ui.take_transaction() {
+            host.apply(&transaction, 0.0)
+                .unwrap_or_else(|error| panic!("step {step}: {error:?}"));
+        }
+        // Each of the app's layers is one of the host's, beside the
+        // host's root and slot, which are where they were.
+        assert_eq!(host.layer_count(), own.layer_count() + 2, "step {step}");
+        assert!(ui.exists(root) && ui.exists(slot), "step {step}");
+        assert_eq!(host.hit_test(400.0, 20.0, 0.0), Some(root.get()));
+    }
+    assert!(taken > TRANSACTIONS / 10, "only {taken} were taken");
+}
