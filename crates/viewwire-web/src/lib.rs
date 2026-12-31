@@ -42,6 +42,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use prost::Message;
+use viewwire_display::input_thresholds::{TAP_SLOP, TOUCH_TAP_SLOP};
 use viewwire_display::{DrawCommand, GesturePhase, PointerPhase, RoundTrips, Scene};
 use viewwire_protocol::v1::{
     AppToDisplay, Capabilities, DisplayToApp, GestureEvent as GestureMessage,
@@ -496,7 +497,7 @@ impl WebDisplay {
             return;
         };
         let moved = (x - start_x).hypot(y - start_y);
-        if pointer != event.pointer_id() || moved > onscreen::TAP_SLOP {
+        if pointer != event.pointer_id() || moved > TOUCH_TAP_SLOP {
             viewport_probe::note(&format!("tap: none, moved {moved:.0} px"));
             return;
         }
@@ -560,6 +561,8 @@ impl WebDisplay {
             locale: region.locale,
             first_day_of_week: region.first_day_of_week,
             hour_cycle: region.hour_cycle,
+            tap_slop: Some(TAP_SLOP),
+            touch_tap_slop: Some(onscreen::touch_tap_slop(self.renderer.css_to_logical())),
             ..self.fonts.capabilities()
         };
         if self.capabilities.as_ref() == Some(&capabilities) {

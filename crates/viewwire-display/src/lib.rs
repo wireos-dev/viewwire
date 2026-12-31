@@ -15,6 +15,7 @@ mod animation;
 pub mod box_drawing;
 mod easing;
 mod error;
+pub mod input_thresholds;
 mod matrix;
 pub mod round_trip;
 mod scene;

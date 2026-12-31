@@ -104,6 +104,7 @@ export {
 } from "./widgets/button.ts";
 export { Commands } from "./widgets/commands.ts";
 export { DRAG_SLOP, Drag, type DragChange } from "./widgets/drag.ts";
+export { TAP_SLOP, TOUCH_TAP_SLOP } from "./input-thresholds.ts";
 export {
   FROSTED_BLUR,
   FROSTED_TINT,

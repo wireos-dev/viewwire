@@ -20,6 +20,14 @@ a one-line summary.
   `touch_tap_slop`, the TypeScript one as `capabilities.tapSlops`
   (design decision 39).
 
+### Changed
+
+- The display's input thresholds, the slops of a tap, the speed of a
+  fling, and the rest of a wheel, are kept in one module,
+  `viewwire_display::input_thresholds`, each with its source. The
+  TypeScript SDK exports `TAP_SLOP` and `TOUCH_TAP_SLOP`, mirrored from
+  it and pinned by a test; `DRAG_SLOP` is `TAP_SLOP`.
+
 ## [0.9.1] - 2027-01-01
 
 Text can be filled with a gradient, and a band of light plays in step

@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, HashSet};
 
 use super::*;
-use crate::scene::gestures::WHEEL_SETTLE_MS;
+use crate::input_thresholds::WHEEL_SETTLE_MS;
 
 /// The seed of every run. Any value works; this one was picked.
 const SEED: u64 = 0x5eed_f00d_7e57;

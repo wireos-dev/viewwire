@@ -1,11 +1,13 @@
 // The state of a drag.
 
+import { TAP_SLOP } from "../input-thresholds.ts";
 import type { WidgetPointer } from "./widget.ts";
 
 /** How far, in logical pixels, a pointer must move from where it went
  * down before a press becomes a drag, so that a tap with a shaking finger
- * stays a tap. */
-export const DRAG_SLOP = 4;
+ * stays a tap: the display's `TAP_SLOP`, at which a drag of its own, as
+ * of a scroll view, begins. */
+export const DRAG_SLOP = TAP_SLOP;
 
 /**
  * How a `Drag` changed. Positions are in the widget's coordinates.

@@ -33,13 +33,10 @@ use web_sys::{
     HtmlTextAreaElement, InputEvent, Window,
 };
 
-use crate::fields::LEAST_UNZOOMED_FONT;
+use viewwire_display::input_thresholds::TOUCH_TAP_SLOP;
+use viewwire_protocol::capabilities::MAX_TAP_SLOP;
 
-/// CSS pixels that a finger may move between pressing and lifting and
-/// still tap, which brings up the keyboard; a longer move is a drag,
-/// such as one that scrolls. Picked: a finger that taps moves a few
-/// pixels, and one that scrolls a line of text moves more than this.
-pub const TAP_SLOP: f64 = 10.0;
+use crate::fields::LEAST_UNZOOMED_FONT;
 
 /// CSS pixels by which the visual viewport must be narrower than the
 /// layout viewport for the page to be pinch-zoomed, and a visual viewport
@@ -93,6 +90,16 @@ pub fn height_above_keyboard(
 /// suggestions: a physical keyboard is no soft keyboard, and an app need
 /// not show keys that it has.
 pub const SOFT_KEYBOARD_LEAST: f64 = 120.0;
+
+/// How far, in logical pixels, a finger or a pen may move and still tap,
+/// for `Capabilities.touch_tap_slop`, with `css_to_logical` logical
+/// pixels to a CSS pixel: [`TOUCH_TAP_SLOP`], which is in CSS pixels,
+/// within the protocol's limit, which a page zoomed far on a dense screen
+/// could pass.
+pub fn touch_tap_slop(css_to_logical: f64) -> f32 {
+    let logical = (TOUCH_TAP_SLOP * css_to_logical) as f32;
+    logical.clamp(f32::MIN_POSITIVE, MAX_TAP_SLOP)
+}
 
 /// The height in CSS pixels of a soft keyboard up below the visual
 /// viewport, at `visual_top` and `visual_height` high, unless `zoomed`,
@@ -407,6 +414,19 @@ impl OnScreenKeyboard {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_touch_tap_slop_is_sent_in_logical_pixels() {
+        // A phone or a tablet, with as many device pixels to a CSS pixel
+        // as to a logical one.
+        assert_eq!(touch_tap_slop(1.0), 10.0);
+        // A screen of one device pixel to a CSS pixel, at the default
+        // scale of two to a logical pixel.
+        assert_eq!(touch_tap_slop(0.5), 5.0);
+        // Zoomed far on a dense screen, within the protocol's limit.
+        assert_eq!(touch_tap_slop(7.5), MAX_TAP_SLOP);
+        assert!(touch_tap_slop(0.0) > 0.0);
+    }
 
     fn character(c: char) -> TypedKey {
         TypedKey::character(c)

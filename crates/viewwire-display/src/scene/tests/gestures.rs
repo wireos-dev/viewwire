@@ -504,7 +504,7 @@ fn heard(scene: &mut Scene) -> Vec<(GesturePhase, f32)> {
 
 #[test]
 fn a_wheel_settles_a_value_with_snap_points_once_it_stops() {
-    use crate::scene::gestures::WHEEL_SETTLE_MS;
+    use crate::input_thresholds::WHEEL_SETTLE_MS;
     let mut scene = pager_tree();
     // A quarter, between the snap points at 0 and a half.
     assert!(scene.wheel(Some(1), (-20.0, 0.0), 0.0));
@@ -531,7 +531,7 @@ fn a_wheel_settles_a_value_with_snap_points_once_it_stops() {
 
 #[test]
 fn a_settling_wheel_goes_the_way_it_last_turned() {
-    use crate::scene::gestures::WHEEL_SETTLE_MS;
+    use crate::input_thresholds::WHEEL_SETTLE_MS;
     let mut scene = pager_tree();
     let mut now = 0.0;
     // Turns the wheel, waits for the value to settle, and returns what the
@@ -576,7 +576,7 @@ fn a_settling_wheel_goes_the_way_it_last_turned() {
 
 #[test]
 fn a_wheel_turned_while_a_value_settles_stops_it() {
-    use crate::scene::gestures::WHEEL_SETTLE_MS;
+    use crate::input_thresholds::WHEEL_SETTLE_MS;
     let mut scene = pager_tree();
     scene.wheel(Some(1), (-20.0, 0.0), 0.0);
     scene.settle_wheels(WHEEL_SETTLE_MS);
@@ -597,7 +597,7 @@ fn a_wheel_turned_while_a_value_settles_stops_it() {
 
 #[test]
 fn a_press_takes_over_the_gesture_of_a_wheel() {
-    use crate::scene::gestures::WHEEL_SETTLE_MS;
+    use crate::input_thresholds::WHEEL_SETTLE_MS;
     let mut scene = pager_tree();
     scene.wheel(Some(1), (-20.0, 0.0), 0.0);
     // The app sending back what it heard does not move it.

@@ -10,19 +10,12 @@ use super::draw::Visit;
 use super::looks::{Fade, LookValues, Mix};
 use super::{Layer, Scene};
 use crate::CubicBezier;
+use crate::input_thresholds::{MIN_SPEED, TAP_SLOP, VELOCITY_WINDOW, WHEEL_SETTLE_MS};
 
 /// The most layers one gesture value can bind.
 pub const MAX_BINDINGS: usize = 16;
 /// The most snap points one gesture value can have.
 pub const MAX_SNAP_POINTS: usize = 16;
-/// How far, in logical pixels, a press may move and still be a tap.
-const TAP_SLOP: f32 = 4.0;
-/// How far back, in milliseconds, the speed of a released value is
-/// measured.
-const VELOCITY_WINDOW: f64 = 100.0;
-/// The speed, in logical pixels per millisecond, below which a released
-/// value does not coast, and at which coasting stops.
-const MIN_SPEED: f32 = 0.02;
 /// The lowest deceleration rate other than 0.
 const MIN_DECELERATION_RATE: f32 = 0.9;
 /// How readily a rubber band gives: the share of a pointer's movement
@@ -37,12 +30,6 @@ const SPRING_SETTLED: f32 = 0.25;
 /// steps its end is looked for.
 const SPRING_MAX_MS: f32 = 2000.0;
 const SPRING_STEP_MS: f32 = 8.0;
-/// How long, in milliseconds, a wheel must not turn before a value with
-/// snap points that it turned settles on one: Chromium's
-/// `kDefaultMouseWheelLatchingTransaction`, after which Chromium ends the
-/// scroll of a wheel that reports no phases, as a browser's wheel events
-/// do not (`content/browser/renderer_host/input/mouse_wheel_phase_handler.h`).
-pub(crate) const WHEEL_SETTLE_MS: f64 = 500.0;
 
 /// A gesture value, kept on its handle.
 #[derive(Clone, Debug)]
