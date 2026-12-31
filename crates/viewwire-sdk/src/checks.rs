@@ -9,6 +9,41 @@
 
 use viewwire_protocol::v1;
 
+/// `assert!`, except that a test of the checks themselves can gather
+/// what fails instead of panicking; see [`fail`].
+macro_rules! check {
+    ($condition:expr, $($message:tt)+) => {
+        if !$condition {
+            fail(format!($($message)+));
+        }
+    };
+}
+
+#[cfg(not(test))]
+fn fail(message: String) {
+    panic!("{message}");
+}
+
+#[cfg(test)]
+thread_local! {
+    /// What failed, while a test gathers it rather than panicking.
+    static FAILED: std::cell::RefCell<Option<Vec<String>>> = const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(test)]
+fn fail(message: String) {
+    let unheard = FAILED.with_borrow_mut(|failed| match failed {
+        Some(failed) => {
+            failed.push(message);
+            None
+        }
+        None => Some(message),
+    });
+    if let Some(message) = unheard {
+        panic!("{message}");
+    }
+}
+
 const MAX_MAGNITUDE: f32 = 1e6;
 const MAX_COLOR_COMPONENT: f32 = 16.0;
 const MAX_SHADOW_RADIUS: f32 = 1000.0;
@@ -32,7 +67,7 @@ pub(crate) fn props(props: &v1::LayerProperties) {
     }
     if let Some(frame) = &props.frame {
         numbers("frame", &[frame.x, frame.y, frame.width, frame.height]);
-        assert!(
+        check!(
             frame.width >= 0.0 && frame.height >= 0.0,
             "frame {frame:?} has a negative size"
         );
@@ -107,7 +142,7 @@ pub(crate) fn props(props: &v1::LayerProperties) {
     if let Some(image) = &props.background_image {
         let path = image.url.as_str();
         let allowed = |c: char| c.is_ascii_graphic() && c != '\\';
-        assert!(
+        check!(
             path.is_empty()
                 || (path.starts_with('/')
                     && !path.starts_with("//")
@@ -120,7 +155,7 @@ pub(crate) fn props(props: &v1::LayerProperties) {
 
 fn numbers(what: &str, values: &[f32]) {
     for &value in values {
-        assert!(
+        check!(
             value.is_finite() && value.abs() <= MAX_MAGNITUDE,
             "{what} has {value}, which is not finite or above {MAX_MAGNITUDE} in magnitude"
         );
@@ -128,7 +163,7 @@ fn numbers(what: &str, values: &[f32]) {
 }
 
 fn within(what: &str, value: f32, min: f32, max: f32) {
-    assert!(
+    check!(
         (min..=max).contains(&value),
         "{what} is {value}, outside {min} to {max}"
     );
@@ -142,14 +177,14 @@ fn color(what: &str, color: &v1::Color) {
 }
 
 fn text(text: &v1::Text) {
-    assert!(
+    check!(
         text.content.len() <= MAX_TEXT_BYTES,
         "text of {} bytes is longer than {MAX_TEXT_BYTES}",
         text.content.len()
     );
     within("cell width", text.cell_width, 0.0, MAX_CELL_WIDTH);
     within("cell height", text.cell_height, 0.0, MAX_CELL_WIDTH);
-    assert!(
+    check!(
         text.cell_height == 0.0 || text.cell_width > 0.0,
         "a cell height of {} needs a cell width",
         text.cell_height
@@ -158,14 +193,14 @@ fn text(text: &v1::Text) {
         return;
     };
     let allowed = |c: char| c.is_ascii_alphanumeric() || c == ' ' || c == '-';
-    assert!(
+    check!(
         font.family.len() <= MAX_FAMILY_BYTES && font.family.chars().all(allowed),
         "font family {:?} is too long or has a character other than ASCII letters, digits, \
          spaces, and hyphens",
         font.family
     );
     within("font size", font.size, 0.0, MAX_FONT_SIZE);
-    assert!(
+    check!(
         font.weight <= MAX_FONT_WEIGHT,
         "font weight {} is above {MAX_FONT_WEIGHT}",
         font.weight
@@ -200,7 +235,7 @@ fn light(light: &v1::Light) {
 }
 
 fn gradient(gradient: &v1::Gradient) {
-    assert!(
+    check!(
         gradient.stops.len() <= MAX_GRADIENT_STOPS,
         "a gradient has {} stops, more than {MAX_GRADIENT_STOPS}",
         gradient.stops.len()
@@ -229,6 +264,9 @@ fn gradient(gradient: &v1::Gradient) {
 
 #[cfg(test)]
 mod tests {
+    use viewwire_display::Scene;
+    use viewwire_protocol::v1;
+
     use crate::{Gradient, Props, SceneProxy, SubtreeEffect, rect, rgba};
 
     // Each case the display would reject panics in a debug build before the
@@ -289,5 +327,226 @@ mod tests {
     #[should_panic(expected = "background color")]
     fn a_color_too_bright() {
         SceneProxy::new().create_layer(Props::new().background_color(rgba(17.0, 0.0, 0.0, 1.0)));
+    }
+
+    /// The constants here are the display's, written again, so that the
+    /// SDK does not need the display; they must not drift apart.
+    #[test]
+    fn the_limits_are_the_displays() {
+        assert_eq!(super::MAX_MAGNITUDE, viewwire_display::MAX_MAGNITUDE);
+        assert_eq!(
+            super::MAX_COLOR_COMPONENT,
+            viewwire_display::MAX_COLOR_COMPONENT
+        );
+        assert_eq!(
+            super::MAX_GRADIENT_STOPS,
+            viewwire_display::MAX_GRADIENT_STOPS
+        );
+        assert_eq!(
+            super::MAX_LENS_STRENGTH,
+            viewwire_display::MAX_LENS_STRENGTH
+        );
+        assert_eq!(
+            super::MAX_BACKDROP_BLUR,
+            viewwire_display::MAX_BACKDROP_BLUR
+        );
+    }
+
+    /// Whether the checks pass `props`, gathering what fails rather than
+    /// panicking.
+    fn passes(props: &v1::LayerProperties) -> Result<(), Vec<String>> {
+        super::FAILED.set(Some(Vec::new()));
+        super::props(props);
+        let failed = super::FAILED.take().unwrap_or_default();
+        if failed.is_empty() {
+            Ok(())
+        } else {
+            Err(failed)
+        }
+    }
+
+    /// Whether the display takes a layer with `props`.
+    fn taken(props: &v1::LayerProperties) -> bool {
+        let operation = v1::Operation {
+            kind: Some(v1::operation::Kind::SetLayer(v1::SetLayer {
+                id: 1,
+                properties: Some(props.clone()),
+                children: None,
+            })),
+        };
+        let transaction = v1::Transaction {
+            operations: vec![operation],
+        };
+        Scene::new().apply(&transaction, 0.0).is_ok()
+    }
+
+    /// Values at and around every limit the checks know, and some that no
+    /// limit takes.
+    const NUMBERS: [f32; 24] = [
+        f32::NAN,
+        f32::INFINITY,
+        -1.1e6,
+        -1.0,
+        -0.0,
+        0.0,
+        0.5,
+        0.9,
+        0.95,
+        1.0,
+        1.5,
+        10.0,
+        10.5,
+        16.0,
+        16.5,
+        100.0,
+        100.5,
+        1000.0,
+        1000.5,
+        1024.0,
+        1025.0,
+        1e6,
+        1.1e6,
+        4096.0,
+    ];
+
+    /// SplitMix64, to pick from [`NUMBERS`] from a fixed seed.
+    struct Random(u64);
+
+    impl Random {
+        fn below(&mut self, n: usize) -> usize {
+            self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
+            let mut z = self.0;
+            z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+            ((z ^ (z >> 31)) % n as u64) as usize
+        }
+
+        fn number(&mut self) -> f32 {
+            NUMBERS[self.below(NUMBERS.len())]
+        }
+
+        fn color(&mut self) -> v1::Color {
+            v1::Color {
+                red: self.number(),
+                green: 0.5,
+                blue: 0.5,
+                alpha: self.number(),
+            }
+        }
+    }
+
+    /// Properties with one group of values from [`NUMBERS`], each group
+    /// one the checks look at.
+    fn random_props(random: &mut Random) -> v1::LayerProperties {
+        let mut props = v1::LayerProperties::default();
+        match random.below(13) {
+            0 => {
+                props.frame = Some(v1::Rect {
+                    x: random.number(),
+                    y: 0.0,
+                    width: random.number(),
+                    height: 1.0,
+                });
+            }
+            1 => props.opacity = Some(random.number()),
+            2 => props.background_color = Some(random.color()),
+            3 => {
+                props.transform = Some(v1::Transform {
+                    translate_z: random.number(),
+                    scale_x: Some(random.number()),
+                    anchor_y: Some(random.number()),
+                    ..Default::default()
+                });
+            }
+            4 => props.child_perspective = Some(random.number()),
+            5 => {
+                props.shadow = Some(v1::Shadow {
+                    offset_x: random.number(),
+                    radius: random.number(),
+                    color: Some(random.color()),
+                    ..Default::default()
+                });
+            }
+            6 => {
+                props.child_light = Some(v1::Light {
+                    direction_z: random.number(),
+                    diffuse: Some(random.number()),
+                    shininess: Some(random.number()),
+                    highlight_brightness: Some(random.number()),
+                    ..Default::default()
+                });
+            }
+            7 => props.corner_radius = Some(random.number()),
+            8 => {
+                let stop = |position| v1::GradientStop {
+                    position,
+                    color: Some(v1::Color {
+                        red: 1.0,
+                        green: 1.0,
+                        blue: 1.0,
+                        alpha: 1.0,
+                    }),
+                };
+                props.background_gradient = Some(v1::Gradient {
+                    stops: vec![stop(random.number()), stop(random.number())],
+                    shape: Some(v1::gradient::Shape::Radial(v1::RadialGradient {
+                        center_x: random.number(),
+                        center_y: 0.5,
+                        radius_x: random.number(),
+                        radius_y: 0.5,
+                    })),
+                });
+            }
+            9 => {
+                props.subtree_effect = Some(v1::SubtreeEffect {
+                    kind: Some(v1::subtree_effect::Kind::Lens(v1::LensEffect {
+                        strength: random.number(),
+                        radius_x: Some(random.number()),
+                        ..Default::default()
+                    })),
+                });
+            }
+            10 => props.backdrop_blur = Some(random.number()),
+            11 => {
+                props.text = Some(v1::Text {
+                    content: "Hi".into(),
+                    cell_width: random.number(),
+                    cell_height: random.number(),
+                    ..Default::default()
+                });
+            }
+            _ => {
+                props.text = Some(v1::Text {
+                    content: "Hi".into(),
+                    font: Some(v1::Font {
+                        family: "sans-serif".into(),
+                        size: random.number(),
+                        weight: [0, 400, 1000, 1001][random.below(4)],
+                        ..Default::default()
+                    }),
+                    ..Default::default()
+                });
+            }
+        }
+        props
+    }
+
+    /// The checks of a debug build pass exactly what the display takes,
+    /// so that they neither panic over what would work nor let through
+    /// what would break the session.
+    #[test]
+    fn the_checks_pass_exactly_what_the_display_takes() {
+        /// Picked: every group many times, in well under a second.
+        const CASES: usize = 5_000;
+        let mut random = Random(0xc0ff_ee15);
+        for case in 0..CASES {
+            let props = random_props(&mut random);
+            let passed = passes(&props);
+            assert_eq!(
+                passed.is_ok(),
+                taken(&props),
+                "case {case}: {props:?}, checks say {passed:?}"
+            );
+        }
     }
 }
