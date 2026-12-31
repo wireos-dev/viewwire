@@ -92,6 +92,11 @@ pub struct Props {
     /// frosted glass: the radius in logical pixels, from 0 to 100; 0
     /// removes the blur.
     pub backdrop_blur: Option<f32>,
+    /// Fills the text's glyphs instead of the text color, laid out across
+    /// the frame; [`Gradient::none`] removes it. Animates as the
+    /// background gradient does. A display without the feature
+    /// `text-gradients` draws the text in its color.
+    pub text_gradient: Option<Gradient>,
 }
 
 impl Props {
@@ -221,6 +226,11 @@ impl Props {
         self
     }
 
+    pub fn text_gradient(mut self, gradient: Gradient) -> Self {
+        self.text_gradient = Some(gradient);
+        self
+    }
+
     fn into_message(self) -> LayerProperties {
         let message = LayerProperties {
             frame: self.frame,
@@ -244,6 +254,7 @@ impl Props {
             wheel_events: self.wheel_events,
             text_field: self.text_field,
             backdrop_blur: self.backdrop_blur,
+            text_gradient: self.text_gradient.as_ref().map(Gradient::to_message),
         };
         crate::checks::props(&message);
         message
@@ -649,7 +660,7 @@ fn assert_animatable(props: &Props) {
 }
 
 /// Which properties a message sets.
-fn present(props: &LayerProperties) -> [bool; 21] {
+fn present(props: &LayerProperties) -> [bool; 22] {
     [
         props.frame.is_some(),
         props.opacity.is_some(),
@@ -672,6 +683,7 @@ fn present(props: &LayerProperties) -> [bool; 21] {
         props.wheel_events.is_some(),
         props.text_field.is_some(),
         props.backdrop_blur.is_some(),
+        props.text_gradient.is_some(),
     ]
 }
 

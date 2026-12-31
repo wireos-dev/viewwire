@@ -87,6 +87,9 @@ pub(crate) fn props(props: &v1::LayerProperties) {
     if let Some(gradient) = &props.background_gradient {
         self::gradient(gradient);
     }
+    if let Some(gradient) = &props.text_gradient {
+        self::gradient(gradient);
+    }
     if let Some(effect) = &props.subtree_effect {
         match &effect.kind {
             Some(v1::subtree_effect::Kind::Lens(lens)) => {
@@ -250,6 +253,15 @@ mod tests {
             gradient.stop(0.5, rgba(1.0, 1.0, 1.0, 1.0))
         });
         SceneProxy::new().create_layer(Props::new().background_gradient(gradient));
+    }
+
+    #[test]
+    #[should_panic(expected = "9 stops")]
+    fn too_many_text_gradient_stops() {
+        let gradient = (0..9).fold(Gradient::linear([0.0; 2], [1.0; 2]), |gradient, _| {
+            gradient.stop(0.5, rgba(1.0, 1.0, 1.0, 1.0))
+        });
+        SceneProxy::new().create_layer(Props::new().text_gradient(gradient));
     }
 
     #[test]

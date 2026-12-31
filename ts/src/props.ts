@@ -90,6 +90,12 @@ export interface Props {
    * glass: the radius in logical pixels, from 0 to 100; 0 removes the
    * blur. A display without the feature `backdrop-blur` ignores it. */
   readonly backdropBlur?: number;
+  /** Fills the text's glyphs instead of `textColor`, laid out across the
+   * frame as `backgroundGradient` is; `GRADIENT_NONE` removes it.
+   * Animates only between gradients of the same shape and number of
+   * stops. A display without the feature `text-gradients` ignores it and
+   * draws the text in `textColor`. */
+  readonly textGradient?: Gradient;
 }
 
 /** Every property, in the order of the protocol's fields. */
@@ -115,6 +121,7 @@ const KEYS = [
   "wheelEvents",
   "textField",
   "backdropBlur",
+  "textGradient",
 ] as const satisfies readonly (keyof Props)[];
 
 /** What a look or a gesture binding may set. */
@@ -155,6 +162,7 @@ export function isLook(props: Props): boolean {
 export function propsMessage(props: Props): LayerProperties {
   const { text, transform, shadow, childLight } = props;
   const { backgroundGradient, subtreeEffect, backgroundImage } = props;
+  const { textGradient } = props;
   const fieldError = props.textField && fieldPropsError(props.textField);
   if (fieldError !== undefined) {
     throw new Error(`${fieldError} is out of range`);
@@ -183,6 +191,7 @@ export function propsMessage(props: Props): LayerProperties {
     wheelEvents: props.wheelEvents,
     textField: props.textField && textFieldMessage(props.textField),
     backdropBlur: props.backdropBlur,
+    textGradient: textGradient && gradientMessage(textGradient),
   });
   checkProps(message);
   return message;

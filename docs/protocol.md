@@ -52,7 +52,7 @@ There are seven operations:
 A layer is a rectangle in a tree. It is identified by a 32-bit ID chosen by
 the app; ID 0 is not a valid layer.
 
-A layer has seventeen visual properties and three for input, grouped in
+A layer has eighteen visual properties and three for input, grouped in
 `LayerProperties`:
 
 | Property | Type | Default | Meaning |
@@ -78,6 +78,7 @@ A layer has seventeen visual properties and three for input, grouped in
 | `wheel_events` | bool | false | Whether a wheel over the layer and its descendants is sent to the app instead of moving gesture values ([The wheel](#the-wheel)) |
 | `text_field` | TextField | none | Makes the layer a text field, which the display edits with its platform's own control ([Text fields](#text-fields)) |
 | `backdrop_blur` | float, 0 to 100 | 0 | Blurs what is drawn beneath the layer, inside its frame, for frosted glass ([Backdrop blur](#backdrop-blur)) |
+| `text_gradient` | `Gradient` | None | Fills the text's glyphs instead of `text_color` ([Text filled with a gradient](#text-filled-with-a-gradient)) |
 
 Every property is optional in the message. `SetLayer` uses this to send only
 what changed: a property that is absent takes its default when the layer is
@@ -441,6 +442,37 @@ stops.
   lights, the app first sets a gradient of the right form and then animates
   it.
 
+### Text filled with a gradient
+
+`text_gradient` fills the glyphs of the layer's text with a gradient
+instead of `text_color`, as CSS's `background-clip: text` does: the text
+is a window onto the gradient. The gradient is a `Gradient` as above,
+laid out across the layer's frame, not across the text, so that a
+gradient that moves across the frame moves through the letters, and box
+drawing, blocks, and Braille in fixed-pitch text are filled with it too.
+Its stops are lit and take the layer's opacity as `text_color` does. A
+gradient with no stops removes it, and the text is drawn in `text_color`
+again. It animates under the rules of `background_gradient`, so a band of
+colors that slides through the letters is one `Animate` of the
+gradient's geometry, and with `in_step` it plays in step with every other
+such animation.
+
+A display without the feature `text-gradients` ignores the property and
+draws the text in `text_color`. An app gives `text_color` a color that
+reads on its own, such as the gradient's color where nothing moves
+through it.
+
+#### Design notes
+
+- **A fill of the text, not a mask.** Masking a layer by another's text
+  would let any content show through letters, but it needs an offscreen
+  image per mask, as a subtree effect does; a gradient in the glyphs is
+  one more way to color a quad the display draws already, in the same
+  pass ([design decision 36](design-decisions.md#36-text-can-be-filled-with-a-gradient)).
+- **Laid out on the frame.** A gradient laid out across the text would
+  need the text's size, which only the display knows; on the frame, the
+  app places it as it places a background gradient.
+
 ### Background images
 
 `background_image` names an image by its path on the origin the session
@@ -646,7 +678,8 @@ transform, shadow, light, or gradient. `text`, `backface_visible`,
 `blend_mode`, `background_image`, `pointer_transparent`, and
 `clips_children` cannot be animated; `text_color`,
 `child_perspective`, `shadow`, `child_light`, `corner_radius`,
-`background_gradient`, `subtree_effect`, and `backdrop_blur` can, though a light only
+`background_gradient`, `text_gradient`, `subtree_effect`, and
+`backdrop_blur` can, though a light only
 between two lights, a gradient
 only between two of the same form, and an effect only between two of the
 same kind.
@@ -947,13 +980,15 @@ The following are invalid:
 - An `Animate` of `child_light` whose start or target is no light
 - A gradient with more than 8 stops, stops but no shape, a stop position
   outside 0 to 1 or below the one before it, or a negative radius
-- An `Animate` of `background_gradient` whose start or target is no
-  gradient, or whose start and target differ in shape or number of stops
+- An `Animate` of `background_gradient` or `text_gradient` whose start or
+  target is no gradient, or whose start and target differ in shape or
+  number of stops
 - An `Animate` with a keyframe that does not set exactly the properties of
   `to`, keyframe offsets that do not increase strictly between 0 and 1,
   exclusive, or a number of `keyframe_easings` other than zero or one more
-  than the keyframes. A keyframe of `child_light`, `background_gradient`, or
-  `subtree_effect` must also follow the rules for animating that property
+  than the keyframes. A keyframe of `child_light`, `background_gradient`,
+  `text_gradient`, or `subtree_effect` must also follow the rules for
+  animating that property
 - An `Animate` whose `to` or `from` contains `blend_mode` or
   `background_image`
 - An image path that does not start with a single `/`, is longer than 2048
@@ -1447,6 +1482,7 @@ supports it:
 | `wheel-events` | Sends `WheelEvent`s to layers that set `wheel_events` ([The wheel](#the-wheel)) |
 | `text-fields` | Edits layers that set `text_field` with its platform's controls, applies `EditTextField`, and sends `TextFieldEvent`s ([Text fields](#text-fields)) |
 | `backdrop-blur` | Blurs what is beneath layers that set `backdrop_blur` ([Backdrop blur](#backdrop-blur)) |
+| `text-gradients` | Fills the text of layers that set `text_gradient` with it ([Text filled with a gradient](#text-filled-with-a-gradient)) |
 
 A name the app does not know comes from a newer display, and is
 ignored. A display that sends no `Capabilities` is older than them, and

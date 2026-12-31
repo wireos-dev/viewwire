@@ -19,7 +19,10 @@ import { IDENTITY } from "../transform.ts";
  * container that covers what it should not block. `subtreeEffect` draws
  * the widget and everything in it as one image through an effect.
  */
-export type Style = Omit<Props, "frame" | "text" | "textColor">;
+export type Style = Omit<
+  Props,
+  "frame" | "text" | "textColor" | "textGradient"
+>;
 
 /** The properties that animate between any two values. */
 const ANIMATED = [

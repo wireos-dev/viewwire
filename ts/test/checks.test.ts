@@ -31,6 +31,12 @@ test("too many gradient stops", () => {
   expect(create({ backgroundGradient: gradient })).toThrow("9 stops");
 });
 
+test("too many stops in a text gradient", () => {
+  const stops = Array.from({ length: 9 }, (): GradientStop => [0.5, white]);
+  const gradient = linearGradient([0, 0], [1, 1], ...stops);
+  expect(create({ textGradient: gradient })).toThrow("9 stops");
+});
+
 test("gradient stops out of order", () => {
   const gradient = linearGradient([0, 0], [1, 1], [0.6, white], [0.4, white]);
   expect(create({ backgroundGradient: gradient })).toThrow(

@@ -58,9 +58,16 @@ test("every property reaches the wire", () => {
     wheelEvents: true,
     textField: { kind: "rich", value: "# Hi", revision: 2, paddingX: 4 },
     backdropBlur: 20,
+    textGradient: {
+      shape: { kind: "linear", start: [0, 0.5], end: [1, 0.5] },
+      stops: [
+        [0, hex(0xff0000)],
+        [1, hex(0x0000ff)],
+      ],
+    },
   };
   expect(present(everything).every(Boolean)).toBe(true);
-  expect(present(everything).length).toBe(21);
+  expect(present(everything).length).toBe(22);
   const message = sent(everything);
   expect(message.frame).toMatchObject(rect(1, 2, 3, 4));
   expect(message.text?.content).toBe("Hi");
@@ -79,6 +86,8 @@ test("every property reaches the wire", () => {
   expect(message.suppressContextMenu).toBe(true);
   expect(message.wheelEvents).toBe(true);
   expect(message.backdropBlur).toBe(20);
+  expect(message.textGradient?.stops.length).toBe(2);
+  expect(message.textGradient?.shape.case).toBe("linear");
 });
 
 test("what properties are set can be compared", () => {

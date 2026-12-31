@@ -491,6 +491,24 @@ export declare type LayerProperties = Message<"viewwire.v1.LayerProperties"> & {
    * @generated from field: optional float backdrop_blur = 21;
    */
   backdropBlur?: number | undefined;
+
+  /**
+   * A gradient that fills the glyphs of the layer's text instead of
+   * text_color, as CSS's background-clip: text does: the text is a window
+   * onto the gradient, which is laid out across the layer's frame as a
+   * background gradient is (see Gradient), not across the text. Box
+   * drawing, blocks, and Braille in fixed-pitch text are filled with it
+   * too. Its stops are lit and take the layer's opacity as text_color
+   * does. No stops means no gradient, and the text is drawn in
+   * text_color. Can be animated, under the rules of background_gradient.
+   * A display without the feature "text-gradients" ignores it and draws
+   * the text in text_color, so an app gives text_color a color that reads
+   * without it.
+   * Default: none.
+   *
+   * @generated from field: viewwire.v1.Gradient text_gradient = 22;
+   */
+  textGradient?: Gradient | undefined;
 };
 
 /**
@@ -1985,9 +2003,10 @@ export declare type Animate = Message<"viewwire.v1.Animate"> & {
    * `to`, making it a timeline. Each keyframe must set exactly the
    * properties that `to` sets, and offsets must increase strictly and lie
    * between 0 and 1, exclusive. A keyframe of child_light,
-   * background_gradient, or subtree_effect must follow the rules for
-   * animating that property, as the start and target do. Without keyframes
-   * the animation goes straight from the start value to `to`.
+   * background_gradient, text_gradient, or subtree_effect must follow the
+   * rules for animating that property, as the start and target do.
+   * Without keyframes the animation goes straight from the start value to
+   * `to`.
    *
    * `easing` still maps elapsed time to progress through the whole
    * timeline. Within it, progress between two neighboring points (the start

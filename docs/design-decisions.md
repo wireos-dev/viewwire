@@ -2310,3 +2310,65 @@ WireOS, would see the band at a time that depends on when the test ran.
   only not in step.
 - The phase is the display's: after a page is loaded again, the bands
   sweep at other moments of the wall clock, but still together.
+
+## 36. Text can be filled with a gradient
+
+**Decided:** 2026-12-31, for WireOS's field where the user talks to the
+AI agent, whose placeholder lets a rainbow through its letters every
+half minute.
+
+### Context
+
+A layer's text was drawn in one color, `text_color`. An effect in which
+colors move through the letters, as in iOS's "slide to unlock" shimmer
+or CSS's `background-clip: text` with a moving background, could only
+be faked: a band laid over the text colors the background around the
+letters too, and a band under text that has a transparent color shows
+nothing, since a layer cannot let what is beneath it through its
+glyphs.
+
+### Decision
+
+- `LayerProperties.text_gradient` is a `Gradient` that fills the
+  glyphs of the layer's text instead of `text_color`, laid out across
+  the layer's frame as `background_gradient` is.
+- It animates as `background_gradient` does, between two gradients of
+  the same shape and number of stops, so a band of colors that slides
+  through the letters is one `Animate` of its geometry, and with
+  `in_step` it plays in step with the display's clock
+  ([decision 35](#35-an-animation-that-repeats-forever-can-play-in-step-with-the-displays-clock)).
+- The display names the feature `text-gradients`. One without it draws
+  the text in `text_color`.
+- The TypeScript library's `ShineLabel` is a label whose letters let a
+  band of colors through every `SHINE_PERIOD_MS`, together with every
+  band of light.
+
+### Rationale
+
+- Text is already drawn as a coverage mask that the shader colors; a
+  gradient there is one more way to color the quad, evaluated per pixel
+  in the same pass, with the gradient table that background gradients
+  use. It costs nothing when it is not used.
+- Laid out on the frame, the gradient is placed by the app as a
+  background gradient is, without the size of the text, which only the
+  display knows.
+- Degrading to `text_color` keeps the text readable on an older
+  display: what it loses is the decoration.
+
+### Alternatives considered
+
+| Alternative | Why not |
+|---|---|
+| A layer masked by another layer's text | Any content could show through letters, but each mask needs an offscreen image and one more pass, as a subtree effect does; nothing asks for more than colors yet |
+| A blend mode that keeps what is beneath only where the text is | Depends on drawing order and on what other layers, even another app's, drew beneath, which a fill does not |
+| A band over the text, as `Shine` is | Colors the background around the letters as well as the letters |
+| Colors per character, in the text | The band would jump from letter to letter instead of sliding, and the text would be sent again for every step |
+
+### Consequences
+
+- A display without the feature shows the text in `text_color`, so an
+  app picks that as the color the text has where nothing moves through
+  it.
+- A text field's placeholder is drawn by the platform's control, not
+  by a layer, so text that shimmers in place of a placeholder is a
+  label that the app shows while the field is empty and not focused.

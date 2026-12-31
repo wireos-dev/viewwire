@@ -36,6 +36,9 @@ export const Feature = {
   TEXT_FIELDS: "text-fields",
   /** The display blurs what is beneath layers that set `backdropBlur`. */
   BACKDROP_BLUR: "backdrop-blur",
+  /** The display fills the text of layers that set `textGradient` with
+   * it. */
+  TEXT_GRADIENTS: "text-gradients",
 } as const;
 
 export const MAX_FEATURES = 64;

@@ -88,6 +88,9 @@ export function checkProps(props: LayerProperties): void {
   if (props.backgroundGradient) {
     gradient(props.backgroundGradient);
   }
+  if (props.textGradient) {
+    gradient(props.textGradient);
+  }
   const effect = props.subtreeEffect?.kind;
   if (effect?.case === "lens") {
     const lens = effect.value;
