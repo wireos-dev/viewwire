@@ -28,6 +28,7 @@ import {
   ScrollId,
   type ScrollPosition,
   ScrollView,
+  Shine,
   scrollFades,
   Sizing,
   Slider,
@@ -224,6 +225,18 @@ export function glossy(): View<Msg> {
   });
   // #endregion
   return create;
+}
+
+export function glinting(field: View<Msg>): View<Msg> {
+  // #region shine
+  return element(new Stack(), {
+    style: { clipsChildren: true, cornerRadius: 18 },
+    children: [
+      field,
+      element(new Shine({ delayMs: 1000 }), { sizing: Sizing.FILL }),
+    ],
+  });
+  // #endregion
 }
 
 export function slider(volume: number): View<Msg> {

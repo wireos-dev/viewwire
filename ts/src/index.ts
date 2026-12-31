@@ -113,7 +113,6 @@ export {
   GLOSS_REST_LIGHT,
   Gloss,
   type GlossOptions,
-  SHINE_PERIOD_MS,
   frosted,
   glossReflection,
 } from "./widgets/glass.ts";
@@ -181,6 +180,17 @@ export {
   ParticlesMut,
   type ParticlesOptions,
 } from "./widgets/particles.ts";
+export {
+  SHINE_PERIOD_MS,
+  SHINE_SWEEP_MS,
+  Shine,
+  type ShineCourse,
+  type ShineOptions,
+  shineCourse,
+  shineGradient,
+  shineTransition,
+  sweepShine,
+} from "./widgets/shine.ts";
 export { type WidgetClass, Widgets } from "./widgets/tree.ts";
 export { type App, ViewAdapter, unreachable } from "./widgets/view-adapter.ts";
 export {

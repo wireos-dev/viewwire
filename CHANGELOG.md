@@ -17,9 +17,16 @@ a one-line summary.
   it had started at its delay past a whole multiple of its period, so
   that animations sent at different times, or by different apps, play
   together (design decision 35).
+- `Shine`, a widget that is a band of light sweeping across whatever it
+  is put over, every `SHINE_PERIOD_MS`, at the same moments as every
+  other band; `sweepShine` puts one on a layer of a widget's own.
 
 ### Changed
 
+- The band of light of `Gloss` plays in step with the display's clock,
+  together with every other band: `shineDelayMs` is now how long after
+  every band's moment it crosses, not after the tile was made, and a
+  tile made again goes on where its band was.
 - While a tap where keys go has brought up the on-screen keyboard, the
   web display's drawing area ends above the keyboard, where the visual
   viewport ends, and the app is sent the smaller viewport, so that a

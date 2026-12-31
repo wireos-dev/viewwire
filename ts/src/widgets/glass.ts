@@ -4,22 +4,18 @@
 // tint; it is a style, for any widget. Gloss is a tile under glass: its
 // face magnified by a lens, an edge that reflects more light, a dome that
 // reflects a hovering pointer's light, and a band of light that sweeps
-// across it now and then. The display runs all of it; the app sends
-// nothing while the band plays.
+// across it now and then, with every other band (see shine.ts). The
+// display runs all of it; the app sends nothing while the band plays.
 
 import type { Transition } from "../animation.ts";
-import { EASE_OUT, LINEAR } from "../easing.ts";
-import {
-  type Gradient,
-  lens,
-  linearGradient,
-  radialGradient,
-} from "../effects.ts";
+import { EASE_OUT } from "../easing.ts";
+import { type Gradient, lens, radialGradient } from "../effects.ts";
 import type { LayerId } from "../layer-id.ts";
 import type { Props } from "../props.ts";
 import type { SceneProxy } from "../scene-proxy.ts";
 import { BlendMode } from "../../gen/viewwire/v1/viewwire_pb.js";
 import { type Color, type Rect, brighter, rect, rgba } from "../values.ts";
+import { shineCourse, sweepShine } from "./shine.ts";
 import type { Style } from "./style.ts";
 
 /** What frosted glass is made with. */
@@ -58,19 +54,6 @@ export function frosted(options: FrostedOptions = {}): Style {
 /** How much gloss magnifies the middle of its face: 1 / (1 - strength),
  * a quarter larger. */
 export const GLOSS_LENS_STRENGTH = 0.2;
-/** How often the band of light sweeps across a glossy tile: rarely
- * enough not to distract. */
-export const SHINE_PERIOD_MS = 30_000;
-/** How long the band takes to cross a tile: a glint, not a motion to
- * follow. */
-const SHINE_SWEEP_MS = 350;
-/** Where the band's center starts and ends crossing a tile, in fractions
- * of its width: just outside it on either side. */
-const SHINE_ENTER = -0.3;
-const SHINE_EXIT = 1.3;
-/** How bright the band's middle is, as a multiple of SDR white, for HDR
- * screens; others show it as white. */
-const SHINE_INTENSITY = 2.5;
 /** How high above the tile a pointer's light is, in tile sizes: the
  * lower, the lower the angle its light comes in at near the edges, and
  * the further out the highlight moves. */
@@ -125,9 +108,10 @@ export interface GlossOptions {
   /** How much the lens magnifies the face; `GLOSS_LENS_STRENGTH` if left
    * out. */
   readonly lens?: number;
-  /** How long after the tile is made the band of light first crosses
-   * it, so that the bands of tiles shown together cross them one after
-   * another; 0 if left out. */
+  /** How long after the moment every band of light sweeps (see
+   * `Shine`) this tile's band crosses it, a whole number of
+   * milliseconds, so that the bands of tiles shown together cross them
+   * one after another; 0 if left out. */
   readonly shineDelayMs?: number;
 }
 
@@ -195,24 +179,12 @@ export class Gloss {
     });
     const shine = ui.createLayer({
       ...whole,
-      backgroundGradient: shineGradient(SHINE_ENTER),
       blendMode: BlendMode.ADD,
       pointerTransparent: true,
     });
-    // The band moves on at the same speed long after it has left the
-    // tile, so that it crosses the tile once per period.
-    const travel =
-      ((SHINE_EXIT - SHINE_ENTER) * SHINE_PERIOD_MS) / SHINE_SWEEP_MS;
-    ui.animate(
-      shine,
-      { backgroundGradient: shineGradient(SHINE_ENTER + travel) },
-      {
-        durationMs: SHINE_PERIOD_MS,
-        easing: LINEAR,
-        delayMs: options.shineDelayMs ?? 0,
-        plays: "forever",
-      },
-    );
+    // The tile is square, or near enough, and the band's course is in
+    // fractions of it, whatever its size.
+    sweepShine(ui, shine, shineCourse(1, 1), options.shineDelayMs ?? 0);
     this.overlays = [rim, this.caustic, this.dome, shine];
     this.tile = tile ?? ui.createLayer(whole);
     ui.setChildren(this.tile, [this.face, ...this.overlays]);
@@ -354,22 +326,5 @@ function rimGradient(): Gradient {
     [0.6, rgba(1, 1, 1, 0)],
     [0.72, rgba(1, 1, 1, 0.12)],
     [1, rgba(1, 1, 1, 0.3)],
-  );
-}
-
-/** A diagonal band of light centered `center` across the tile, in
- * fractions of its width. */
-function shineGradient(center: number): Gradient {
-  // Half a tile wide, at a slope of a half, with a bright middle of a
-  // third of it: picked by eye.
-  const clear = rgba(1, 1, 1, 0);
-  return linearGradient(
-    [center - 0.25, 0.375],
-    [center + 0.25, 0.625],
-    [0, clear],
-    [0.35, clear],
-    [0.5, brighter(rgba(1, 1, 1, 0.4), SHINE_INTENSITY)],
-    [0.65, clear],
-    [1, clear],
   );
 }

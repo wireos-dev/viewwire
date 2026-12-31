@@ -424,8 +424,8 @@ A tile under glass: its face, in the tile's color, magnified toward the
 middle by a lens; an edge that reflects more light, as glass does at a
 low angle; a dome whose highlight follows a hovering pointer, with the
 light it focuses gathering on the far side; and a band of light that
-sweeps across every 30 seconds, `SHINE_PERIOD_MS`. The display plays the
-band by itself. A glossy button is `new Button(text, style, { gloss:
+sweeps across every 30 seconds, `SHINE_PERIOD_MS`, together with every
+other band (see [Shine](#shine)). The display plays the band by itself. A glossy button is `new Button(text, style, { gloss:
 true })`:
 
 ```ts
@@ -444,9 +444,36 @@ launcher does for its icons:
 | `color` | The face's color, required |
 | `cornerRadius` | The radius of the corners; 0 |
 | `lens` | How much the face is magnified, 1 / (1 - lens) in the middle; `GLOSS_LENS_STRENGTH`, 0.2 |
-| `shineDelayMs` | When the band first crosses, so that it crosses tiles shown together one after another; 0 |
+| `shineDelayMs` | How long after every band's moment this tile's band crosses, so that it crosses tiles shown together one after another; 0 |
 | Layers | `tile`, which holds the rest; `face`, under the lens, for what the tile shows |
 | Methods | `setSize(width, height, setFrame)`, with `LayoutCx.setFrame`; `lightFrom(ui, u, v)`, a pointer at fractions of the tile's size; `rest(ui)`, when it leaves; `setColor(ui, color, transition)`, for the light the dome focuses; `setCornerRadius(ui, radius)` |
+
+### Shine
+
+A band of light that sweeps across the widget every 30 seconds,
+`SHINE_PERIOD_MS`, at the same moments as every other band, a
+`Gloss`'s included, whichever app made it and whenever: its animation
+plays in step with the display's clock
+([design decision 35](design-decisions.md#35-an-animation-that-repeats-forever-can-play-in-step-with-the-displays-clock)).
+Put it over something in a `Stack` to make it glint; clip it with the
+stack. On a wide widget the band looks as on a square tile as tall.
+
+| | |
+|---|---|
+| View | `new Shine(options)`, which fills the space it is given, like an image; presses pass through it |
+| `delayMs` | How long after every band's moment this one crosses, so that it follows others; 0 |
+| `sweepMs` | How long it takes to cross; `SHINE_SWEEP_MS`, 350 ms |
+| Notes | A widget that draws itself sweeps a band across one of its layers with `sweepShine(ui, layer, shineCourse(width, height), delayMs, sweepMs)`, and again when its size changes; it stays in step. `shineTransition(delayMs)` is the timing alone |
+
+```ts
+return element(new Stack(), {
+  style: { clipsChildren: true, cornerRadius: 18 },
+  children: [
+    field,
+    element(new Shine({ delayMs: 1000 }), { sizing: Sizing.FILL }),
+  ],
+});
+```
 
 ## Containers with behavior
 
