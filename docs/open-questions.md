@@ -562,3 +562,64 @@ How does such text reach the app, and how does an app copy text out?
 - Key-ups on focus loss: should the display send an up for each key it
   reported down when the focus moves or the window loses the keyboard,
   instead of leaving downs unpaired?
+
+## 12. How does a color get brighter on an HDR screen and stay as it is on an SDR one?
+
+**Raised:** 2026-12-31
+
+### Question
+
+A band of light or a gradient through text should be brighter on an HDR
+screen than on an SDR one, and look exactly as it does today on an SDR
+screen. How does an app say so?
+
+### What there is
+
+- Colors are extended-range sRGB
+  ([design decision 5](design-decisions.md#5-hdr-colors-are-extended-range-srgb)):
+  a component above 1 is brighter than SDR white, and a display that
+  cannot show it shows 1, after blending. The web display shows HDR with
+  WebGPU on a screen that matches `(dynamic-range: high)`, on a half-float
+  canvas with extended tone mapping, and only there, since the canvas
+  takes twice the memory. WebGL 2 has no extended range in browsers, and
+  clips.
+- `Shine`'s band, which `Gloss` sweeps, is already 2.5 times SDR white at
+  its middle (`SHINE_INTENSITY`): neutral, so on SDR it clips to the white
+  it was.
+- A light's `highlight_brightness` is the one value that a display
+  without HDR treats as 1 instead of clipping, so that an SDR highlight is
+  unchanged.
+
+### Why this is hard
+
+- Clipping after blending changes SDR pixels. A saturated color above 1,
+  such as a rainbow's red at 1.6 times, shifts toward white as its
+  components clip one by one; an additive band twice as bright covers a
+  wider part of the layer with white.
+- The app does not know whether the screen is HDR, so it cannot send
+  brighter colors only to an HDR display. Nor should it: the scene is the
+  same for every display.
+- Headless screenshots draw SDR only, so a change for HDR cannot be
+  compared between the two renderers there.
+
+### Options
+
+1. **A brightness for a layer's fills and text**, 1 to 16, as a light's
+   `highlight_brightness`: the display multiplies the layer's colors by
+   it on an HDR screen and ignores it elsewhere. SDR pixels stay exact; a
+   new property, with a feature name, that a display without it ignores.
+2. **Scale a color down to SDR before blending**, keeping its hue,
+   instead of clipping after. A rainbow at 1.6 times on SDR is then
+   today's rainbow, but every existing color above 1, `Shine`'s band
+   included, gets dimmer on SDR: a change of decision 5.
+3. **A capability that says the screen is HDR**, so that the app sends
+   other colors. The scene then differs by display, and a window moved
+   to another screen keeps the first.
+4. **Raise `SHINE_INTENSITY`** only: the band, which is neutral, is
+   brighter on HDR, and on SDR a little wider in white. Does nothing for
+   saturated colors such as a rainbow through text.
+
+### Related questions
+
+- [Open question 3](#3-how-does-the-protocol-express-wide-gamut-color):
+  wide-gamut color, which would carry brightness the same way.
