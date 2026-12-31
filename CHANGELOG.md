@@ -69,6 +69,16 @@ a one-line summary.
   the page again when the keyboard goes away. Safari on iOS draws its
   keyboard over the page and shrinks only the visual viewport.
 
+### Fixed
+
+- Rich text that read back from its Markdown as something else now
+  survives: italic text that turns bold too, which lost its bold; a
+  dashed item whose text starts with `[ ] ` or `[x] `, which became a
+  checklist's; italic text at the start of a paragraph that starts with
+  a space, which became a bulleted item; and a line of code that is
+  only backquotes, which ended the code. Such a code block is fenced
+  with more backquotes than its longest such line.
+
 ## [0.9.0] - 2026-12-31
 
 Keys typed while the focus moves after a press are typed where it lands;

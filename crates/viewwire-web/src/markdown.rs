@@ -94,13 +94,24 @@ const FENCE: &str = "```";
 /// The blocks of `markdown`.
 pub fn parse(markdown: &str) -> Vec<Block> {
     let mut blocks = Vec::new();
-    let mut in_code = false;
+    // The fence that opened the code block the line is in, if it is in one.
+    let mut fence: Option<usize> = None;
     for line in markdown.split('\n') {
-        if line == FENCE {
-            in_code = !in_code;
-            continue;
+        if let Some(length) = fence_length(line) {
+            match fence {
+                None => {
+                    fence = Some(length);
+                    continue;
+                }
+                // As in CommonMark, a fence at least as long closes it.
+                Some(opened) if length >= opened => {
+                    fence = None;
+                    continue;
+                }
+                Some(_) => {}
+            }
         }
-        if in_code {
+        if fence.is_some() {
             let mut block = Block::new(BlockKind::Code);
             block.push(line, Marks::default());
             blocks.push(block);
@@ -109,6 +120,12 @@ pub fn parse(markdown: &str) -> Vec<Block> {
         blocks.push(parse_line(line));
     }
     blocks
+}
+
+/// How many backticks `line` is, if it is a fence: three or more, and
+/// nothing else.
+fn fence_length(line: &str) -> Option<usize> {
+    (line.len() >= FENCE.len() && line.bytes().all(|b| b == b'`')).then_some(line.len())
 }
 
 fn parse_line(line: &str) -> Block {
@@ -282,14 +299,28 @@ impl Mark {
 /// The Markdown of `blocks`.
 pub fn write(blocks: &[Block]) -> String {
     let mut lines: Vec<String> = Vec::new();
-    let mut in_code = false;
+    // The fence of the code block being written, if one is.
+    let mut fence: Option<String> = None;
     // The number of the next item of a numbered list, at each depth.
     let mut numbers: Vec<u32> = Vec::new();
-    for block in blocks {
+    for (index, block) in blocks.iter().enumerate() {
         let code = block.kind == BlockKind::Code;
-        if code != in_code {
-            lines.push(FENCE.to_owned());
-            in_code = code;
+        if code != fence.is_some() {
+            if let Some(fence) = fence.take() {
+                lines.push(fence);
+            } else {
+                // Longer than any line of the block that is only
+                // backticks, so that such a line is code, not its end.
+                let longest = blocks[index..]
+                    .iter()
+                    .take_while(|block| block.kind == BlockKind::Code)
+                    .filter_map(|block| fence_length(&block.plain()))
+                    .max()
+                    .map_or(FENCE.len(), |longest| longest + 1);
+                let opening = "`".repeat(longest);
+                lines.push(opening.clone());
+                fence = Some(opening);
+            }
         }
         if code {
             lines.push(block.plain());
@@ -320,16 +351,23 @@ pub fn write(blocks: &[Block]) -> String {
         let text = write_inline(&block.spans);
         // A paragraph that would read as something else starts with an
         // escape.
-        let text = if block.kind == BlockKind::Paragraph && needs_guard(&text) {
-            format!("\\{text}")
-        } else {
-            text
+        // So does a dashed item that would read as a checklist's.
+        let guarded = match block.kind {
+            BlockKind::Paragraph => needs_guard(&text),
+            BlockKind::Dashed => text.starts_with("[ ] ") || text.starts_with("[x] "),
+            _ => false,
         };
+        let mut text = if guarded { format!("\\{text}") } else { text };
+        // A paragraph that starts with italic text that starts with a
+        // space would read as a bulleted item: the space is escaped, as
+        // the `*` cannot be.
+        let indent = text.len() - text.trim_start_matches(' ').len();
+        if block.kind == BlockKind::Paragraph && text[indent..].starts_with("* ") {
+            text.insert(indent + 1, '\\');
+        }
         lines.push(prefix + &text);
     }
-    if in_code {
-        lines.push(FENCE.to_owned());
-    }
+    lines.extend(fence);
     lines.join("\n")
 }
 
@@ -352,18 +390,27 @@ fn write_inline(spans: &[Span]) -> String {
     let mut out = String::new();
     let mut open: Vec<Mark> = Vec::new();
     for span in spans {
-        // Closes from the innermost out to the first mark the span lacks,
-        // and opens what it has that is not open.
-        if let Some(first) = open.iter().position(|mark| !mark.of(span.marks)) {
-            for mark in open.drain(first..).rev() {
-                out.push_str(mark.closer());
-            }
+        // The marks are always open in the order of `Mark::ORDER`, bold
+        // outside italic, which is how `parse` reads a run of `*`: italic
+        // text that turns bold too closes its `*` and opens `***`, since
+        // `*a**b***` would read as italic alone. So what is open is kept
+        // as far as it is the start of what the span needs, and the rest
+        // is closed from the innermost out and opened again.
+        let wanted: Vec<Mark> = Mark::ORDER
+            .into_iter()
+            .filter(|mark| mark.of(span.marks))
+            .collect();
+        let kept = open
+            .iter()
+            .zip(&wanted)
+            .take_while(|(open, wanted)| open == wanted)
+            .count();
+        for mark in open.drain(kept..).rev() {
+            out.push_str(mark.closer());
         }
-        for mark in Mark::ORDER {
-            if mark.of(span.marks) && !open.contains(&mark) {
-                out.push_str(mark.opener());
-                open.push(mark);
-            }
+        for &mark in &wanted[kept..] {
+            out.push_str(mark.opener());
+            open.push(mark);
         }
         escape(&span.text, &mut out);
     }
@@ -454,5 +501,120 @@ mod tests {
         assert_eq!(write(&blocks), "1. a\n2. b\nx\n1. c");
         blocks.truncate(1);
         assert_eq!(write(&blocks), "1. a");
+    }
+
+    /// Rich text that each read back as something else.
+    #[test]
+    fn what_once_read_back_otherwise_survives() {
+        let line = |kind, spans: &[(&str, Marks)]| {
+            let mut block = Block::new(kind);
+            for (text, marks) in spans {
+                block.push(text, *marks);
+            }
+            block
+        };
+        let italic = Marks {
+            italic: true,
+            ..Marks::default()
+        };
+        let both = Marks {
+            bold: true,
+            ..italic
+        };
+        let plain = Marks::default();
+        for blocks in [
+            // Italic text that turns bold too lost its bold.
+            vec![line(BlockKind::Paragraph, &[("a", italic), ("b", both)])],
+            // A dashed item read as a checklist's.
+            vec![line(BlockKind::Dashed, &[("[x] done", plain)])],
+            // Italic text that starts with a space read as a bulleted item.
+            vec![line(BlockKind::Paragraph, &[(" a", italic)])],
+            // A line of code of backticks alone ended the code.
+            vec![
+                line(BlockKind::Code, &[("```", plain)]),
+                line(BlockKind::Code, &[("````", plain)]),
+                line(BlockKind::Paragraph, &[("after", plain)]),
+            ],
+        ] {
+            let markdown = write(&blocks);
+            assert_eq!(parse(&markdown), blocks, "{markdown:?}");
+        }
+        assert_eq!(parse("````\n```\n````")[0].plain(), "```");
+    }
+
+    /// SplitMix64, for the documents of the next test, from a fixed seed
+    /// so that a failure is the same on every run.
+    struct Random(u64);
+
+    impl Random {
+        fn below(&mut self, n: usize) -> usize {
+            self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
+            let mut z = self.0;
+            z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+            ((z ^ (z >> 31)) % n as u64) as usize
+        }
+    }
+
+    /// Text made mostly of what Markdown reads as markup.
+    fn random_text(random: &mut Random) -> String {
+        const PIECES: [&str; 22] = [
+            "a", " ", "  ", "*", "**", "~", "~~", "<u>", "</u>", "<", "\\", "`", "```", "#", "# ",
+            "- ", "* ", "1. ", "[ ] ", "[x] ", ".", "é",
+        ];
+        (0..random.below(5))
+            .map(|_| PIECES[random.below(PIECES.len())])
+            .collect()
+    }
+
+    fn random_block(random: &mut Random) -> Block {
+        const KINDS: [BlockKind; 10] = [
+            BlockKind::Paragraph,
+            BlockKind::Title,
+            BlockKind::Heading,
+            BlockKind::Subheading,
+            BlockKind::Code,
+            BlockKind::Bulleted,
+            BlockKind::Dashed,
+            BlockKind::Numbered,
+            BlockKind::Check(false),
+            BlockKind::Check(true),
+        ];
+        let mut block = Block::new(KINDS[random.below(KINDS.len())]);
+        if block.kind.is_list() {
+            block.depth = random.below(3) as u32;
+        }
+        for _ in 0..random.below(4) {
+            let marks = if block.kind == BlockKind::Code {
+                Marks::default()
+            } else {
+                Marks {
+                    bold: random.below(2) == 0,
+                    italic: random.below(2) == 0,
+                    strike: random.below(2) == 0,
+                    underline: random.below(2) == 0,
+                }
+            };
+            block.push(&random_text(random), marks);
+        }
+        block
+    }
+
+    /// What [`parse`] reads from what [`write`] wrote is what was written,
+    /// for documents of every kind of line holding text that looks like
+    /// markup.
+    #[test]
+    fn random_documents_survive_a_round_trip() {
+        /// Picked: many documents of every kind of line, in well under a
+        /// second.
+        const DOCUMENTS: usize = 3_000;
+        let mut random = Random(0x3a7c_d0c5);
+        for case in 0..DOCUMENTS {
+            let blocks: Vec<Block> = (0..random.below(6) + 1)
+                .map(|_| random_block(&mut random))
+                .collect();
+            let markdown = write(&blocks);
+            assert_eq!(parse(&markdown), blocks, "case {case}: {markdown:?}");
+        }
     }
 }

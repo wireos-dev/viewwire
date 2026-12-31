@@ -1388,7 +1388,7 @@ outside the subset is shown as it is written, as plain text.
 | Markdown | Shown as |
 |---|---|
 | `# `, `## `, `### ` at the start of a line | A title, a heading, a subheading |
-| A fenced code block, between lines of three backquotes | Monospaced paragraphs |
+| A fenced code block, between lines of three or more backquotes, which ends at a line of at least as many, so that a shorter one is code | Monospaced paragraphs |
 | `**bold**`, `*italic*`, `~~struck~~`, `<u>underlined</u>` | Bold, italic, strikethrough, underline; `<u>` is the only HTML, and any other is plain text |
 | `* ` | An item of a bulleted list |
 | `- ` | An item of a dashed list |
