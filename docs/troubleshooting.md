@@ -95,7 +95,8 @@ It adds these lines:
 - `input focused`: whether the hidden control that brings up the
   keyboard has the focus; `standalone`: whether the page runs as a web
   app from the home screen, by `(display-mode: standalone)` and by
-  Safari's `navigator.standalone`.
+  Safari's `navigator.standalone`. On iPadOS 26 a web app on the home
+  screen said `no` to the first and `yes` to the second.
 - `touch points` and the user agent.
 - The last ten events, newest first, each with its time in milliseconds
   since the page loaded: the visual viewport's and the window's

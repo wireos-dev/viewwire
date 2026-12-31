@@ -41,19 +41,32 @@ use crate::fields::LEAST_UNZOOMED_FONT;
 /// pixels, and one that scrolls a line of text moves more than this.
 pub const TAP_SLOP: f64 = 10.0;
 
-/// The visual viewport's scale above which the page is zoomed in, and a
-/// visual viewport smaller than the layout viewport is a zoom and not a
-/// keyboard. The page asks for no zoom (`maximum-scale=1`), and the
-/// canvas takes a pinch, so the scale is 1 but for rounding; picked
-/// above that rounding and below any zoom a pinch makes.
-pub const ZOOMED_SCALE: f64 = 1.01;
+/// CSS pixels by which the visual viewport must be narrower than the
+/// layout viewport for the page to be pinch-zoomed, and a visual viewport
+/// shorter than the layout viewport to be a zoom and not a keyboard.
+/// Not the visual viewport's `scale`: Safari's page zoom, set for a site
+/// in its settings, gives a scale other than 1 with no pinch, such as
+/// 1.15 in a web app on an iPad's home screen running iPadOS 26, where
+/// the visual viewport stays as wide as the layout viewport, 1052 CSS
+/// pixels, as `?debug=viewport` showed. A pinch makes it narrower by the
+/// layout width times (1 - 1/scale), 10 pixels for a pinch of 1.01 on
+/// the narrowest phone, 320 wide; picked above the rounding of
+/// fractional widths and below that.
+pub const PINCH_SLACK: f64 = 1.0;
+
+/// Whether the page is pinch-zoomed: whether the visual viewport,
+/// `visual_width` CSS pixels wide, is narrower than the layout viewport,
+/// `layout_width`, by more than [`PINCH_SLACK`].
+pub fn pinch_zoomed(layout_width: f64, visual_width: f64) -> bool {
+    visual_width < layout_width - PINCH_SLACK
+}
 
 /// The height in CSS pixels that the canvas, whose top is at
 /// `canvas_top` in the layout viewport, may have while the on-screen
 /// keyboard is up, so that it ends where the visual viewport, at
-/// `visual_top` in the layout viewport and `visual_height` high at
-/// `visual_scale`, does: `None` while the page is zoomed, when the
-/// visual viewport is smaller for another reason.
+/// `visual_top` in the layout viewport and `visual_height` high, does:
+/// `None` while the page is pinch-zoomed (see [`pinch_zoomed`]), when
+/// the visual viewport is smaller for another reason.
 ///
 /// Safari on iOS shows its keyboard over the page and shrinks only the
 /// visual viewport, never the layout viewport that the canvas fills, and
@@ -64,9 +77,9 @@ pub fn height_above_keyboard(
     canvas_top: f64,
     visual_top: f64,
     visual_height: f64,
-    visual_scale: f64,
+    zoomed: bool,
 ) -> Option<f64> {
-    if visual_scale > ZOOMED_SCALE {
+    if zoomed {
         return None;
     }
     Some((visual_top + visual_height - canvas_top).max(0.0))
@@ -82,7 +95,7 @@ pub fn height_above_keyboard(
 pub const SOFT_KEYBOARD_LEAST: f64 = 120.0;
 
 /// The height in CSS pixels of a soft keyboard up below the visual
-/// viewport, at `visual_top` and `visual_height` high at `visual_scale`,
+/// viewport, at `visual_top` and `visual_height` high, unless `zoomed`,
 /// in a layout viewport `layout_height` high: what the visual viewport
 /// leaves of the layout viewport's bottom, if it is at least
 /// [`SOFT_KEYBOARD_LEAST`], while the page is not zoomed; `None` if no
@@ -91,10 +104,10 @@ pub fn soft_keyboard_height(
     layout_height: f64,
     visual_top: f64,
     visual_height: f64,
-    visual_scale: f64,
+    zoomed: bool,
 ) -> Option<f64> {
     let covered = layout_height - (visual_top + visual_height);
-    (visual_scale <= ZOOMED_SCALE && covered >= SOFT_KEYBOARD_LEAST).then_some(covered)
+    (!zoomed && covered >= SOFT_KEYBOARD_LEAST).then_some(covered)
 }
 
 /// A key to send the app for something typed into the control: its W3C
@@ -334,15 +347,20 @@ impl OnScreenKeyboard {
                     .ok()
                     .and_then(|height| height.as_f64())
                     .unwrap_or(0.0);
-                let (top, height, scale) = (visual.offset_top(), visual.height(), visual.scale());
+                let layout_width = window
+                    .document()
+                    .and_then(|document| document.document_element())
+                    .map_or(0.0, |element| f64::from(element.client_width()));
+                let zoomed = pinch_zoomed(layout_width, visual.width());
+                let (top, height) = (visual.offset_top(), visual.height());
                 (
                     height_above_keyboard(
                         self.canvas.get_bounding_client_rect().top(),
                         top,
                         height,
-                        scale,
+                        zoomed,
                     ),
-                    soft_keyboard_height(layout_height, top, height, scale),
+                    soft_keyboard_height(layout_height, top, height, zoomed),
                 )
             }
             _ => (None, None),
@@ -403,39 +421,71 @@ mod tests {
         // An iPad Pro 11 upright, 1194 CSS pixels high, with a keyboard
         // of 400 over its bottom, a height picked for the test, and the
         // canvas below a status bar.
-        assert_eq!(height_above_keyboard(24.0, 0.0, 794.0, 1.0), Some(770.0));
+        assert_eq!(height_above_keyboard(24.0, 0.0, 794.0, false), Some(770.0));
         // Safari scrolled the page by 100 pixels for the keyboard.
-        assert_eq!(height_above_keyboard(24.0, 100.0, 794.0, 1.0), Some(870.0));
+        assert_eq!(
+            height_above_keyboard(24.0, 100.0, 794.0, false),
+            Some(870.0)
+        );
         // No keyboard: as high as the page, which limits nothing.
-        assert_eq!(height_above_keyboard(0.0, 0.0, 1194.0, 1.0), Some(1194.0));
+        assert_eq!(height_above_keyboard(0.0, 0.0, 1194.0, false), Some(1194.0));
+    }
+
+    #[test]
+    fn a_pinch_is_a_narrower_visual_viewport_and_a_page_zoom_is_not() {
+        // A web app on an iPad's home screen, held sideways, on iPadOS 26,
+        // with Safari's page zoom at 115%: the visual viewport is as wide
+        // as the layout viewport, 1052, at a scale of 1.15, as the
+        // viewport diagnostic showed on the device.
+        assert!(!pinch_zoomed(1052.0, 1052.0));
+        // A pinch to 1.15 on that page.
+        assert!(pinch_zoomed(1052.0, 1052.0 / 1.15));
+        // Fractional widths are rounding, and a pinch of 1.01 on a phone
+        // 320 wide is not.
+        assert!(!pinch_zoomed(1052.0, 1051.5));
+        assert!(pinch_zoomed(320.0, 320.0 / 1.01));
+    }
+
+    #[test]
+    fn the_canvas_ends_above_the_keyboard_of_a_page_zoomed_in_safari() {
+        // That web app with its keyboard up: the visual viewport, 325.2
+        // high, ends 371.8 above the bottom of the layout viewport, 697.
+        let zoomed = pinch_zoomed(1052.0, 1052.0);
+        assert_eq!(
+            height_above_keyboard(0.0, 0.0, 325.203125, zoomed),
+            Some(325.203125)
+        );
+        assert_eq!(
+            soft_keyboard_height(697.0, 0.0, 325.203125, zoomed),
+            Some(371.796875)
+        );
     }
 
     #[test]
     fn a_zoom_limits_nothing_and_the_height_is_never_negative() {
-        assert_eq!(height_above_keyboard(0.0, 300.0, 597.0, 2.0), None);
-        assert_eq!(
-            height_above_keyboard(0.0, 0.0, 794.0, ZOOMED_SCALE),
-            Some(794.0)
-        );
-        assert_eq!(height_above_keyboard(500.0, 0.0, 400.0, 1.0), Some(0.0));
+        assert_eq!(height_above_keyboard(0.0, 300.0, 597.0, true), None);
+        assert_eq!(height_above_keyboard(500.0, 0.0, 400.0, false), Some(0.0));
     }
 
     #[test]
     fn a_soft_keyboard_is_up_when_the_visual_viewport_ends_well_above_the_page() {
         // The iPad Pro 11 above, with its keyboard of 400.
-        assert_eq!(soft_keyboard_height(1194.0, 0.0, 794.0, 1.0), Some(400.0));
+        assert_eq!(soft_keyboard_height(1194.0, 0.0, 794.0, false), Some(400.0));
         // Safari scrolled the page for it: the keyboard is as high.
-        assert_eq!(soft_keyboard_height(1194.0, 100.0, 694.0, 1.0), Some(400.0));
+        assert_eq!(
+            soft_keyboard_height(1194.0, 100.0, 694.0, false),
+            Some(400.0)
+        );
         // A physical keyboard, and iPadOS's bar of shortcuts over the
         // page's bottom, 55 pixels high, a height picked for the test.
-        assert_eq!(soft_keyboard_height(1194.0, 0.0, 1194.0, 1.0), None);
-        assert_eq!(soft_keyboard_height(1194.0, 0.0, 1139.0, 1.0), None);
+        assert_eq!(soft_keyboard_height(1194.0, 0.0, 1194.0, false), None);
+        assert_eq!(soft_keyboard_height(1194.0, 0.0, 1139.0, false), None);
         assert_eq!(
-            soft_keyboard_height(1194.0, 0.0, 1194.0 - SOFT_KEYBOARD_LEAST, 1.0),
+            soft_keyboard_height(1194.0, 0.0, 1194.0 - SOFT_KEYBOARD_LEAST, false),
             Some(SOFT_KEYBOARD_LEAST)
         );
         // A zoom is no keyboard.
-        assert_eq!(soft_keyboard_height(1194.0, 300.0, 597.0, 2.0), None);
+        assert_eq!(soft_keyboard_height(1194.0, 300.0, 597.0, true), None);
     }
 
     #[test]
