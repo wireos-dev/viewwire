@@ -26,6 +26,10 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
   the typing on its line, and redo then leaves both the list and the
   Markdown: make the list one step of the browser's undo, which gives
   back what was typed, as in Apple Notes. (P2)
+- [ ] Decide whether a wheel settles a gesture value with snap points on
+  one of them once it stops turning, as a paged scroll view does on a
+  Mac: it now rests between them, as a drag would before its release,
+  and the app hears that value as the end of a gesture. (P2)
 - [x] Hover, reported as movement while no pointer is down. (P2)
 - [ ] Cursor shape. (P2)
 - [x] Every pointer button, the buttons held, and the modifiers on

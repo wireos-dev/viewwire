@@ -183,3 +183,115 @@ fn random_transactions_apply_whole_or_not_at_all() {
     let often = TRANSACTIONS / 10;
     assert!(applied > often && rejected > often, "{applied} {rejected}");
 }
+
+/// How long after a release every value has come to rest: past the
+/// longest spring, `SPRING_MAX_MS`, the longest transition picked below,
+/// and a coast at the slowest deceleration the protocol allows, with
+/// room to spare.
+const AT_REST_MS: f64 = 60_000.0;
+
+/// A gesture value on layer 1, from x = 10 to x = 90 in its coordinates,
+/// with a random way of moving.
+fn random_gesture(random: &mut Random) -> v1::Operation {
+    let snap_points = [0.0, 0.25, 0.5, 1.0]
+        .into_iter()
+        .filter(|_| random.chance(40))
+        .collect();
+    let tap = if random.chance(50) {
+        v1::set_gesture_value::Tap::NextSnapPoint
+    } else {
+        v1::set_gesture_value::Tap::Nearest
+    };
+    v1::Operation {
+        kind: Some(Kind::SetGestureValue(v1::SetGestureValue {
+            layer_id: 1,
+            axis: v1::set_gesture_value::Axis::X.into(),
+            start: 10.0,
+            end: 90.0,
+            value: random.below(5) as f32 / 4.0,
+            relative: random.chance(50),
+            snap_points,
+            tap: tap.into(),
+            transition_ms: [0, 150][random.below(2) as usize],
+            deceleration_rate: [0.0, 0.95, 0.998][random.below(3) as usize],
+            wheel: random.chance(50),
+            rubber_band: [0.0, 40.0][random.below(2) as usize],
+            ..Default::default()
+        })),
+    }
+}
+
+/// Where the value on layer 1 is shown at `now`, and whether it moves.
+fn shown(scene: &Scene, now: f64) -> (f32, bool) {
+    let gesture = scene.layers[&1].gesture.as_ref().expect("a gesture value");
+    (gesture.shown(now), gesture.is_moving(now))
+}
+
+/// Drags, taps, flicks, cancels, and wheel turns, from a fixed seed: the
+/// value the app last hears is always one from 0 to 1, a snap point if
+/// there are any, and where the value comes to rest.
+#[test]
+fn a_gesture_value_rests_where_the_app_was_told() {
+    /// Picked: many gestures of every way of moving, in well under a
+    /// second.
+    const GESTURES: usize = 1_500;
+    let mut random = Random(0x9e57_0e5d);
+    let mut scene = Scene::new();
+    scene
+        .apply(
+            &tx(vec![
+                set_layer(1, rect(10.0, 10.0, 200.0, 100.0), None),
+                set_root(1),
+            ]),
+            0.0,
+        )
+        .unwrap();
+    let mut now = 0.0;
+    for case in 0..GESTURES {
+        let gesture = random_gesture(&mut random);
+        scene.apply(&tx(vec![gesture.clone()]), now).unwrap();
+        scene.take_gesture_events();
+        let Some(Kind::SetGestureValue(op)) = &gesture.kind else {
+            unreachable!()
+        };
+        let wheeled = op.wheel && random.chance(30);
+        if wheeled {
+            let delta = random.below(200) as f32 - 100.0;
+            scene.wheel(Some(1), (delta, 0.0), now);
+        } else {
+            let mut x = 10.0 + random.below(200) as f32;
+            scene.pointer(PointerPhase::Down, 1, Some(1), (x, 50.0), now);
+            for _ in 0..random.below(6) {
+                now += random.below(40) as f64;
+                // Now and then far beyond either end, onto a rubber band.
+                x += random.below(400) as f32 - 200.0;
+                scene.pointer(PointerPhase::Move, 1, None, (x, 50.0), now);
+            }
+            now += random.below(40) as f64;
+            let phase = [PointerPhase::Up, PointerPhase::Cancel][random.below(2) as usize];
+            scene.pointer(phase, 1, None, (x, 50.0), now);
+        }
+        let events = scene.take_gesture_events();
+        let why = format!("case {case}: {op:?}, {events:?}");
+        for event in &events {
+            assert!((0.0..=1.0).contains(&event.value), "{why}");
+        }
+        let (told, rests) = match events.last() {
+            Some(last) => {
+                assert_eq!(last.phase, GesturePhase::Ended, "{why}");
+                (last.value, shown(&scene, now + AT_REST_MS))
+            }
+            // A wheel that moved nothing, at an end.
+            None => continue,
+        };
+        assert!(!rests.1, "{why}: still moving");
+        assert!((rests.0 - told).abs() < 1e-3, "{why}: rests at {}", rests.0);
+        // A wheel moves a value as a drag does, and rests between snap
+        // points, as the protocol says; whether it should settle on one is
+        // in TODO.md.
+        if !op.snap_points.is_empty() && !wheeled {
+            assert!(op.snap_points.contains(&told), "{why}");
+        }
+        now += AT_REST_MS;
+    }
+}
