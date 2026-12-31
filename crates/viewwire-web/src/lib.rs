@@ -492,14 +492,18 @@ impl WebDisplay {
             return;
         }
         let Some((pointer, start_x, start_y)) = self.tap.take() else {
+            viewport_probe::note("tap: a release with no press");
             return;
         };
-        if pointer != event.pointer_id() || (x - start_x).hypot(y - start_y) > onscreen::TAP_SLOP {
+        let moved = (x - start_x).hypot(y - start_y);
+        if pointer != event.pointer_id() || moved > onscreen::TAP_SLOP {
+            viewport_probe::note(&format!("tap: none, moved {moved:.0} px"));
             return;
         }
         let (x, y) = self.renderer.to_logical(event.offset_x(), event.offset_y());
         let layer = self.scene.hit_test(x, y, now());
         let wants_keys = self.scene.takes_keys_at(layer);
+        viewport_probe::note(&format!("tap: layer {layer:?} takes keys: {wants_keys}"));
         if event.pointer_type() == "touch" {
             // Done in the `touchend` that comes after this event.
             self.tap_decision = Some(wants_keys);
@@ -519,15 +523,17 @@ impl WebDisplay {
     }
 
     /// Does what the tap that just ended decided, in the handler of its
-    /// `touchend`, and says whether it gave the control the focus.
-    fn touch_ended(&mut self) -> bool {
+    /// `touchend`.
+    fn touch_ended(&mut self) {
         match self.tap_decision.take() {
-            Some(wants_keys) => {
-                self.apply_tap(wants_keys);
-                wants_keys
-            }
-            None => false,
+            Some(wants_keys) => self.apply_tap(wants_keys),
+            None => viewport_probe::note("touchend: no tap decided"),
         }
+    }
+
+    /// Whether the hidden control for the on-screen keyboard has the focus.
+    fn keys_focused(&self) -> bool {
+        self.onscreen.is_focused()
     }
 
     fn send_viewport(&self) {
@@ -1196,20 +1202,31 @@ fn listen_for_pointers(
     // `pointerup` decided whether it should: see `tap_decision`.
     let on_touch_end = {
         let display = display.clone();
-        Closure::<dyn FnMut(web_sys::Event)>::new(move |event: web_sys::Event| {
-            // The tap's default action, the mouse events and the click
-            // that WebKit sends after it, is cancelled once the control
-            // has the focus: on an iPad, in Chrome, the control lost the
-            // focus 40 ms after the canvas was made smaller for the
-            // keyboard, with no element taking it, and the keyboard went
-            // away, as the viewport diagnostic showed.
-            if display.borrow_mut().touch_ended() {
-                event.prevent_default();
-            }
+        Closure::<dyn FnMut(web_sys::Event)>::new(move |_event: web_sys::Event| {
+            display.borrow_mut().touch_ended();
         })
     };
     canvas.add_event_listener_with_callback("touchend", on_touch_end.as_ref().unchecked_ref())?;
     on_touch_end.forget();
+    // The `mousedown` that WebKit sends after a tap moves the focus to the
+    // canvas, which takes none, and so takes it from the control for the
+    // on-screen keyboard: on an iPad, in Chrome, the control lost the
+    // focus 40 ms after the canvas was made smaller for the keyboard, to
+    // no element, and the keyboard went away, as the viewport diagnostic
+    // showed. Its default is cancelled while the control has the focus.
+    // Not the `touchend`'s: cancelling it cancels the tap, and iPadOS then
+    // often leaves the keyboard down for the focus that the tap gave.
+    let on_mouse_down = {
+        let display = display.clone();
+        Closure::<dyn FnMut(MouseEvent)>::new(move |event: MouseEvent| {
+            if display.borrow().keys_focused() {
+                viewport_probe::note("mousedown: kept the control's focus");
+                event.prevent_default();
+            }
+        })
+    };
+    canvas.add_event_listener_with_callback("mousedown", on_mouse_down.as_ref().unchecked_ref())?;
+    on_mouse_down.forget();
     let on_cancel = {
         let display = display.clone();
         Closure::<dyn FnMut(PointerEvent)>::new(move |event: PointerEvent| {

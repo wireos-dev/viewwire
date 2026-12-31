@@ -103,4 +103,7 @@ It adds these lines:
   `resize` and `scroll`, `orientationchange`, `focusin` and `focusout`
   with the element and the other element of the change, what the display
   did itself, such as `display: focus input` or `display: blur input`
-  and why, and each change of the canvas's limit.
+  and why, each change of the canvas's limit, and for each tap with a
+  finger whether it was a tap and on a layer that takes keys (`tap:`),
+  a `touchend` with no tap decided, and a `mousedown` whose default was
+  cancelled to keep the hidden control's focus.

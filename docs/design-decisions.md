@@ -2275,10 +2275,12 @@ terminal's cursor line, at the bottom, is under the keyboard.
   - In Chrome, 1210 by 696 with a keyboard that left 197, the control
     lost the focus 40 ms after the canvas was made smaller, to no other
     element and not by the display, and the keyboard went away. The
-    `touchend` that gives the control the focus now cancels its default
-    action, the mouse events and the click that WebKit sends after a
-    tap, and the control is fixed to the window, where the canvas's
-    layout cannot move it.
+    `mousedown` that WebKit sends after a tap, which would move the
+    focus to the canvas, now has its default cancelled while the control
+    has the focus, and the control is fixed to the window, where the
+    canvas's layout cannot move it. Cancelling the `touchend`'s default
+    instead, which was tried first, kept the keyboard up but often left
+    it down after a tap: iPadOS then took several taps to show it.
 
 ## 35. An animation that repeats forever can play in step with the display's clock
 

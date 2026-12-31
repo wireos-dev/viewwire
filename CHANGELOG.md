@@ -98,9 +98,11 @@ a one-line summary.
   brought up in a web app on the home screen whose page Safari zooms,
   and the keyboard stays up in Chrome: a page zoom, whose visual
   viewport is as wide as the page, is no longer taken for a pinch, and
-  the tap that brings the keyboard up cancels the mouse events and the
-  click after it, which took the focus from the hidden control in
-  Chrome once the canvas was made smaller (design decision 34).
+  the `mousedown` after the tap that brings the keyboard up no longer
+  takes the focus from the hidden control, which it did in Chrome once
+  the canvas was made smaller. One tap brings the keyboard up: cancelling
+  the tap's `touchend` instead left it down for several taps (design
+  decision 34).
 - Rich text that read back from its Markdown as something else now
   survives: italic text that turns bold too, which lost its bold; a
   dashed item whose text starts with `[ ] ` or `[x] `, which became a
