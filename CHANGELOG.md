@@ -29,6 +29,9 @@ a one-line summary.
 - `ShineLabel`, a label whose letters let a band of colors through every
   `SHINE_PERIOD_MS`, at the moments every band of light sweeps;
   `sweepTextShine` slides one through the text of a widget's own layer.
+- `shineDelayMs` of a glossy `Button`, and of its JSX: how long after
+  every band of light's moment the band of its glass crosses it, so that
+  it follows other bands on the screen.
 - `TextField.accent`, the color of what a text field draws to show a
   state, such as a checked checklist item's box; Apple's systemBlue if
   the app sets none. The TypeScript library's text field takes it as

@@ -62,6 +62,11 @@ export interface ButtonOptions<Msg> {
    * Set when the button is made: a later view cannot change it. False if
    * left out. */
   readonly gloss?: boolean;
+  /** How long after the moment every band of light sweeps (see `Shine`)
+   * the band of a glossy button's glass crosses it, a whole number of
+   * milliseconds, so that it follows other bands on the screen. Set
+   * when the button is made. 0 if left out. */
+  readonly shineDelayMs?: number;
 }
 
 /** Gives the layer the pressed background as a look. */
@@ -89,6 +94,7 @@ export class Button<Msg> implements WidgetView<Msg> {
    * list of its own so that none differs from a message of `undefined`. */
   readonly onTap: readonly [] | readonly [message: Msg];
   readonly gloss: boolean;
+  readonly shineDelayMs: number;
   private readonly press = new Press();
   /** The glass, once a glossy button is mounted. */
   glass: Gloss | undefined;
@@ -114,6 +120,7 @@ export class Button<Msg> implements WidgetView<Msg> {
     }
     this.onTap = "onTap" in options ? [options.onTap as Msg] : [];
     this.gloss = options.gloss ?? false;
+    this.shineDelayMs = options.shineDelayMs ?? 0;
   }
 
   /** The layer that shows the text and the background: the root layer
@@ -138,7 +145,8 @@ export class Button<Msg> implements WidgetView<Msg> {
     const content = { text: this.content, textColor: text };
     const { cornerRadius } = this;
     if (this.gloss) {
-      const options = { color: background, cornerRadius };
+      const { shineDelayMs } = this;
+      const options = { color: background, cornerRadius, shineDelayMs };
       this.glass = new Gloss(ui, options, [0, 0], layer);
     }
     const surface = this.surface(layer);
@@ -203,10 +211,11 @@ export class Button<Msg> implements WidgetView<Msg> {
   }
 
   makeWidget(): Button<Msg> {
-    const { font, padding, cornerRadius, gloss } = this;
+    const { font, padding, cornerRadius, gloss, shineDelayMs } = this;
     const [onTap] = this.onTap;
     const sends = this.onTap.length > 0 ? { onTap } : {};
-    const options = { font, padding, cornerRadius, gloss, ...sends };
+    const glass = { gloss, shineDelayMs };
+    const options = { font, padding, cornerRadius, ...glass, ...sends };
     return new Button(this.text, this.style, options);
   }
 

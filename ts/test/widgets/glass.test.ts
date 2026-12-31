@@ -12,6 +12,7 @@ import {
   Gloss,
   Label,
   SHINE_PERIOD_MS,
+  SHINE_SWEEP_MS,
   type SceneGraphApp,
   Sizing,
   Stack,
@@ -151,6 +152,35 @@ test("a glossy button shows its text on a face under glass", () => {
   }
   bench.tap(400, 300);
   expect(sent).toEqual(["go"]);
+});
+
+test("a glossy button's band crosses it after its delay", () => {
+  const delayed = (shineDelayMs?: number): App<Msg> => ({
+    view: (): View<Msg> =>
+      element(new Stack(), {
+        sizing: Sizing.FILL,
+        children: element(
+          new Button<Msg>("+", STYLE, { gloss: true, shineDelayMs }),
+          { sizing: Sizing.fixed(40, 40) },
+        ),
+      }),
+    update: () => {},
+  });
+  /** Where the band is across the button at `time`. */
+  const band = (bench: Bench, time: number): number => {
+    bench.now = time;
+    const [shine] = bench
+      .draw()
+      .filter((one) => one.blend === "add" && one.stops === 5);
+    return shine?.shape?.start?.[0] ?? NaN;
+  };
+  const DELAY_MS = 800;
+  const at = SHINE_SWEEP_MS / 2;
+  const prompt = new Bench(delayed());
+  const later = new Bench(delayed(DELAY_MS));
+  expect(band(later, DELAY_MS + at)).toBeCloseTo(band(prompt, at), 3);
+  // Before its delay it is out of sight, past the button's right side.
+  expect(band(later, at)).toBeGreaterThan(1);
 });
 
 test("a pointer over a glossy button lights its glass", () => {

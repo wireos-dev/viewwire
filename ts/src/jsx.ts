@@ -140,6 +140,9 @@ export interface ButtonProps<Msg> extends Placement {
   readonly onTap?: Msg;
   /** Puts the button under glass; at most one button on a screen. */
   readonly gloss?: boolean;
+  /** How long after every band of light's moment the glass's band
+   * crosses the button. */
+  readonly shineDelayMs?: number;
   readonly children?: string | number | (string | number)[];
 }
 export interface ToggleProps<Msg> extends Placement {
@@ -205,9 +208,9 @@ export function Label(props: LabelProps): View<never> {
 }
 
 export function Button<Msg>(props: ButtonProps<Msg>): View<Msg> {
-  const { font, padding, cornerRadius, gloss } = props;
+  const { font, padding, cornerRadius, gloss, shineDelayMs } = props;
   const options = {
-    ...definedOnly({ font, padding, cornerRadius, gloss }),
+    ...definedOnly({ font, padding, cornerRadius, gloss, shineDelayMs }),
     ...("onTap" in props ? { onTap: props.onTap as Msg } : {}),
   };
   const text = textOf(props.text, props.children);

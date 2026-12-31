@@ -264,6 +264,7 @@ a style that names a corner radius wins over it.
 | `cornerRadius` | The radius of the corners; `BUTTON_CORNER_RADIUS`, 8, and 0 for square corners |
 | `onTap` | The message to send; if omitted, the button sends none |
 | `gloss` | Whether the button is under glass, a [gloss](#gloss) in its background color; `false`. At most one button on a screen. Set when the button is made |
+| `shineDelayMs` | How long after every band's moment the glass's band crosses a glossy button, so that it follows other bands on the screen; 0. Set when the button is made |
 | Sends | The `onTap` message, when a press is released over it |
 | `animate` | New colors change with the view's transition; without it, with the button's own of 150 ms |
 | Editor | `ButtonMut`: `setText(text)`, `setFont(font)`, `setPadding(padding)`, `setCornerRadius(radius)`, `setStyle(style)`, `animateStyle(style, transition)`, `setOnTap(message)`, `clearOnTap()` |
