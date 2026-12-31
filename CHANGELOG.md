@@ -9,6 +9,14 @@ a one-line summary.
 
 ## [Unreleased]
 
+## [0.9.1] - 2027-01-01
+
+Text can be filled with a gradient, and a band of light plays in step
+with every other; the display tells an app when a soft keyboard is
+shown, and on an iPad the canvas ends above it; a wheel settles a value
+on a snap point; a checklist item's box is drawn as Apple Notes draws
+it.
+
 ### Added
 
 - A viewport diagnostic in the web display's debug overlay, off by
@@ -1341,7 +1349,8 @@ First version: the protocol, a viewer core, and a WebGL web viewer.
   WebSocket, reconnecting when the connection drops.
 - `viewwire-demo-server`: serves the viewer and runs an animation demo.
 
-[Unreleased]: https://github.com/wireos-dev/viewwire/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/wireos-dev/viewwire/compare/v0.9.1...HEAD
+[0.9.1]: https://github.com/wireos-dev/viewwire/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/wireos-dev/viewwire/compare/v0.8.2...v0.9.0
 [0.8.2]: https://github.com/wireos-dev/viewwire/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/wireos-dev/viewwire/compare/v0.8.0...v0.8.1
