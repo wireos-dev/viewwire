@@ -9,6 +9,11 @@ a one-line summary.
 
 ## [Unreleased]
 
+## [0.9.2] - 2027-01-01
+
+The display tells an app how far a pointer may move and still tap, and
+keeps its input thresholds in one module.
+
 ### Added
 
 - The display says how far a pointer may move and still be a tap:
@@ -1368,7 +1373,8 @@ First version: the protocol, a viewer core, and a WebGL web viewer.
   WebSocket, reconnecting when the connection drops.
 - `viewwire-demo-server`: serves the viewer and runs an animation demo.
 
-[Unreleased]: https://github.com/wireos-dev/viewwire/compare/v0.9.1...HEAD
+[Unreleased]: https://github.com/wireos-dev/viewwire/compare/v0.9.2...HEAD
+[0.9.2]: https://github.com/wireos-dev/viewwire/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/wireos-dev/viewwire/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/wireos-dev/viewwire/compare/v0.8.2...v0.9.0
 [0.8.2]: https://github.com/wireos-dev/viewwire/compare/v0.8.1...v0.8.2
