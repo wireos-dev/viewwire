@@ -428,6 +428,31 @@ test("reads where the user is, and leaves out what the display does not know", (
   expect(() => region({ firstDayOfWeek: 8 })).toThrow("first day");
 });
 
+test("reads how far a pointer may move and still tap, if the display says", () => {
+  const slops = (value: object) => {
+    let seen: object | undefined;
+    const app: SceneGraphApp = {
+      start(ui) {
+        seen = ui.capabilities?.tapSlops;
+      },
+    };
+    const session = new Session(app);
+    const body = { screenPixelsPerLogicalPixel: 2, ...value };
+    session.handleMessage(encode({ case: "capabilities", value: body }));
+    session.start();
+    return seen;
+  };
+  expect(slops({ tapSlop: 4, touchTapSlop: 10 })).toEqual({
+    tapSlop: 4,
+    touchTapSlop: 10,
+  });
+  // A display older than the fields.
+  expect(slops({})).toEqual({});
+  expect(() => slops({ tapSlop: 0 })).toThrow("tap slop");
+  expect(() => slops({ touchTapSlop: 65 })).toThrow("touch tap slop");
+  expect(() => slops({ touchTapSlop: Number.NaN })).toThrow("touch tap slop");
+});
+
 test("drops capabilities that break a limit", () => {
   const [session, log] = measuring();
   session.start();

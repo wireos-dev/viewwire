@@ -1483,6 +1483,8 @@ the viewport by the time they arrive, and then hears them as a change.
 | `locale` | The user's preferred locale, a BCP 47 tag such as `zh-TW`, or empty |
 | `first_day_of_week` | The first day of the week where the user is, numbered as in ISO 8601, 1 Monday to 7 Sunday, or 0 |
 | `hour_cycle` | `HOUR_CYCLE_12` or `HOUR_CYCLE_24`, the clock the user reads the time of day on, or `HOUR_CYCLE_UNSPECIFIED` |
+| `tap_slop` | How far, in logical pixels, a pointer of any kind may move between going down and up and still be a tap to the display, or absent; see below |
+| `touch_tap_slop` | How far, in logical pixels, a finger or a pen may move and still be a tap, which brings up the soft keyboard, or absent; see below |
 
 The time zone and the locale are at most 64 bytes, the zone of ASCII
 letters, digits, `/`, `_`, `+`, and `-`, the locale of ASCII letters,
@@ -1493,6 +1495,22 @@ web display reads them from `Intl`: the options that
 resolved locale from `Intl.Locale`, which some browsers do not give. A
 calendar shows days and times with them, as the user's own device would;
 the app's server may be in another zone.
+
+**Tap slops.** The display tells a tap from a drag by how far the
+pointer moved, and an app that tells them apart too should draw the
+line where the display does, or a press the display takes for a tap
+also drags something in the app
+([design decision 39](design-decisions.md#39-the-display-says-how-far-a-pointer-may-move-and-still-tap)).
+`tap_slop` is the distance for any pointer, below which a press does
+not drag a gesture value; the web display sends 4. `touch_tap_slop` is
+the distance for a finger or a pen, below which a tap brings up the
+soft keyboard where keys go; the web display keeps it as 10 CSS pixels
+and sends it in logical pixels, so a change of the page's zoom sends
+the capabilities again. A pointer event does not say what kind of
+pointer it is, so an app that must not drag on what may be a finger's
+tap, as a terminal that selects by dragging, waits for the larger. Each
+is greater than 0 and at most 64, and absent on a display older than
+it, where the app keeps its own number.
 
 **Features.** The protocol as it was when `Capabilities` was added is
 the baseline, which every display that sends them supports. What was

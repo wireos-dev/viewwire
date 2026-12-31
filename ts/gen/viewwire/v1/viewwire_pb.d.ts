@@ -2250,6 +2250,33 @@ export declare type Capabilities = Message<"viewwire.v1.Capabilities"> & {
    * @generated from field: viewwire.v1.Capabilities.HourCycle hour_cycle = 9;
    */
   hourCycle: Capabilities_HourCycle;
+
+  /**
+   * How far, in logical pixels, a pointer of any kind may move between
+   * going down and up and still be a tap to the display: a press on a
+   * gesture value's handle that moves no farther does not drag it, and a
+   * scroll view's content keeps its press. Absent on a display older than
+   * this field; the app then keeps its own number. Greater than 0 and at
+   * most 64 if present.
+   *
+   * @generated from field: optional float tap_slop = 10;
+   */
+  tapSlop?: number | undefined;
+
+  /**
+   * How far, in logical pixels, a finger or a pen may move between going
+   * down and up and still be a tap to the display, which brings up its
+   * soft keyboard where keys go; a longer move is a drag, such as one
+   * that scrolls. An app that does not want a press the display takes
+   * for a tap to act as a drag, as a terminal that selects text by
+   * dragging, moves at least this far before it drags; PointerEvent does
+   * not say which kind of pointer it is. Absent if the display tells
+   * touches from other pointers apart no differently, and on a display
+   * older than this field. Greater than 0 and at most 64 if present.
+   *
+   * @generated from field: optional float touch_tap_slop = 11;
+   */
+  touchTapSlop?: number | undefined;
 };
 
 /**

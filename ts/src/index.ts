@@ -25,6 +25,7 @@ export {
   type FontMetrics,
   type Region,
   type ShortcutModifier,
+  type TapSlops,
   capabilitiesError,
   textSizeError,
 } from "./capabilities.ts";

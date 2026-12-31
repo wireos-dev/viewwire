@@ -2575,3 +2575,79 @@ of when a wheel stops, or of a trackpad's fingers lifting.
   changes, and ends, as a drag's, instead of as gestures that begin and
   end at once.
 - A display calls `Scene::settle_wheels` every frame.
+
+## 39. The display says how far a pointer may move and still tap
+
+**Decided:** 2027-01-01 by the owner.
+
+### Context
+
+The display tells a tap from a drag by how far the pointer moves
+between going down and up: 4 logical pixels for a press on a gesture
+value's handle ([decision 13](#13-toggles-are-relative-gesture-values-with-snap-points-and-taps)),
+and, in the web display, 10 CSS pixels for a finger's tap that brings up
+the soft keyboard. Apps draw the same line for themselves: the
+TypeScript SDK's `Drag` and scroll view at 4, and the Terminal of
+WireOS, which selects text by dragging, at 10, copied from the web
+display so that a light tap that brings up the keyboard selects
+nothing, and again for a drag of its row of keys. Each number was kept
+in its own file, with nothing to say that they must agree; a display
+that changed its own would leave the apps behind, and a press it took
+for a tap would also drag in the app.
+
+### Decision
+
+- The thresholds that tell one kind of input from another, the slops of
+  a tap, the window of a fling's speed and its least speed, and how long
+  a wheel must rest before it settles, are kept in one module of the
+  display, `viewwire_display::input_thresholds`, each with where its
+  number comes from. The web display uses it too.
+- `Capabilities` gains two optional fields, in logical pixels:
+  `tap_slop`, how far any pointer may move and still be a tap, and
+  `touch_tap_slop`, how far a finger or a pen may, whose tap brings up
+  the soft keyboard. Each is greater than 0 and at most 64. The web
+  display sends 4 and 10 CSS pixels in logical pixels.
+- An app that needs either reads it from the capabilities and keeps its
+  own number only as the fallback for a display that does not send it.
+  The Rust SDK gives them as `Capabilities::tap_slop` and
+  `touch_tap_slop`, the TypeScript one as `capabilities.tapSlops`, and
+  the C library of linux-ports as `vw_tap_slop` and `vw_touch_tap_slop`.
+- The TypeScript SDK's widgets, which have no capabilities at hand when
+  a pointer moves, keep the display's `TAP_SLOP` in
+  `ts/src/input-thresholds.ts`, and a test pins that it agrees with the
+  Rust.
+
+### Rationale
+
+- One place for a number that several programs must agree on, and the
+  display, which draws the line first, is that place: an app that asks
+  for it cannot drift from it.
+- Capabilities, not a constant of the protocol: a display on another
+  platform may tell taps apart differently, as a platform's own slop
+  differs (Android's is 8 density-independent pixels, in
+  `ViewConfiguration`), and the web display's touch slop is in CSS
+  pixels, which are not logical pixels on every screen.
+- Two fields, not one per kind of pointer in each pointer event: the
+  display has these two lines today, and a pointer event does not say
+  what kind of pointer it is. An app that cannot tell waits for the
+  larger before it drags, which is what the Terminal did with its copy.
+- Optional, so that an app on an older display keeps working with its
+  own number.
+
+### Alternatives considered
+
+| Alternative | Why not |
+|---|---|
+| Each app keeps its own copy, with a comment that names the display's | What was done; nothing catches a change on one side |
+| A constant in the protocol's schema | Fixes every display to one number, in one unit, for good |
+| The kind of pointer in every `PointerEvent`, and one slop for each | More than the apps need now, and every event pays for it |
+| One slop, the larger | Loses the line at which the display's own drags begin, which a scroll view's content needs |
+
+### Consequences
+
+- An app that drags on its own reads the capabilities, and needs a
+  fallback for a display that sends none.
+- On a screen where a CSS pixel is not a logical pixel, such as a
+  desktop's at the default scale, the Terminal's line for a finger moves
+  with the web display's, from 10 logical pixels to what 10 CSS pixels
+  are there.

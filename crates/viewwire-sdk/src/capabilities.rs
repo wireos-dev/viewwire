@@ -46,6 +46,14 @@ pub struct Capabilities {
     /// Whether the user reads time on a clock of 12 hours or of 24, if
     /// the display knows it.
     pub hour_cycle: Option<HourCycle>,
+    /// How far, in logical pixels, a pointer may move between going down
+    /// and up and still be a tap to the display, if it says.
+    pub tap_slop: Option<f32>,
+    /// How far, in logical pixels, a finger or a pen may move and still
+    /// be a tap to the display, which brings up its soft keyboard, if it
+    /// tells touches apart. An app that does not want such a tap to act
+    /// as a drag moves at least this far before it drags.
+    pub touch_tap_slop: Option<f32>,
 }
 
 /// A clock of 12 hours or of 24.
@@ -117,6 +125,8 @@ impl Capabilities {
                 Ok(v1::capabilities::HourCycle::HourCycle24) => Some(HourCycle::TwentyFour),
                 _ => None,
             },
+            tap_slop: message.tap_slop,
+            touch_tap_slop: message.touch_tap_slop,
         }
     }
 
@@ -136,6 +146,8 @@ impl Capabilities {
                 Some(HourCycle::TwentyFour) => v1::capabilities::HourCycle::HourCycle24,
             }
             .into(),
+            tap_slop: self.tap_slop,
+            touch_tap_slop: self.touch_tap_slop,
         }
     }
 }
@@ -162,6 +174,8 @@ mod tests {
             locale: None,
             first_day_of_week: None,
             hour_cycle: None,
+            tap_slop: Some(4.0),
+            touch_tap_slop: Some(10.0),
         };
         assert!(capabilities.has(feature::KEYS));
         assert!(!capabilities.has(feature::FIXED_PITCH_TEXT));

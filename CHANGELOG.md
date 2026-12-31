@@ -9,6 +9,17 @@ a one-line summary.
 
 ## [Unreleased]
 
+### Added
+
+- The display says how far a pointer may move and still be a tap:
+  `Capabilities.tap_slop` for any pointer, 4 logical pixels in the web
+  display, and `Capabilities.touch_tap_slop` for a finger or a pen, whose
+  tap brings up the soft keyboard, 10 CSS pixels in logical pixels, so
+  that an app that drags on its own draws the line where the display
+  does. The Rust SDK gives them as `Capabilities::tap_slop` and
+  `touch_tap_slop`, the TypeScript one as `capabilities.tapSlops`
+  (design decision 39).
+
 ## [0.9.1] - 2027-01-01
 
 Text can be filled with a gradient, and a band of light plays in step

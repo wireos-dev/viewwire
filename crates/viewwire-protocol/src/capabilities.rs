@@ -47,6 +47,12 @@ pub const MAX_PIXELS_PER_INCH: f32 = 10_000.0;
 pub const MAX_EMS: f32 = 16.0;
 /// The most bytes of `time_zone` and of `locale`.
 pub const MAX_NAME_BYTES: usize = 64;
+/// The largest `tap_slop` and `touch_tap_slop`, in logical pixels.
+/// Picked: several times any slop a platform uses, such as Android's
+/// touch slop of 8 density-independent pixels (`ViewConfiguration`), so
+/// that a display that scales them is not refused, and small enough
+/// that a press across a control is never a tap.
+pub const MAX_TAP_SLOP: f32 = 64.0;
 
 /// What is wrong with `capabilities`, if they break a limit of the
 /// protocol. The answer names the field, so that it can be logged.
@@ -90,6 +96,16 @@ pub fn invalid(capabilities: &Capabilities) -> Option<&'static str> {
     }
     if capabilities.first_day_of_week > 7 {
         return Some("capability first day of the week");
+    }
+    if let Some(slop) = capabilities.tap_slop
+        && !within(slop, MAX_TAP_SLOP)
+    {
+        return Some("capability tap slop");
+    }
+    if let Some(slop) = capabilities.touch_tap_slop
+        && !within(slop, MAX_TAP_SLOP)
+    {
+        return Some("capability touch tap slop");
     }
     capabilities.fonts.iter().find_map(invalid_font)
 }
@@ -168,6 +184,8 @@ mod tests {
             locale: "zh-Hant-TW".into(),
             first_day_of_week: 7,
             hour_cycle: HourCycle::HourCycle12.into(),
+            tap_slop: Some(4.0),
+            touch_tap_slop: Some(10.0),
         }
     }
 
@@ -180,10 +198,17 @@ mod tests {
         let decoded = Capabilities::decode(sent.encode_to_vec().as_slice()).unwrap();
         assert_eq!(decoded, sent);
         assert_eq!(invalid(&decoded), None);
-        // An unknown density stays unknown, not 0.
-        let unknown = capabilities().encode_to_vec();
+        // An unknown density stays unknown, not 0, and so do slops that
+        // an older display does not send.
+        let unknown = Capabilities {
+            tap_slop: None,
+            touch_tap_slop: None,
+            ..capabilities()
+        }
+        .encode_to_vec();
         let decoded = Capabilities::decode(unknown.as_slice()).unwrap();
         assert_eq!(decoded.screen_pixels_per_inch, None);
+        assert_eq!((decoded.tap_slop, decoded.touch_tap_slop), (None, None));
         assert_eq!(invalid(&decoded), None);
     }
 
@@ -234,6 +259,15 @@ mod tests {
         let week = Some("capability first day of the week");
         assert_eq!(with(&|c| c.first_day_of_week = 8), week);
         assert_eq!(with(&|c| c.first_day_of_week = 0), None);
+        let tap = Some("capability tap slop");
+        assert_eq!(with(&|c| c.tap_slop = Some(0.0)), tap);
+        assert_eq!(with(&|c| c.tap_slop = Some(f32::NAN)), tap);
+        assert_eq!(with(&|c| c.tap_slop = Some(64.5)), tap);
+        assert_eq!(with(&|c| c.tap_slop = Some(MAX_TAP_SLOP)), None);
+        let touch = Some("capability touch tap slop");
+        assert_eq!(with(&|c| c.touch_tap_slop = Some(-10.0)), touch);
+        assert_eq!(with(&|c| c.touch_tap_slop = Some(f32::INFINITY)), touch);
+        assert_eq!(with(&|c| c.touch_tap_slop = Some(0.5)), None);
     }
 
     #[test]

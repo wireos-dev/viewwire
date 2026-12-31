@@ -51,6 +51,9 @@ export const MAX_PIXELS_PER_INCH = 10_000;
 export const MAX_EMS = 16;
 /** The most bytes of a time zone's name and of a locale's tag. */
 export const MAX_NAME_BYTES = 64;
+/** The largest tap slop, in logical pixels: the Rust protocol crate's
+ * `MAX_TAP_SLOP`. */
+export const MAX_TAP_SLOP = 64;
 /** The largest width, height, or baseline of a text size. */
 export const MAX_TEXT_SIZE = 1e6;
 
@@ -89,6 +92,19 @@ export interface Region {
   readonly hourCycle?: 12 | 24;
 }
 
+/** How far a pointer may move and still be a tap to the display, in
+ * logical pixels, as far as it says. An app that needs the number reads
+ * it here and falls back on `TAP_SLOP` or `TOUCH_TAP_SLOP`. */
+export interface TapSlops {
+  /** For any pointer: a press that moves no farther does not drag a
+   * gesture value, and a scroll view's content keeps it. */
+  readonly tapSlop?: number;
+  /** For a finger or a pen, whose tap brings up the soft keyboard. An
+   * app that does not want such a tap to act as a drag moves at least
+   * this far before it drags; a pointer event does not say its kind. */
+  readonly touchTapSlop?: number;
+}
+
 /** What the display is and has, validated. A display that sends none is
  * older than this message: `SceneProxy.capabilities` is then
  * `undefined`, and the app assumes no feature. */
@@ -112,6 +128,9 @@ export class Capabilities {
     /** Where the user is; what the display does not know is
      * undefined. */
     readonly region: Region = {},
+    /** How far a pointer may move and still be a tap; what the display
+     * does not say is undefined. */
+    readonly tapSlops: TapSlops = {},
   ) {}
 
   /** Whether the display has the feature named `name`. */
@@ -161,6 +180,12 @@ export class Capabilities {
         ? "meta"
         : "control",
       regionOf(message),
+      {
+        ...(message.tapSlop === undefined ? {} : { tapSlop: message.tapSlop }),
+        ...(message.touchTapSlop === undefined
+          ? {}
+          : { touchTapSlop: message.touchTapSlop }),
+      },
     );
   }
 }
@@ -253,6 +278,13 @@ export function capabilitiesError(
   }
   if (capabilities.firstDayOfWeek > 7) {
     return "capability first day of the week";
+  }
+  const { tapSlop, touchTapSlop } = capabilities;
+  if (tapSlop !== undefined && !within(tapSlop, MAX_TAP_SLOP)) {
+    return "capability tap slop";
+  }
+  if (touchTapSlop !== undefined && !within(touchTapSlop, MAX_TAP_SLOP)) {
+    return "capability touch tap slop";
   }
   for (const font of fonts) {
     const error = fontError(font);
