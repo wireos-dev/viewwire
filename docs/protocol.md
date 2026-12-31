@@ -1298,6 +1298,22 @@ as keys, so that an app's shortcuts work while a field has the focus.
 The shortcuts of rich text that the display handles itself, below, are
 never sent as keys either.
 
+**Keys while the focus moves.** A press elsewhere takes the platform's
+focus from a control at once, and the app answers it a round trip
+later, often by focusing the field again, as Notes does when a tool of
+its toolbar is tapped. Keys typed in between are not lost: after a
+press the web display holds those that type text, and Enter,
+Backspace, and Delete, while no layer but a text field may take them,
+until the app sends a `SetKeyboardFocus`, and then types them, in
+order, where the focus landed: into a field's control after the
+commands that came with the focus, or to a layer as `KeyEvent`s. A
+control that takes the platform's focus, as when the user presses it,
+counts as the answer. Keys held when nothing is focused within five
+seconds, or two round trips on a slower connection, are dropped. A
+focus answers every press before it, since the display cannot tell
+which one the app answered: keys typed between two tools tapped before
+the first is answered come before the second tool's command.
+
 **The control is above every layer.** The scene graph cannot draw over
 it: a layer drawn over a text field does not cover the field's text,
 and a field is shown only where it is visible at all. The display clips

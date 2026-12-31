@@ -5,7 +5,7 @@
 //! methods, clipboard, spell checking, and soft keyboard; the display
 //! reports what changed.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -18,6 +18,7 @@ use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
 use web_sys::{Document, Element, EventTarget, HtmlElement, HtmlInputElement, HtmlTextAreaElement};
 
+use crate::held::HeldKey;
 use crate::rich;
 use crate::shortcuts::{self, Held, Shortcut};
 use crate::unfocused::Unfocused;
@@ -64,6 +65,11 @@ struct Control {
     saved: rich::Saved,
     /// A rich text field's selection drawn while it has not the focus.
     unfocused: Option<Rc<Unfocused>>,
+    /// A rich text field's list items before a paragraph is started.
+    items: rich::Items,
+    /// Whether keys held while the focus moved are being typed into the
+    /// control, which does what typing them does after each itself.
+    replaying: Rc<Cell<bool>>,
     _listeners: Vec<Listener>,
     /// Listeners on the document, removed with the control.
     document_listeners: Vec<(&'static str, Listener)>,
@@ -238,6 +244,51 @@ impl Fields {
         }
     }
 
+    /// Whether field `id`'s control has the browser's focus.
+    pub fn has_focus(&self, id: u32) -> bool {
+        let active = self.document.active_element();
+        self.controls
+            .get(&id)
+            .is_some_and(|control| active.as_ref() == Some(control.element.as_ref()))
+    }
+
+    /// Types `keys` into field `id`'s control, which has the focus, as
+    /// the browser types them, with its editing commands: they were held
+    /// while the focus moved (see [`crate::held`]). Enter in a single
+    /// line submits it.
+    pub fn type_keys(&self, id: u32, keys: &[HeldKey]) {
+        let Some(control) = self.controls.get(&id) else {
+            return;
+        };
+        let kind = control.field.kind;
+        control.replaying.set(true);
+        for key in keys {
+            if !key.text.is_empty() {
+                rich::insert_text(&self.document, &key.text);
+                if kind == TextFieldKind::Rich && key.text == " " {
+                    rich::auto_list(&self.document, &control.element, &control.saved);
+                }
+                continue;
+            }
+            match key.key.as_str() {
+                "Enter" if kind == TextFieldKind::SingleLine => {
+                    self.events.borrow_mut().push(FieldEvent::Submitted(id));
+                }
+                "Enter" => {
+                    let paragraph = kind == TextFieldKind::Rich;
+                    if paragraph {
+                        rich::keep_items(&control.element, &control.items);
+                    }
+                    rich::insert_break(&self.document, paragraph);
+                }
+                "Backspace" => rich::delete(&self.document, false),
+                "Delete" => rich::delete(&self.document, true),
+                _ => {}
+            }
+        }
+        control.replaying.set(false);
+    }
+
     /// The text and selection of field `id`'s control.
     pub fn state(&self, id: u32) -> Option<FieldState> {
         let control = self.controls.get(&id)?;
@@ -358,9 +409,12 @@ impl Fields {
         }
         let mut document_listeners = Vec::new();
         let mut unfocused = None;
+        let items = rich::Items::default();
+        let replaying = Rc::new(Cell::new(false));
         if field.kind == TextFieldKind::Rich {
             let drawn = Rc::new(Unfocused::new(&self.document, &wrapper)?);
-            self.listen_rich(id, &element, &saved, &drawn, &mut listeners)?;
+            let shared = (&items, &replaying);
+            self.listen_rich(id, &element, &saved, &drawn, shared, &mut listeners)?;
             unfocused = Some(drawn);
             // The document hears every change of the selection, a field
             // none of them.
@@ -381,6 +435,8 @@ impl Fields {
             shown: None,
             saved,
             unfocused,
+            items,
+            replaying,
             _listeners: listeners,
             document_listeners,
         })
@@ -399,6 +455,7 @@ impl Fields {
         element: &HtmlElement,
         saved: &rich::Saved,
         unfocused: &Rc<Unfocused>,
+        (items, replaying): (&rich::Items, &Rc<Cell<bool>>),
         listeners: &mut Vec<Closure<dyn FnMut(web_sys::Event)>>,
     ) -> Result<(), JsValue> {
         let mut on = |name: &str, handler: Box<dyn FnMut(web_sys::Event)>| {
@@ -441,7 +498,7 @@ impl Fields {
                 Box::new(|event: web_sys::Event| event.prevent_default()),
             )?;
         }
-        let items = rich::Items::default();
+        let (items, replaying) = (items.clone(), replaying.clone());
         let (editor, kept) = (element.clone(), items.clone());
         on(
             "beforeinput",
@@ -462,7 +519,10 @@ impl Fields {
                             .dyn_ref::<web_sys::InputEvent>()
                             .and_then(web_sys::InputEvent::data)
                             .is_some_and(|data| data == " ");
-                        if space {
+                        // Keys typed from held ones make their lists
+                        // themselves: an editing command run inside the
+                        // input event of another is ignored.
+                        if space && !replaying.get() {
                             rich::auto_list(&document, &editor, &selection);
                         }
                     }

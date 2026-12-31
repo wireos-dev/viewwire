@@ -366,7 +366,10 @@ enum Exec {
     Indent,
     Outdent,
     InsertText,
+    InsertParagraph,
+    InsertLineBreak,
     Delete,
+    ForwardDelete,
 }
 
 impl Exec {
@@ -384,7 +387,10 @@ impl Exec {
             Exec::Indent => "indent",
             Exec::Outdent => "outdent",
             Exec::InsertText => "insertText",
+            Exec::InsertParagraph => "insertParagraph",
+            Exec::InsertLineBreak => "insertLineBreak",
             Exec::Delete => "delete",
+            Exec::ForwardDelete => "forwardDelete",
         }
     }
 }
@@ -413,6 +419,36 @@ fn exec(document: &Document, command: Exec, value: &str) {
 /// Inserts `text` at the selection, as text, as typing it would.
 pub fn insert_text(document: &Document, text: &str) {
     exec(document, Exec::InsertText, text);
+}
+
+/// Starts a paragraph at the selection, as Enter does in a rich text
+/// field, or a line, as it does in a `<textarea>`, in the control that
+/// has the focus. The browser fires no `beforeinput` for it, so a rich
+/// text field's caller keeps its list items first (see [`keep_items`]).
+pub fn insert_break(document: &Document, paragraph: bool) {
+    exec(
+        document,
+        if paragraph {
+            Exec::InsertParagraph
+        } else {
+            Exec::InsertLineBreak
+        },
+        "",
+    );
+}
+
+/// Deletes backward, as Backspace does, or forward, as Delete does, in
+/// the control that has the focus.
+pub fn delete(document: &Document, forward: bool) {
+    exec(
+        document,
+        if forward {
+            Exec::ForwardDelete
+        } else {
+            Exec::Delete
+        },
+        "",
+    );
 }
 
 /// Applies `command` to `element` at its selection, or at the selection

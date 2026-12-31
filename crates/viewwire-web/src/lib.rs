@@ -22,6 +22,7 @@ mod build;
 mod debug;
 mod fields;
 mod fonts;
+mod held;
 mod keys;
 mod locale;
 mod markdown;
@@ -56,6 +57,7 @@ use web_sys::{
 use debug::{DebugInfo, FrameCounter, Traffic};
 use fields::{FieldEvent, Fields};
 use fonts::Fonts;
+use held::{HeldKey, HeldKeys};
 use moves::{Modifiers, Move, PendingMoves};
 use onscreen::{OnScreenKeyboard, TypedKey};
 use presses::{Presses, buttons_from_web};
@@ -133,6 +135,7 @@ async fn run() -> Result<(), JsValue> {
         onscreen: OnScreenKeyboard::new(&document, &canvas)?,
         tap: None,
         tap_decision: None,
+        held: HeldKeys::default(),
         canvas: canvas.clone(),
     }));
     {
@@ -191,6 +194,9 @@ struct WebDisplay {
     /// the keyboard up for a focus given in the handler of a touch event,
     /// and a `pointerup` was not enough on an iPad.
     tap_decision: Option<bool>,
+    /// Keys typed after a press while no layer takes them, until the app
+    /// focuses one (see [`held`]).
+    held: HeldKeys,
     canvas: HtmlCanvasElement,
 }
 
@@ -210,14 +216,20 @@ impl WebDisplay {
                 // since the last frame. The app's request for the focus
                 // came after, and must not be undone at the next frame by
                 // the blur: the scene hears of the blur first.
-                if transaction.operations.iter().any(|operation| {
+                let focuses = transaction.operations.iter().any(|operation| {
                     matches!(operation.kind, Some(operation::Kind::SetKeyboardFocus(_)))
-                }) {
+                });
+                if focuses {
                     self.send_field_events();
                 }
                 match self.scene.apply(&transaction, now()) {
                     Ok(()) => self.dirty = true,
                     Err(error) => warn(&format!("rejected transaction: {error}")),
+                }
+                // The app's answer to the presses: the keys typed since
+                // follow the commands that came with it (see `held`).
+                if focuses {
+                    self.held.answered();
                 }
             }
             // A pong for no ping that waits is ignored.
@@ -281,13 +293,21 @@ impl WebDisplay {
     ///
     /// What was typed is never logged, here or where the message is sent.
     fn key(&mut self, phase: key_event::Phase, event: &KeyboardEvent) -> bool {
+        // Keys held while the focus moved come before this one, if the
+        // focus landed on a layer; a field's control has them at the
+        // next frame, and this one after them.
+        self.deliver_held(false);
+        if self.hold(phase, event) {
+            return true;
+        }
+        let field_kind = self.fields.kind_of(event.target().as_ref());
         // Before the event is read at all.
         if self.scene.keyboard_focus().is_none() {
             return false;
         }
         let key = event.key();
         let (control, meta) = (event.ctrl_key(), event.meta_key());
-        if let Some(kind) = self.fields.kind_of(event.target().as_ref()) {
+        if let Some(kind) = field_kind {
             use viewwire_protocol::v1::capabilities::ShortcutModifier;
             let shortcut = match self.shortcut_modifier {
                 ShortcutModifier::Meta => meta,
@@ -331,6 +351,93 @@ impl WebDisplay {
         };
         self.send_field_changes();
         self.send(display_to_app::Body::Key(message))
+    }
+
+    /// Holds a key that types or edits text, typed after a press that
+    /// the app has not answered with a focus yet, behind keys held that
+    /// wait for the focus to land, or before a field's control takes the
+    /// focus the app gave it, while no layer but a text field may take
+    /// it. Its release is swallowed too. Returns whether the key was
+    /// held.
+    ///
+    /// What was typed is never logged.
+    fn hold(&mut self, phase: key_event::Phase, event: &KeyboardEvent) -> bool {
+        if event.is_composing() || self.onscreen.is(event.target().as_ref()) {
+            return false;
+        }
+        let focus = self.scene.keyboard_focus();
+        let field = focus.filter(|&id| self.scene.text_field(id).is_some());
+        if focus.is_some() && field.is_none() {
+            return false;
+        }
+        // A field the app has focused whose control the next frame will
+        // focus: the keys wait for it too, behind those held.
+        let landing = field.is_some_and(|id| !self.fields.has_focus(id));
+        let now = now();
+        if !(self.held.holding(now) || landing && self.held.within(now)) {
+            return false;
+        }
+        let key = event.key();
+        let (control, alt, meta) = (event.ctrl_key(), event.alt_key(), event.meta_key());
+        let text = keys::text(&key, control, meta, event.get_modifier_state("AltGraph"));
+        if !held::holds(&key, text, control, alt, meta) {
+            return false;
+        }
+        if phase == key_event::Phase::Down {
+            self.held.hold(HeldKey {
+                text: text.to_owned(),
+                key,
+                code: event.code(),
+                shift: event.shift_key(),
+            });
+        }
+        true
+    }
+
+    /// Types the keys held while the focus moved where it landed: to a
+    /// layer that takes keys, each down and up, or, if `into_fields`,
+    /// into a text field's control that has the browser's focus. That is
+    /// only once the frame has focused it and run the commands that came
+    /// with the focus: before, WebKit may still call a control focused
+    /// whose selection a press took away, and the keys would go nowhere.
+    fn deliver_held(&mut self, into_fields: bool) {
+        if !self.held.ready() {
+            return;
+        }
+        let Some(id) = self.scene.keyboard_focus() else {
+            return;
+        };
+        if self.scene.text_field(id).is_some() {
+            if into_fields && self.fields.has_focus(id) {
+                let keys = self.held.take();
+                self.fields.type_keys(id, &keys);
+            }
+            return;
+        }
+        let keys = self.held.take();
+        self.send_field_changes();
+        for held in keys {
+            for phase in [key_event::Phase::Down, key_event::Phase::Up] {
+                let down = phase == key_event::Phase::Down;
+                let message = KeyMessage {
+                    phase: phase.into(),
+                    // The scene fills in the focused layer.
+                    layer_id: 0,
+                    code: held.code.clone(),
+                    key: held.key.clone(),
+                    shift: held.shift,
+                    text: if down {
+                        held.text.clone()
+                    } else {
+                        String::new()
+                    },
+                    ..Default::default()
+                };
+                if let Some(message) = self.scene.key_event(message) {
+                    self.send(display_to_app::Body::Key(message));
+                }
+            }
+        }
     }
 
     /// Sends the keys for what was typed into the on-screen keyboard's
@@ -494,6 +601,16 @@ impl WebDisplay {
             // The press is the canvas's, which takes no focus of the
             // browser's: a control would keep it.
             self.fields.blur();
+        }
+        // The app may answer the press, or its release, by focusing a
+        // layer: keys typed until it does wait for it.
+        let now = now();
+        let round_trip = self.round_trips.round_trip(now).map(|trip| trip.median);
+        let hold_ms = held::hold_for(round_trip);
+        if presses.iter().any(|press| press.is_primary() && press.down) {
+            self.held.press(now, hold_ms);
+        } else {
+            self.held.extend(now, hold_ms);
         }
         for press in &presses {
             let phase = match (press.is_primary(), press.down) {
@@ -747,6 +864,15 @@ impl WebDisplay {
         self.send_wheels();
         self.send_text_sizes();
         let fields_moved = self.send_field_events();
+        // Keys held too long are dropped; a layer that takes keys and is
+        // no text field has them at once, and a field's control once it
+        // is placed and focused, below.
+        if self.held.holding(now()) {
+            self.deliver_held(false);
+            if self.held.ready() {
+                self.dirty = true;
+            }
+        }
         // The keyboard goes away when no layer takes keys any more, and a
         // text field's control takes the focus on its own.
         let focus = self.scene.keyboard_focus();
@@ -804,6 +930,7 @@ impl WebDisplay {
         for (id, command) in self.scene.take_text_field_commands() {
             self.fields.command(id, command);
         }
+        self.deliver_held(true);
     }
 
     /// Sends what the controls did since the last frame: a change at most
@@ -822,6 +949,9 @@ impl WebDisplay {
                 }
                 FieldEvent::Focused(id) => {
                     self.scene.focus_text_field(id);
+                    // The focus landed, by the app's request or the
+                    // user's press on the control: the keys held go there.
+                    self.held.answered();
                     (id, text_field_event::Kind::Focus)
                 }
                 FieldEvent::Blurred(id) => {

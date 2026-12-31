@@ -76,6 +76,12 @@ a one-line summary.
 
 ### Fixed
 
+- Keys typed right after a press that takes the focus from a text
+  field, before the app gives it back, are no longer lost: tapping
+  Bold in Notes and typing on dropped the first letter, and an Enter
+  typed before a heading's command arrived joined the lines. The web
+  display holds such keys and types them, in order, into what the app
+  focuses next, after the commands that came with the focus.
 - A text field inside a clipping layer, such as one in a scrolled view,
   takes a tap. Its clip's CSS transform dropped z, which left it
   with no inverse, and a browser hit-tests nothing through such a
