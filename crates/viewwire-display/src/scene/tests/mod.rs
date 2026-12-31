@@ -13,6 +13,7 @@ mod gestures;
 mod keys;
 mod looks;
 mod pointer;
+mod random;
 mod space;
 mod text_fields;
 mod text_gradients;
