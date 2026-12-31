@@ -9,6 +9,15 @@ a one-line summary.
 
 ## [Unreleased]
 
+### Changed
+
+- While a tap where keys go has brought up the on-screen keyboard, the
+  web display's drawing area ends above the keyboard, where the visual
+  viewport ends, and the app is sent the smaller viewport, so that a
+  terminal keeps its cursor line in view on an iPad; the area fills
+  the page again when the keyboard goes away. Safari on iOS draws its
+  keyboard over the page and shrinks only the visual viewport.
+
 ## [0.9.0] - 2026-12-31
 
 Keys typed while the focus moves after a press are typed where it lands;

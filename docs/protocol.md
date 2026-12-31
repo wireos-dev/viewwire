@@ -1218,6 +1218,16 @@ deletion Backspace. The app sees no composition while it is in
 progress
 ([open question 11](open-questions.md#11-how-does-text-from-an-input-method-editor-reach-the-app)).
 
+While that control has the focus, the drawing area ends above the soft
+keyboard, where the browser's visual viewport ends, and the display
+sends the smaller `Viewport`, so that the app lays itself out in what
+the user sees, as a terminal keeps its cursor line in view; once the
+keyboard goes away, the drawing area fills the page again and the
+display sends that `Viewport`
+([design decision 34](design-decisions.md#34-the-drawing-area-ends-above-the-soft-keyboard-that-keys-brought-up)).
+A text field is left to the browser, which scrolls the page to show its
+control.
+
 #### Design notes
 
 - **Keys are named as the web names them.** The W3C names are a

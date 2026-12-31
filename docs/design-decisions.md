@@ -2192,3 +2192,66 @@ what a user of an app in the cloud feels first.
 - Through WireOS, the round trip ends at the launcher service, so it
   measures the network, the server's relay, and the service's event
   loop, not an app behind it.
+
+## 34. The drawing area ends above the soft keyboard that keys brought up
+
+**Decided:** 2026-12-31, for the open item of keeping the Terminal's
+cursor line above an iPad's on-screen keyboard.
+
+### Context
+
+A tap on a layer that takes keys and is no text field focuses the web
+display's hidden control, which brings up the soft keyboard (see
+[protocol.md](protocol.md#keys)). Safari on iOS draws the keyboard over
+the page and shrinks only the visual viewport; the layout viewport,
+which the canvas fills, keeps its size, and no setting asks otherwise:
+Chrome on Android's `interactive-widget=resizes-content` is not
+supported in WebKit
+([Chrome's article](https://developer.chrome.com/blog/viewport-resize-behavior),
+[WebKit bug 230225](https://bugs.webkit.org/show_bug.cgi?id=230225)).
+For a real form control Safari scrolls the page to show it, but the
+hidden control sits at the canvas's top left, so nothing moves, and a
+terminal's cursor line, at the bottom, is under the keyboard.
+
+### Decision
+
+- While the hidden control has the focus, the web display limits the
+  canvas's height to where the visual viewport ends, read from
+  `window.visualViewport` on each frame, and so sends the app a smaller
+  `Viewport`. When the control loses the focus, or the keyboard goes
+  away and the visual viewport grows back, the canvas fills the page
+  again. A zoomed page, where the visual viewport is smaller for
+  another reason, is left as it is.
+- The protocol does not change: `Viewport` was already the size of the
+  drawing area, and the display decides what that area is.
+- A text field's control is left to the browser, which scrolls it into
+  view itself.
+
+### Rationale
+
+- Every app that takes keys gets it without a line of its own: it lays
+  itself out for the new viewport as for any resize. A terminal has
+  fewer rows and keeps its cursor line on the screen, as a native
+  terminal does when the keyboard shows, and the shell redraws for the
+  new size.
+- Native platforms do the same: iOS apps move their content above the
+  keyboard's frame, and Android resizes a window for the keyboard by
+  default.
+
+### Alternatives considered
+
+| Alternative | Why not |
+|---|---|
+| Place the hidden control at the app's caret, which the app reports, so that Safari scrolls it into view | A new message every app with a caret must send; Safari pans the whole page, moving the top of the scene, the bar included, off the screen, and how far it pans is Safari's, which a page cannot rely on |
+| Report the keyboard's height to the app, as an inset, and let it lay out around it | A protocol change, and every app would need code for it, where a smaller viewport works for all of them already |
+| `interactive-widget=resizes-content` in the page's viewport tag | Not supported in Safari, where the problem is |
+
+### Consequences
+
+- An app is resized each time the keyboard comes up and goes away;
+  what it draws under the keyboard is not seen in the meantime.
+- Safari updates the visual viewport at the end of the keyboard's
+  animation, so the canvas follows then, not while the keyboard slides.
+- Whether a real iPad behaves as Chromium with a visual viewport made
+  smaller does, which `scripts/test-onscreen-keyboard.py` in WireOS
+  checks, is for a person to see on the device.
