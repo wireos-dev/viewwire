@@ -3,8 +3,8 @@
 ## Which renderer is drawing
 
 The web display renders with WebGPU when it can, and with WebGL 2 otherwise
-(see [design decision 4](design-decisions.md)). The debug overlay in the
-bottom right corner of the page shows which one draws. When it is WebGL 2,
+(see [design decision 4](design-decisions.md)). The debug overlay at the
+right of the page, halfway down, shows which one draws. When it is WebGL 2,
 the overlay also shows why WebGPU is not used, on a line that starts with
 `Not WebGPU:`. The browser console logs the same reason.
 
