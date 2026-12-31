@@ -2243,7 +2243,7 @@ terminal's cursor line, at the bottom, is under the keyboard.
 | Alternative | Why not |
 |---|---|
 | Place the hidden control at the app's caret, which the app reports, so that Safari scrolls it into view | A new message every app with a caret must send; Safari pans the whole page, moving the top of the scene, the bar included, off the screen, and how far it pans is Safari's, which a page cannot rely on |
-| Report the keyboard's height to the app, as an inset, and let it lay out around it | A protocol change, and every app would need code for it, where a smaller viewport works for all of them already |
+| Report the keyboard's height to the app, as an inset, and let it lay out around it | A protocol change, and every app would need code for it, where a smaller viewport works for all of them already. [Decision 37](#37-the-display-reports-when-a-soft-keyboard-is-shown-or-hidden-and-its-height) later reports whether a keyboard is up, and its height, as information an app may ignore, while the drawing area still ends above the keyboard as here |
 | `interactive-widget=resizes-content` in the page's viewport tag | Not supported in Safari, where the problem is |
 
 ### Consequences
@@ -2254,7 +2254,13 @@ terminal's cursor line, at the bottom, is under the keyboard.
   animation, so the canvas follows then, not while the keyboard slides.
 - Whether a real iPad behaves as Chromium with a visual viewport made
   smaller does, which `scripts/test-onscreen-keyboard.py` in WireOS
-  checks, is for a person to see on the device.
+  checks, is for a person to see on the device. On iPadOS 26 it did not
+  at first: in a tab of Chrome a tap brought the keyboard up and it went
+  away at once, and in Safari, as a web app on the home screen held
+  sideways, the Terminal's last line stayed under the keyboard. The web
+  display's viewport diagnostic
+  ([troubleshooting](troubleshooting.md#the-on-screen-keyboard-covers-the-app-or-goes-away-at-once))
+  was added to see what the browser reports there.
 
 ## 35. An animation that repeats forever can play in step with the display's clock
 
@@ -2372,3 +2378,96 @@ glyphs.
 - A text field's placeholder is drawn by the platform's control, not
   by a layer, so text that shimmers in place of a placeholder is a
   label that the app shows while the field is empty and not focused.
+
+## 37. The display reports when a soft keyboard is shown or hidden, and its height
+
+**Decided:** 2026-12-31 by the owner, for WireOS's Terminal, which draws
+a row of Esc, Ctrl, Alt, Tab, the arrows, and other keys above an iPad's
+or a phone's on-screen keyboard, as Termius does.
+
+### Context
+
+A soft keyboard has no Esc, Ctrl, Alt, Tab, or arrows, which a terminal
+cannot be used without. A terminal on iOS or Android shows a row of them
+above the keyboard, and only while the keyboard is up: with a physical
+keyboard, or on a desktop, the row would take a line of the screen for
+keys the user has already. The drawing area ends above the keyboard
+([decision 34](#34-the-drawing-area-ends-above-the-soft-keyboard-that-keys-brought-up)),
+but a smaller viewport does not say why it is smaller: a window made
+shorter looks the same to the app.
+
+### Decision
+
+- The display tells every app when a soft keyboard that it shows for
+  keys is shown or hidden: `Viewport` has `soft_keyboard`, set while one
+  is up just below the drawing area, and `soft_keyboard_height`, the
+  logical pixels of the screen it covers there, or 0 if the display
+  does not know. The display sends a `Viewport` each time either
+  changes, even if the size does not. An app that does not care ignores
+  both.
+- The web display sets them while its hidden control has the focus and
+  the visual viewport ends at least `SOFT_KEYBOARD_LEAST`, 120 CSS
+  pixels, above the bottom of the layout viewport: more than the bar
+  of shortcuts that iPadOS shows over the page with a physical keyboard
+  attached, and less than the smallest soft keyboard. The height is
+  what the visual viewport leaves of the layout viewport's bottom.
+- While a soft keyboard is up, a tap on the layer with the keyboard
+  focus leaves the control focused, rather than blurring and focusing
+  it again to bring a hidden keyboard back, so that keys an app draws
+  above the keyboard do not make it flicker.
+- Both SDKs give it with the viewport, as the keyboard's height or
+  none: `SceneProxy::soft_keyboard` in Rust, `ui.softKeyboard` in
+  TypeScript, and a change of it is a `viewport_changed`. A host
+  passes it on to an embedded app, which sees the display's.
+
+### Rationale
+
+- Only the display knows whether a keyboard is on the screen, and the
+  fields say only that, in the terms of the device, not of a terminal:
+  any app may use them, for a row of keys, a toolbar for formatting, or
+  nothing.
+- The app draws the row itself, so that the display stays free of any
+  one kind of app, and the keys are the app's to choose, encode, and
+  restyle; a terminal encodes Ctrl and the arrows for the modes its
+  program asked for, which the display cannot know.
+- In `Viewport`, not a message of its own: a keyboard shown or hidden
+  changes the drawing area in the same moment, so one message gives the
+  app the new size and the reason together, it lays itself out once,
+  and every host that passes viewports on, as WireOS's launcher service
+  does, passes the keyboard on with no code of its own.
+- The height is given for an app that wants to know how much of the
+  screen is covered, such as one that places a popup; the drawing area
+  already ends above the keyboard, so most apps need only whether.
+- Decision 34 rejected reporting the keyboard's height to the app, as
+  an inset that every app would have to lay out around. This is not
+  that inset: the drawing area still ends above the keyboard, so no app
+  needs code for it and an app that ignores the fields works as before.
+  What the fields add is why the viewport is smaller, which a terminal's
+  row of keys needs and a smaller viewport cannot say.
+
+### Alternatives considered
+
+| Alternative | Why not |
+|---|---|
+| The display draws the row of terminal keys, as a `<div>` over the keyboard | The keys of one kind of app in every display; the display does not know the terminal's modes, and an app that needs other keys could not change them |
+| A message of its own, `SoftKeyboard`, beside `Viewport` | Two messages for one change, which an app would lay itself out for twice, or would have to pair; every host would need code to pass it on |
+| The app guesses from the viewport's height | A window made shorter is not a keyboard, and a physical keyboard on an iPad would show the row for keys the user has |
+| A capability that the display has a soft keyboard | Whether a device has one does not say whether it is up; an iPad has one until a keyboard is attached |
+
+### Consequences
+
+- A display that predates the fields never sets them, and the app shows
+  no row: an app must work without them.
+- As in decision 34, only the keyboard that the hidden control for keys
+  brings up is reported, and only it makes the canvas smaller. A text
+  field's own control is left to the browser, which scrolls it into view;
+  its keyboard is not reported, and apps with text fields behave as
+  before.
+- The threshold is a guess at devices: a soft keyboard shorter than 120
+  CSS pixels, such as an iPad's keyboard made floating, which leaves the
+  visual viewport whole, is no keyboard to the app.
+- The height is Safari's visual viewport's: it is known once the
+  keyboard's animation ends, as decision 34's smaller canvas is.
+- An embedded app whose slot does not reach the bottom of the drawing
+  area is told of a keyboard that is not just below it; WireOS's open
+  app's slot reaches it.

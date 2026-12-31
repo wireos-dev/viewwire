@@ -19,6 +19,17 @@ a one-line summary.
   focus, blur, resize, and scroll events with their times, for a
   screenshot from a device whose keyboard covers the app
   ([troubleshooting](docs/troubleshooting.md#the-on-screen-keyboard-covers-the-app-or-goes-away-at-once)).
+- The display tells the app when a soft keyboard is shown or hidden:
+  `Viewport.soft_keyboard` says whether one that the display shows for
+  keys is up just below the drawing area, and
+  `Viewport.soft_keyboard_height` how many logical pixels it covers, so
+  that an app may draw the keys it lacks above it, as a terminal's Esc,
+  Ctrl, and arrows. The web display sets them while its hidden control
+  has the focus and the visual viewport ends well above the page; the
+  Rust SDK gives them as `SceneProxy::soft_keyboard`, the TypeScript
+  one as `ui.softKeyboard`, the keyboard's height or none, and a change
+  is a `viewport_changed` (design decision 37).
+
 - An animation that repeats forever can play in step with the display's
   clock, with `in_step` in the protocol, `inStep` in a TypeScript
   transition, and `Transition::in_step` in Rust: it is shown as though
@@ -47,6 +58,10 @@ a one-line summary.
 
 ### Changed
 
+- A tap on the layer with the keyboard focus, while the web display's
+  soft keyboard is up, leaves its hidden control focused, rather than
+  blurring and focusing it again, so that keys an app draws above the
+  keyboard do not make it go away and come back.
 - The band of light of `Gloss` plays in step with the display's clock,
   together with every other band: `shineDelayMs` is now how long after
   every band's moment it crosses, not after the tile was made, and a

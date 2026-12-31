@@ -528,7 +528,15 @@ impl WebDisplay {
 
     fn send_viewport(&self) {
         let (width, height) = self.renderer.logical_size();
-        self.send(display_to_app::Body::Viewport(Viewport { width, height }));
+        let keyboard = self.onscreen.soft_keyboard();
+        // The keyboard's height, in the logical pixels of the canvas.
+        let keyboard_height = keyboard.map_or(0.0, |css| self.renderer.to_logical(0.0, css).1);
+        self.send(display_to_app::Body::Viewport(Viewport {
+            width,
+            height,
+            soft_keyboard: keyboard.is_some(),
+            soft_keyboard_height: keyboard_height,
+        }));
     }
 
     /// Sends the display's capabilities if they differ from those last
@@ -856,10 +864,12 @@ impl WebDisplay {
 
     fn frame(&mut self) {
         let window = web_sys::window().expect("no window");
-        self.onscreen.fit_canvas(&window);
+        let keyboard_changed = self.onscreen.fit_canvas(&window);
         let resized = self.renderer.resize(window.device_pixel_ratio());
-        if resized {
+        if resized || keyboard_changed {
             self.send_viewport();
+        }
+        if resized {
             // The window may have moved to another screen, whose fonts
             // may differ.
             if self.send_capabilities() {

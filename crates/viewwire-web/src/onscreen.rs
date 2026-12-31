@@ -72,6 +72,31 @@ pub fn height_above_keyboard(
     Some((visual_top + visual_height - canvas_top).max(0.0))
 }
 
+/// CSS pixels by which the visual viewport must end above the bottom of
+/// the layout viewport for a soft keyboard to be taken as up. Picked
+/// between the bar of shortcuts that iPadOS shows over the page while a
+/// physical keyboard is attached, under 80 points high, and the smallest
+/// soft keyboard, an iPhone's in landscape, about 200 with its row of
+/// suggestions: a physical keyboard is no soft keyboard, and an app need
+/// not show keys that it has.
+pub const SOFT_KEYBOARD_LEAST: f64 = 120.0;
+
+/// The height in CSS pixels of a soft keyboard up below the visual
+/// viewport, at `visual_top` and `visual_height` high at `visual_scale`,
+/// in a layout viewport `layout_height` high: what the visual viewport
+/// leaves of the layout viewport's bottom, if it is at least
+/// [`SOFT_KEYBOARD_LEAST`], while the page is not zoomed; `None` if no
+/// keyboard is up.
+pub fn soft_keyboard_height(
+    layout_height: f64,
+    visual_top: f64,
+    visual_height: f64,
+    visual_scale: f64,
+) -> Option<f64> {
+    let covered = layout_height - (visual_top + visual_height);
+    (visual_scale <= ZOOMED_SCALE && covered >= SOFT_KEYBOARD_LEAST).then_some(covered)
+}
+
 /// A key to send the app for something typed into the control: its W3C
 /// `key` and `code` values, and the text it enters.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -157,6 +182,9 @@ pub struct OnScreenKeyboard {
     canvas: HtmlElement,
     /// The `max-height` last given the canvas, in CSS pixels, if any.
     canvas_limit: Option<f64>,
+    /// The height in CSS pixels of the soft keyboard that was up below
+    /// the canvas when it was last fitted, if one was.
+    soft_keyboard: Option<f64>,
 }
 
 /// The class of the control, which `display.css` styles.
@@ -191,6 +219,7 @@ impl OnScreenKeyboard {
             element,
             canvas: canvas.clone().dyn_into()?,
             canvas_limit: None,
+            soft_keyboard: None,
         })
     }
 
@@ -271,14 +300,19 @@ impl OnScreenKeyboard {
     /// keyboard if it is called in the handler of a tap. A control that
     /// has the focus already is blurred first: an iPad's key that hides
     /// the keyboard leaves the focus where it was, and only a focus given
-    /// again brings the keyboard back.
+    /// again brings the keyboard back. While a soft keyboard is up the
+    /// focus is left as it is, so that a tap on keys that an app draws
+    /// above the keyboard does not put it away and bring it back.
     pub fn focus(&self) {
-        crate::viewport_probe::note(if self.is_focused() {
-            "display: blur, focus input"
-        } else {
-            "display: focus input"
+        crate::viewport_probe::note(match (self.is_focused(), self.soft_keyboard.is_some()) {
+            (true, true) => "display: input keeps the focus, keyboard up",
+            (true, false) => "display: blur, focus input",
+            (false, _) => "display: focus input",
         });
         if self.is_focused() {
+            if self.soft_keyboard.is_some() {
+                return;
+            }
             let _ = self.element.blur();
         }
         let options = FocusOptions::new();
@@ -289,19 +323,34 @@ impl OnScreenKeyboard {
     /// Makes the canvas end above the on-screen keyboard while the control
     /// has the focus, and fill the page again once it has not, before the
     /// renderer measures the canvas for this frame. A browser without the
-    /// visual viewport API leaves the canvas as it is.
-    pub fn fit_canvas(&mut self, window: &Window) {
-        let limit = match window.visual_viewport() {
-            Some(visual) if self.is_focused() => height_above_keyboard(
-                self.canvas.get_bounding_client_rect().top(),
-                visual.offset_top(),
-                visual.height(),
-                visual.scale(),
-            ),
-            _ => None,
+    /// visual viewport API leaves the canvas as it is. Returns whether a
+    /// soft keyboard was shown, hidden, or resized since the last call,
+    /// which [`OnScreenKeyboard::soft_keyboard`] then says.
+    pub fn fit_canvas(&mut self, window: &Window) -> bool {
+        let (limit, soft_keyboard) = match window.visual_viewport() {
+            Some(visual) if self.is_focused() => {
+                let layout_height = window
+                    .inner_height()
+                    .ok()
+                    .and_then(|height| height.as_f64())
+                    .unwrap_or(0.0);
+                let (top, height, scale) = (visual.offset_top(), visual.height(), visual.scale());
+                (
+                    height_above_keyboard(
+                        self.canvas.get_bounding_client_rect().top(),
+                        top,
+                        height,
+                        scale,
+                    ),
+                    soft_keyboard_height(layout_height, top, height, scale),
+                )
+            }
+            _ => (None, None),
         };
+        let keyboard_changed = soft_keyboard != self.soft_keyboard;
+        self.soft_keyboard = soft_keyboard;
         if limit == self.canvas_limit {
-            return;
+            return keyboard_changed;
         }
         self.canvas_limit = limit;
         crate::viewport_probe::note(&format!("display: canvas limit {limit:?}"));
@@ -310,6 +359,15 @@ impl OnScreenKeyboard {
             Some(height) => style.set_property("max-height", &format!("{height}px")),
             None => style.remove_property("max-height").map(|_| ()),
         };
+        keyboard_changed
+    }
+
+    /// The height in CSS pixels of the soft keyboard up below the canvas,
+    /// as the last [`OnScreenKeyboard::fit_canvas`] found, if one is up:
+    /// the control has the focus, and the visual viewport ends well above
+    /// the page's bottom.
+    pub fn soft_keyboard(&self) -> Option<f64> {
+        self.soft_keyboard
     }
 
     /// The height the canvas is limited to for the keyboard, in CSS
@@ -360,6 +418,24 @@ mod tests {
             Some(794.0)
         );
         assert_eq!(height_above_keyboard(500.0, 0.0, 400.0, 1.0), Some(0.0));
+    }
+
+    #[test]
+    fn a_soft_keyboard_is_up_when_the_visual_viewport_ends_well_above_the_page() {
+        // The iPad Pro 11 above, with its keyboard of 400.
+        assert_eq!(soft_keyboard_height(1194.0, 0.0, 794.0, 1.0), Some(400.0));
+        // Safari scrolled the page for it: the keyboard is as high.
+        assert_eq!(soft_keyboard_height(1194.0, 100.0, 694.0, 1.0), Some(400.0));
+        // A physical keyboard, and iPadOS's bar of shortcuts over the
+        // page's bottom, 55 pixels high, a height picked for the test.
+        assert_eq!(soft_keyboard_height(1194.0, 0.0, 1194.0, 1.0), None);
+        assert_eq!(soft_keyboard_height(1194.0, 0.0, 1139.0, 1.0), None);
+        assert_eq!(
+            soft_keyboard_height(1194.0, 0.0, 1194.0 - SOFT_KEYBOARD_LEAST, 1.0),
+            Some(SOFT_KEYBOARD_LEAST)
+        );
+        // A zoom is no keyboard.
+        assert_eq!(soft_keyboard_height(1194.0, 300.0, 597.0, 2.0), None);
     }
 
     #[test]

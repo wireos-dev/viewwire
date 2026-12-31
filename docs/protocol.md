@@ -1019,7 +1019,9 @@ The display reports seven things to the app.
 **`Viewport`** is the size of the drawing area in logical pixels. The display
 sends it as the first message on every connection, so the app can lay out
 its first transaction for the right size, and again whenever the size
-changes.
+changes. It also says whether a soft keyboard is up just below the
+drawing area, and how high, and the display sends it again when one is
+shown or hidden; see [Keys](#keys).
 
 **`Capabilities`** say what the display is and has: the features it
 supports, its pixel density, and the metrics of its fonts. The display
@@ -1273,6 +1275,18 @@ the user sees, as a terminal keeps its cursor line in view; once the
 keyboard goes away, the drawing area fills the page again and the
 display sends that `Viewport`
 ([design decision 34](design-decisions.md#34-the-drawing-area-ends-above-the-soft-keyboard-that-keys-brought-up)).
+The display also tells the app when the soft keyboard is shown or
+hidden: `Viewport`'s `soft_keyboard` is set while it is up, that is,
+while the control has the focus and the visual viewport ends well above
+the page's bottom, by more than iPadOS's bar of shortcuts for a
+physical keyboard, and `soft_keyboard_height` is the logical pixels it
+covers below the drawing area, or 0 if the display does not know. The
+display sends a `Viewport` each time they change, even if the size
+does not. An app may ignore them, or draw at the bottom of its drawing
+area the keys that a soft keyboard lacks, as a terminal draws Esc,
+Ctrl, and the arrows; a tap on them, inside the layer with the keyboard
+focus, leaves the keyboard up
+([design decision 37](design-decisions.md#37-the-display-reports-when-a-soft-keyboard-is-shown-or-hidden-and-its-height)).
 A text field is left to the browser, which scrolls the page to show its
 control.
 
