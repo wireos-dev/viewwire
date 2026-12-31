@@ -728,9 +728,9 @@ pub fn toggle_check(target: &Element, client_x: f64) -> bool {
         .and_then(|window| window.get_computed_style(&item).ok().flatten())
         .and_then(|style| style.get_property_value("padding-left").ok())
         .and_then(|value| value.trim_end_matches("px").parse::<f64>().ok())
-        // Without a computed style, the item's padding in `display.css`,
-        // 1.6em, at a font of 15 CSS pixels.
-        .unwrap_or(24.0);
+        // Without a computed style, the item's padding in `display.css`
+        // without a touch screen, 1.9em, at a font of 15 CSS pixels.
+        .unwrap_or(28.5);
     // The padding is in the item's own CSS pixels, which the field's
     // transform scales on the screen (see fields::enlargement).
     let width = item.client_width() as f64;

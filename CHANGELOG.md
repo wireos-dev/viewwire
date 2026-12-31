@@ -31,6 +31,17 @@ a one-line summary.
   together with every other band: `shineDelayMs` is now how long after
   every band's moment it crosses, not after the tile was made, and a
   tile made again goes on where its band was.
+
+- A checklist item's box in a rich text field is drawn as Apple Notes
+  draws it, in every rich text field: a thin gray ring 1.3em wide, a
+  little taller than a capital, and, checked, a disc of the field's
+  accent with a white check beside gray text, instead of the characters
+  ○ and ◉ at the text's size. The ring is centered on the item's first
+  line, and the text of every line starts after it. On a touch screen
+  the place a tap checks an item is 2.75em wide and high, 44 pixels at
+  text of 16, the least touch target of Apple's Human Interface
+  Guidelines.
+
 - While a tap where keys go has brought up the on-screen keyboard, the
   web display's drawing area ends above the keyboard, where the visual
   viewport ends, and the app is sent the smaller viewport, so that a
