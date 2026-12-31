@@ -47,6 +47,9 @@ WebGPU and HDR.
   finger on the display, without a round trip
 - [Improving the widgets](widget-roadmap.md): what current UI frameworks
   suggest for the widgets, and what to do next, in order
+- [What a rich text field's commands do](rich-text-commands.md): each
+  block and style command on each kind of line, what the browser did
+  instead, and the matrix of combinations that tests it
 - [Security](security.md): what the display guarantees against a malicious
   app, and what is left to the app
 - [Performance](performance.md): budgets, measurements, and what scenes

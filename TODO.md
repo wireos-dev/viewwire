@@ -20,6 +20,15 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
   compositions without a text field. (P2)
 - [ ] Tell an app which styles a rich text field's selection has, so
   that a toolbar shows them. (P2)
+- [x] Every block command of a rich text field on every kind of line,
+  with a style across, keeps each line one block and draws what the
+  Markdown says ([what the commands do](docs/rich-text-commands.md)).
+  (P1)
+- [ ] Undo after a rich text command that split a block of several
+  lines or took a weight out of a heading: those are changes of the
+  page's own, outside the browser's undo history. Test and fix. (P2)
+- [ ] Decide what a heading and code do with a style and a list
+  ([open question 13](docs/open-questions.md#13-what-do-a-heading-and-code-do-with-a-style-and-a-list)). (P2)
 - [x] A checklist item made with Enter after a checked one starts
   unchecked. (P3)
 - [ ] In WebKit, undo after a list made from typed Markdown takes back

@@ -623,3 +623,46 @@ screen. How does an app say so?
 
 - [Open question 3](#3-how-does-the-protocol-express-wide-gamut-color):
   wide-gamut color, which would carry brightness the same way.
+
+## 13. What do a heading and code do with a style and a list?
+
+**Raised:** 2027-01-01
+
+### Question
+
+A rich text field follows Apple Notes, where a line is one block
+([what the commands do](rich-text-commands.md)), but its value is
+Markdown, which cannot say all that Apple Notes can. Three choices were
+made, and each could go another way.
+
+### What was chosen, and the alternatives
+
+1. **A list on a heading makes the line an item of body text.** The
+   checklist on a title line gives `- [ ] a`. Apple Notes shows Title,
+   Heading, Subheading, Body, Monospaced, and the lists as one choice of
+   a paragraph's style, so as far as is known it does the same; not
+   checked on a device for every combination. The alternative, an item
+   that keeps the heading's size, has no Markdown in this subset, and
+   CommonMark's `- # a` is a heading in a list, which no other editor of
+   the notes would draw as Notes does.
+2. **Bold does nothing in a heading, and bold kept from body text is
+   drawn as the heading is.** A heading is bold, and the browser's Bold
+   takes bold away from it with `font-weight: normal`, which Markdown
+   cannot say. Apple Notes lets a title be made normal weight.
+   Alternatives: draw headings at a weight under 600, which the
+   browsers' Bold does not take for bold, so that `**` in a heading
+   draws heavier and Bold toggles it, at the cost of headings lighter
+   than Apple's; or say "not bold" in the Markdown with HTML, as
+   underline does with `<u>`, which no other Markdown reader shows.
+3. **Code holds no style.** A style does nothing in code, and text made
+   monospaced loses its styles, since a fenced code block shows its
+   text as it is. Apple Notes keeps bold and italic in monospaced text.
+   Alternative: write a monospaced line as inline code, `` `a` `` with
+   `**` around parts, which keeps the styles but is no code block for
+   other Markdown readers, and loses the lines' indentation.
+
+### Related questions
+
+- [Open question 6](#6-how-does-the-display-show-editable-text): how
+  the display shows editable text, and whether a full editor is in
+  scope.

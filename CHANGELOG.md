@@ -33,6 +33,26 @@ keeps its input thresholds in one module.
   TypeScript SDK exports `TAP_SLOP` and `TOUCH_TAP_SLOP`, mirrored from
   it and pinned by a test; `DRAG_SLOP` is `TAP_SLOP`.
 
+### Fixed
+
+- A rich text field's commands keep each line one block, as Apple Notes
+  does, and what is drawn what its Markdown says
+  ([what the commands do](docs/rich-text-commands.md)). A list on a
+  heading or code makes the line an item of body text: the browser put
+  the list inside the heading, drawn as large and bold as it, after an
+  empty heading in the Markdown. A block on one line of several made a
+  heading or code at once is that line's alone: the browser nested the
+  block in the heading, drawn bold while its Markdown said body text,
+  and Bold could not take the bold away. A line break in a span the
+  browser makes is read as one. A list on lines of two lists of other
+  markers makes them all its items: WebKit took them out of the first.
+- A style does nothing in code, and text made monospaced loses its
+  styles, which the Markdown of code cannot hold: they were drawn and
+  lost when the note was opened again. Bold does nothing in a heading,
+  which is bold already: the browser set the text normal weight there,
+  which the Markdown cannot say. Bold kept from body text that becomes
+  a heading is drawn as the heading is, and shows again in body text.
+
 ## [0.9.1] - 2027-01-01
 
 Text can be filled with a gradient, and a band of light plays in step
