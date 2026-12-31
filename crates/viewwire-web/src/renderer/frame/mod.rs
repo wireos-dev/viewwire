@@ -96,8 +96,11 @@ const BLUR_REACH: f32 = 3.0;
 #[derive(Clone, Copy)]
 enum Kind {
     Fill,
-    /// Text clipped to the frame.
-    Text,
+    /// Text clipped to the frame, filled with its color, or with the
+    /// gradient whose stops are in `row` of the gradient table.
+    Text {
+        gradient: Option<(GradientShape, usize)>,
+    },
     /// A blurred rectangle, hidden under the frame.
     Shadow {
         rect: Rect,
@@ -365,10 +368,16 @@ impl Frame {
                     quad,
                     text,
                     color,
-                    gradient: _,
+                    gradient,
                     highlight,
                     blend,
-                } => self.push_text(quad, text, *color, highlight, *blend, texts),
+                } => {
+                    // Beyond the gradient table, the text keeps its color.
+                    let row = self.gradients.len() / GRADIENT_FLOATS;
+                    let gradient = gradient.as_ref().filter(|_| row < MAX_GRADIENTS);
+                    let fill = gradient.map(|gradient| (gradient, row));
+                    self.push_text(quad, text, *color, fill, highlight, *blend, texts);
+                }
                 DrawCommand::Image {
                     quad,
                     url,
@@ -738,11 +747,15 @@ impl Frame {
         }
     }
 
+    /// Adds a quad of text, in `color`, or filled with the gradient to be
+    /// put in `row` of the gradient table if there is one.
+    #[allow(clippy::too_many_arguments)]
     fn push_text(
         &mut self,
         quad: &Quad,
         text: &Text,
         color: Color,
+        gradient: Option<(&Gradient, usize)>,
         highlight: &Option<Highlight>,
         blend: BlendMode,
         texts: &mut impl TextSource,
@@ -788,11 +801,17 @@ impl Frame {
             y = ((ty + y) * scale).round() / scale - ty;
         }
 
+        if let Some((gradient, _)) = gradient {
+            push_gradient(&mut self.gradients, gradient);
+        }
+        let kind = Kind::Text {
+            gradient: gradient.map(|(gradient, row)| (gradient.shape, row)),
+        };
         let first = self.push_vertices(
             quad,
             [x, y, x + width, y + height],
             [0.0, 0.0, 1.0, 1.0],
-            Kind::Text,
+            kind,
             color,
             highlight,
         );
@@ -901,7 +920,19 @@ fn push_quad(
     // The rectangle, sigma, and kind as the shader sees them.
     let (rect, sigma, kind) = match kind {
         Kind::Fill => ([0.0; 4], 0.0, 0.0),
-        Kind::Text => ([0.0; 4], 0.0, 1.0),
+        Kind::Text { gradient: None } => ([0.0; 4], 0.0, 1.0),
+        Kind::Text {
+            gradient: Some((shape, row)),
+        } => match shape {
+            GradientShape::Linear { start, end } => {
+                ([start[0], start[1], end[0], end[1]], row as f32, 10.0)
+            }
+            GradientShape::Radial { center, radius } => (
+                [center[0], center[1], radius[0], radius[1]],
+                row as f32,
+                11.0,
+            ),
+        },
         Kind::Shadow { rect, sigma } => ([rect.x, rect.y, rect.width, rect.height], sigma, 2.0),
         Kind::Gradient { shape, row } => match shape {
             GradientShape::Linear { start, end } => {

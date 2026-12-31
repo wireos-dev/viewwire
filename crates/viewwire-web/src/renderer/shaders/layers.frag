@@ -51,7 +51,7 @@ vec4 gradient_color(float t) {
 // the line from start to end, or the distance from the center in units of
 // the ellipse's radii. Degenerate geometry gives 1.
 float gradient_parameter() {
-    if (v_kind == 3) {
+    if (v_kind == 3 || v_kind == 10) {
         vec2 start = v_rect.xy * v_box;
         vec2 along = v_rect.zw * v_box - start;
         float length_squared = dot(along, along);
@@ -280,7 +280,10 @@ void main() {
         // Premultiplied, tinted by the light and opacity.
         color = texture(u_texture, v_uv) * v_color;
         coverage = frame_coverage();
-    } else if (v_kind == 1) {
+    } else if (v_kind == 1 || v_kind == 10 || v_kind == 11) {
+        if (v_kind != 1) {
+            color = gradient_color(gradient_parameter());
+        }
         coverage = texture(u_texture, v_uv).a;
         if (v_corner_radius > 0.0) {
             coverage *= frame_coverage();

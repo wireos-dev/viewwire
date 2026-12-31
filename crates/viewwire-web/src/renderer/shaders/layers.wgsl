@@ -36,7 +36,9 @@ struct VertexInput {
     // the shadow's rectangle. z: the kind of quad, 0: fill, 1: text,
     // 2: shadow, 3: linear gradient, 4: radial gradient, 5: offscreen image
     // through a lens, 6: downloaded picture, 7: an image shrunk, 8: an image
-    // blurred along one axis, 9: a blurred backdrop.
+    // blurred along one axis, 9: a blurred backdrop, 10: text filled with a
+    // linear gradient, 11: text filled with a radial gradient.
+    // For text filled with a gradient, rect and x are the gradient's.
     @location(5) shape: vec3<f32>,
     @location(6) color: vec4<f32>,
     // The highlight: the vector toward the eye (not normalized), the unit
@@ -123,7 +125,7 @@ fn gradient_color(row: u32, t: f32) -> vec4<f32> {
 // line from start to end, or the distance from the center in units of the
 // ellipse's radii. Degenerate geometry gives 1.
 fn gradient_parameter(v: Varyings) -> f32 {
-    if (v.kind == 3u) {
+    if (v.kind == 3u || v.kind == 10u) {
         let start = v.rect.xy * v.frame_size;
         let along = v.rect.zw * v.frame_size - start;
         let length_squared = dot(along, along);
@@ -339,7 +341,10 @@ fn fragment_main(v: Varyings) -> @location(0) vec4<f32> {
         // Premultiplied, tinted by the light and opacity.
         color = texel * v.color;
         coverage = frame_coverage(v, dx, dy);
-    } else if (v.kind == 1u) {
+    } else if (v.kind == 1u || v.kind == 10u || v.kind == 11u) {
+        if (v.kind != 1u) {
+            color = gradient_color(u32(v.sigma + 0.5), gradient_parameter(v));
+        }
         coverage = texel.a;
         if (v.corner_radius > 0.0) {
             coverage *= frame_coverage(v, dx, dy);

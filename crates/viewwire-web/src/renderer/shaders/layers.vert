@@ -22,7 +22,9 @@ in vec4 a_rect;
 // of the frame and of the shadow's rectangle. z: the kind of quad, 0: fill,
 // 1: text, 2: shadow, 3: linear gradient, 4: radial gradient, 5: offscreen
 // image through a lens, 6: downloaded picture, 7: an image shrunk, 8: an
-// image blurred along one axis, 9: a blurred backdrop.
+// image blurred along one axis, 9: a blurred backdrop, 10: text filled with
+// a linear gradient, 11: text filled with a radial gradient. For text
+// filled with a gradient, a_rect and x are the gradient's.
 in vec3 a_shape;
 in vec4 a_color;
 // The highlight: the vector toward the eye (not normalized), the unit normal,

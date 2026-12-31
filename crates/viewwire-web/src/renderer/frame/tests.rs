@@ -233,6 +233,61 @@ fn text_is_placed_in_logical_pixels_and_snapped() {
 }
 
 #[test]
+fn text_filled_with_a_gradient_points_at_its_row() {
+    let stop = |position, red| v1::GradientStop {
+        position,
+        color: Some(v1::Color {
+            red,
+            green: 0.0,
+            blue: 0.0,
+            alpha: 1.0,
+        }),
+    };
+    let text = |gradient| v1::LayerProperties {
+        text: Some(v1::Text {
+            content: "Hi".to_owned(),
+            ..Default::default()
+        }),
+        text_gradient: gradient,
+        ..Default::default()
+    };
+    let linear = v1::Gradient {
+        shape: Some(v1::gradient::Shape::Linear(v1::LinearGradient {
+            start_x: -0.5,
+            start_y: 0.5,
+            end_x: 0.25,
+            end_y: 0.5,
+        })),
+        stops: vec![stop(0.0, 1.0), stop(1.0, 0.5)],
+    };
+    let radial = v1::Gradient {
+        shape: Some(v1::gradient::Shape::Radial(v1::RadialGradient {
+            center_x: 0.5,
+            center_y: 0.5,
+            radius_x: 0.5,
+            radius_y: 0.25,
+        })),
+        ..linear.clone()
+    };
+    let (frame, _) = frame_of(vec![text(None), text(Some(linear)), text(Some(radial))]);
+    // A row for each gradient, in the order the texts are drawn.
+    assert_eq!(frame.gradient_rows(), 2);
+    assert_eq!(&frame.gradients[8..12], &[1.0, 0.0, 0.0, 1.0]);
+    assert_eq!(&frame.gradients[12..16], &[0.5, 0.0, 0.0, 1.0]);
+    let quad = |n: usize| &frame.vertices[n * VERTICES_PER_QUAD * VERTEX_FLOATS..];
+    // Plain text is kind 1, its color in the vertices.
+    assert_eq!(quad(0)[15], 1.0);
+    // Linear (kind 10) and radial (kind 11) gradients carry their
+    // geometry and their row.
+    assert_eq!(&quad(1)[9..13], &[-0.5, 0.5, 0.25, 0.5]);
+    assert_eq!((quad(1)[13], quad(1)[15]), (0.0, 10.0));
+    assert_eq!(&quad(2)[9..13], &[0.5, 0.5, 0.5, 0.25]);
+    assert_eq!((quad(2)[13], quad(2)[15]), (1.0, 11.0));
+    // Each text is a batch of its own, with its texture.
+    assert_eq!(frame.screen_batches().len(), 3);
+}
+
+#[test]
 fn fixed_pitch_text_is_rasterized_apart_with_its_cells() {
     let text = |cell_width, cell_height| v1::LayerProperties {
         text: Some(v1::Text {
