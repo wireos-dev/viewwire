@@ -19,6 +19,14 @@ export interface Transition {
   /** Whether each play goes to the target and back, taking twice the
    * duration; the layer is left at the start value. */
   readonly autoreverse?: boolean;
+  /** For an animation that plays forever, whether it plays in step with
+   * the display's clock: as though it had started at the delay past the
+   * last time the clock read a whole multiple of its period, the
+   * duration, or twice that with `autoreverse`. Animations with the same
+   * period and delay then play together, whenever and by whichever app
+   * they were sent, and one sent again goes on from where it was. False
+   * by default. */
+  readonly inStep?: boolean;
 }
 
 /** The largest number of milliseconds or plays the protocol carries. */
@@ -61,7 +69,8 @@ export function sameTransition(
     (a.delayMs ?? 0) === (b.delayMs ?? 0) &&
     curve(a) === curve(b) &&
     (a.plays ?? 1) === (b.plays ?? 1) &&
-    (a.autoreverse ?? false) === (b.autoreverse ?? false)
+    (a.autoreverse ?? false) === (b.autoreverse ?? false) &&
+    (a.inStep ?? false) === (b.inStep ?? false)
   );
 }
 

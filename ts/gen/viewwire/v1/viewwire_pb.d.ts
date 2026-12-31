@@ -1896,7 +1896,7 @@ export declare const EditTextField_CommandSchema: GenEnum<EditTextField_Command>
  * most 0.9.
  *
  * Time is measured on the display's clock, starting when the transaction is
- * applied.
+ * applied, or with in_step at whole multiples of the animation's period.
  *
  * @generated from message viewwire.v1.Animate
  */
@@ -1997,6 +1997,20 @@ export declare type Animate = Message<"viewwire.v1.Animate"> & {
    * @generated from field: repeated viewwire.v1.CubicBezier keyframe_easings = 11;
    */
   keyframeEasings: CubicBezier[];
+
+  /**
+   * Plays an animation that repeats forever in step with the display's
+   * clock: as though it had started at the delay past the last time the
+   * clock read a whole multiple of the animation's period, its duration,
+   * or twice that with autoreverse. Every such animation with the same
+   * period and delay is then at the same point at the same time, whenever
+   * and by whichever app it was sent, and one sent again continues from
+   * where it was. Ignored unless repeat_forever is set and the duration is
+   * more than 0.
+   *
+   * @generated from field: bool in_step = 12;
+   */
+  inStep: boolean;
 };
 
 /**

@@ -76,6 +76,81 @@ fn an_animation_repeating_forever_keeps_the_scene_animating() {
     assert!(!scene.draw(1e9, &mut out));
 }
 
+/// An animation of layer `id` from opaque to clear that repeats forever
+/// in step with the display's clock, with `delay_ms`.
+fn in_step(id: u32, delay_ms: u32, autoreverse: bool) -> v1::Operation {
+    animate_props(
+        id,
+        opacity(0.0),
+        v1::Animate {
+            from: Some(opacity(1.0)),
+            delay_ms,
+            repeat_forever: true,
+            autoreverse,
+            in_step: true,
+            ..Default::default()
+        },
+    )
+}
+
+#[test]
+fn animations_in_step_play_together_whenever_they_were_sent() {
+    let mut scene = small_tree();
+    // Sent at different times, with the same period of 100 ms and delay.
+    scene
+        .apply(&tx(vec![in_step(2, 30, false)]), 1015.0)
+        .unwrap();
+    scene
+        .apply(&tx(vec![in_step(3, 30, false)]), 2042.0)
+        .unwrap();
+    let alphas = |now| -> Vec<f32> {
+        draw(&scene, now)[1..]
+            .iter()
+            .map(|(_, color)| color.alpha)
+            .collect()
+    };
+    // Each play starts 30 ms past a whole multiple of 100 ms.
+    for alpha in alphas(2080.0) {
+        assert!((alpha - 0.5).abs() < 1e-4, "{alpha}");
+    }
+    for alpha in alphas(2130.0) {
+        assert!((alpha - 1.0).abs() < 1e-4, "{alpha}");
+    }
+    // The first was already part way through its play when it was sent.
+    let mut early = small_tree();
+    early
+        .apply(&tx(vec![in_step(2, 30, false)]), 1015.0)
+        .unwrap();
+    assert!((draw(&early, 1015.0)[1].1.alpha - 0.15).abs() < 1e-4);
+}
+
+#[test]
+fn an_animation_in_step_that_autoreverses_has_twice_the_period() {
+    let mut scene = small_tree();
+    scene.apply(&tx(vec![in_step(2, 0, true)]), 1150.0).unwrap();
+    // The play began at 1000 ms: there by 1100, and half way back.
+    assert!((draw(&scene, 1150.0)[1].1.alpha - 0.5).abs() < 1e-4);
+    assert!((draw(&scene, 1200.0)[1].1.alpha - 1.0).abs() < 1e-4);
+}
+
+#[test]
+fn in_step_is_ignored_by_an_animation_that_ends() {
+    let mut scene = small_tree();
+    let once = animate_props(
+        2,
+        opacity(0.0),
+        v1::Animate {
+            from: Some(opacity(1.0)),
+            in_step: true,
+            ..Default::default()
+        },
+    );
+    scene.apply(&tx(vec![once]), 1015.0).unwrap();
+    // It starts when it is applied.
+    assert_eq!(draw(&scene, 1015.0)[1].1.alpha, 1.0);
+    assert!((draw(&scene, 1065.0)[1].1.alpha - 0.5).abs() < 1e-4);
+}
+
 #[test]
 fn a_timeline_passes_through_its_keyframes_and_ends_at_the_target() {
     let mut scene = small_tree();

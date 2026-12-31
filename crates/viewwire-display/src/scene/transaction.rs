@@ -385,8 +385,21 @@ impl Txn<'_> {
             return Err(Error::InvalidKeyframes(op.layer_id));
         }
         let offsets: Vec<f32> = keyframes.iter().map(|(offset, _)| *offset).collect();
-        let start = now + f64::from(op.delay_ms);
         let duration = f64::from(op.duration_ms);
+        let delay = f64::from(op.delay_ms);
+        let start = if op.in_step && op.repeat_forever && op.duration_ms > 0 {
+            // As though it had started at the delay past the last whole
+            // multiple of its period, so that it is where every other
+            // animation in step with the same period and delay is.
+            let period = if op.autoreverse {
+                2.0 * duration
+            } else {
+                duration
+            };
+            now - (now - delay).rem_euclid(period)
+        } else {
+            now + delay
+        };
         let instant = op.delay_ms == 0 && op.duration_ms == 0;
         let repeat = Repeat {
             plays: if op.repeat_forever {

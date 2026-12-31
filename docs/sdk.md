@@ -507,6 +507,7 @@ const FADE: Transition = { durationMs: 250, easing: easing.EASE_OUT };
 | `easing` | A `CubicBezier`; defaults to linear. `easing.LINEAR`, `EASE_IN`, `EASE_OUT`, `EASE_IN_OUT`, and `EASE_OUT_BACK`, which overshoots, or `{ x1, y1, x2, y2 }` |
 | `plays` | The iteration count, or `"forever"`; defaults to 1 |
 | `autoreverse` | Whether each iteration plays forward and then in reverse |
+| `inStep` | With `plays: "forever"`, whether it plays in step with the display's clock, together with every animation of the same period and delay ([protocol](protocol.md#animation)) |
 
 Given to `element` as `animate`, a transition animates what would
 otherwise change immediately when a later view differs:

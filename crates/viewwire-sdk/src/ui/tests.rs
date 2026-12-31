@@ -512,7 +512,11 @@ fn transitions_count_plays_as_repeats() {
     let animate = last_animation(&mut ui);
     assert_eq!((animate.repeat_count, animate.repeat_forever), (2, false));
     ui.animate(layer, Props::new().opacity(0.5), fade.forever());
-    assert!(last_animation(&mut ui).repeat_forever);
+    let animate = last_animation(&mut ui);
+    assert!(animate.repeat_forever && !animate.in_step);
+    ui.animate(layer, Props::new().opacity(0.5), fade.in_step());
+    let animate = last_animation(&mut ui);
+    assert!(animate.repeat_forever && animate.in_step);
 }
 
 #[test]

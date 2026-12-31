@@ -1,6 +1,10 @@
 import { expect, test } from "bun:test";
 import { type Animate, BlendMode } from "../gen/viewwire/v1/viewwire_pb.js";
-import { Keyframes, type Transition } from "../src/animation.ts";
+import {
+  Keyframes,
+  type Transition,
+  sameTransition,
+} from "../src/animation.ts";
 import { EASE_IN_OUT, LINEAR } from "../src/easing.ts";
 import type { Props } from "../src/props.ts";
 import { SceneProxy } from "../src/scene-proxy.ts";
@@ -168,6 +172,7 @@ test("an animation without a start leaves it to the display", () => {
     autoreverse: false,
     keyframes: [],
     keyframeEasings: [],
+    inStep: false,
   });
   // Without an easing, the display's is linear.
   expect(animate.easing).toBeUndefined();
@@ -191,6 +196,19 @@ test("transitions count plays as repeats", () => {
     autoreverse: true,
     easing: LINEAR,
   });
+});
+
+test("an animation that plays forever may play in step with the display's clock", () => {
+  const ui = new SceneProxy();
+  const layer = ui.createLayer();
+  const forever = { ...linear, plays: "forever", delayMs: 80 } as const;
+  ui.animate(layer, { opacity: 0.5 }, { ...forever, inStep: true });
+  expect(lastAnimation(ui)).toMatchObject({
+    repeatForever: true,
+    inStep: true,
+  });
+  expect(sameTransition(forever, { ...forever, inStep: true })).toBe(false);
+  expect(sameTransition(forever, { ...forever, inStep: false })).toBe(true);
 });
 
 test("a transition plays at least once", () => {

@@ -2255,3 +2255,58 @@ terminal's cursor line, at the bottom, is under the keyboard.
 - Whether a real iPad behaves as Chromium with a visual viewport made
   smaller does, which `scripts/test-onscreen-keyboard.py` in WireOS
   checks, is for a person to see on the device.
+
+## 35. An animation that repeats forever can play in step with the display's clock
+
+**Decided:** 2026-12-31, for WireOS's band of light that sweeps across
+the launcher's icons and the field where the user talks to the AI
+agent every half minute.
+
+### Context
+
+A repeating animation's time starts when its transaction is applied
+(rule 5 of [Animation](protocol.md#animation)). Two apps that want a
+band of light to cross their layers at the same moments, such as
+WireOS's launcher app and its system UI, which are two processes, could
+each compute a delay from the wall clock, but the delay is then counted
+from when the display applies the transaction, so the bands are as far
+apart as the two messages' latencies, and the app's wall clock is not
+the display's clock. A widget that is built again, such as an icon
+after a folder closes, starts its animation from the beginning. And a
+display whose clock a test controls, such as the screenshots' page in
+WireOS, would see the band at a time that depends on when the test ran.
+
+### Decision
+
+- `Animate` has `in_step`. An animation that repeats forever with it is
+  shown as though it had started at the delay past the last time the
+  display's clock read a whole multiple of its period: its duration, or
+  twice that with `autoreverse`. It may be part way through a play when
+  it arrives.
+- It is ignored for an animation that ends, whose start a period would
+  move in a way nothing asked for.
+- Both SDKs give it as an option of a transition: `inStep` in
+  TypeScript, `Transition::in_step` in Rust.
+
+### Rationale
+
+- The display alone knows when it draws, so only it can put animations
+  from several apps, or several transactions, at the same point.
+- The delay keeps its meaning, a time past the start, so a stagger, a
+  band that crosses one icon after another, is a delay as before.
+
+### Alternatives considered
+
+| Alternative | Why not |
+|---|---|
+| Each app computes the delay from its wall clock | Off by the latency of each message, and by the difference between the app's clock and the display's; a test that controls the display's clock cannot control the apps' |
+| A start time on the display's clock that the app gives | The app would need to know the display's clock, and the protocol never compares the two (rule 5) |
+| A message that sets a common epoch for all animations | More protocol for the same result, since the display's clock already is one |
+
+### Consequences
+
+- A display that predates the field ignores it and starts the animation
+  when the transaction is applied, as before: the band still sweeps,
+  only not in step.
+- The phase is the display's: after a page is loaded again, the bands
+  sweep at other moments of the wall clock, but still together.

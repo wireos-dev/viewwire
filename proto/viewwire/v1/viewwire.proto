@@ -939,7 +939,7 @@ message EditTextField {
 // most 0.9.
 //
 // Time is measured on the display's clock, starting when the transaction is
-// applied.
+// applied, or with in_step at whole multiples of the animation's period.
 message Animate {
   // The layer to animate. Animating a layer that does not exist is invalid.
   uint32 layer_id = 1;
@@ -993,6 +993,16 @@ message Animate {
   // segments, or exactly one more than there are keyframes. Invalid
   // otherwise.
   repeated CubicBezier keyframe_easings = 11;
+
+  // Plays an animation that repeats forever in step with the display's
+  // clock: as though it had started at the delay past the last time the
+  // clock read a whole multiple of the animation's period, its duration,
+  // or twice that with autoreverse. Every such animation with the same
+  // period and delay is then at the same point at the same time, whenever
+  // and by whichever app it was sent, and one sent again continues from
+  // where it was. Ignored unless repeat_forever is set and the duration is
+  // more than 0.
+  bool in_step = 12;
 }
 
 // A point on an animation's timeline.

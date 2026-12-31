@@ -12,7 +12,9 @@ pub(crate) struct Animation<T> {
     /// Values between `from` and `to`, if the animation is a timeline.
     pub timeline: Option<Arc<Timeline<T>>>,
     /// When interpolation begins: the time the transaction was applied plus
-    /// the delay.
+    /// the delay, or, for an animation in step with the display's clock,
+    /// the delay past the last whole multiple of its period, which may be
+    /// before the transaction was applied.
     pub start: f64,
     /// Length of one pass from `from` to `to`.
     pub duration: f64,

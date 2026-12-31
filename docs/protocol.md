@@ -616,6 +616,7 @@ a whole; if the list is absent, the children are unchanged.
 | `autoreverse` | Each play goes to the target and back, taking twice the duration |
 | `keyframes` | Values to pass through on the way to the target, making a timeline |
 | `keyframe_easings` | Optional easing of each segment of the timeline |
+| `in_step` | An animation that repeats forever plays in step with the display's clock |
 
 The rules:
 
@@ -636,8 +637,8 @@ The rules:
 4. **Setting a property cancels its animation.** A `SetLayer` that sets a
    property stops any animation running on it.
 5. **Time is the display's.** Time is measured on the display's clock, starting
-   when the transaction is applied. The app and display clocks are never
-   compared.
+   when the transaction is applied, or with `in_step` at whole multiples of
+   the animation's period. The app and display clocks are never compared.
 
 Interpolation is linear and per component: x, y, width, and height for a
 frame; red, green, blue, and alpha for a color; each component of a
@@ -664,6 +665,18 @@ following the easing curve backward on the way back. The delay comes once,
 before the first play. A repeating animation is still one animation, so
 rules 3 and 4 replace and cancel it as usual. An animation with a duration
 of 0 does not repeat.
+
+An animation that repeats forever with `in_step` plays in step with the
+display's clock: it is shown as though it had started at the delay past
+the last time the clock read a whole multiple of its period, which is
+its duration, or twice that with `autoreverse`. So it may be part way
+through a play when it arrives. Every animation in step with the same
+period and delay is at the same point at the same time, whenever it was
+sent and by whichever app, and one sent again, as a widget that is built
+again sends it, goes on from where it was. A band of light that sweeps
+across every icon of a home screen and across another app's field every
+half minute is made so, without the apps knowing of each other or of
+the network's latency. `in_step` is ignored for an animation that ends.
 
 ### Timelines
 

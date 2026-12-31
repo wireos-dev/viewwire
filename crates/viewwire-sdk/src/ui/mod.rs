@@ -262,6 +262,9 @@ pub struct Transition {
     /// Whether each play goes to the target and back, ending where it
     /// started.
     pub autoreverse: bool,
+    /// Whether an animation that plays forever plays in step with the
+    /// display's clock; see [`Transition::in_step`].
+    pub in_step: bool,
 }
 
 impl Transition {
@@ -272,6 +275,7 @@ impl Transition {
             easing: Some(easing),
             plays: Some(1),
             autoreverse: false,
+            in_step: false,
         }
     }
 
@@ -302,6 +306,17 @@ impl Transition {
     /// the layer is left at the start value.
     pub const fn autoreverse(mut self) -> Self {
         self.autoreverse = true;
+        self
+    }
+
+    /// Plays forever in step with the display's clock: as though it had
+    /// started at the delay past the last time the clock read a whole
+    /// multiple of the period, the duration, or twice that with
+    /// autoreverse. Animations with the same period and delay then play
+    /// together, whenever and by whichever app they were sent.
+    pub const fn in_step(mut self) -> Self {
+        self.plays = None;
+        self.in_step = true;
         self
     }
 }
@@ -943,6 +958,7 @@ impl SceneProxy {
             autoreverse: transition.autoreverse,
             keyframes,
             keyframe_easings,
+            in_step: transition.in_step,
         }));
     }
 

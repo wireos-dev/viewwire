@@ -274,6 +274,7 @@ export class SceneProxy {
         autoreverse: transition.autoreverse ?? false,
         keyframes: frames,
         keyframeEasings,
+        inStep: transition.inStep ?? false,
       },
     });
   }

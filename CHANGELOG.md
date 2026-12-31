@@ -9,6 +9,15 @@ a one-line summary.
 
 ## [Unreleased]
 
+### Added
+
+- An animation that repeats forever can play in step with the display's
+  clock, with `in_step` in the protocol, `inStep` in a TypeScript
+  transition, and `Transition::in_step` in Rust: it is shown as though
+  it had started at its delay past a whole multiple of its period, so
+  that animations sent at different times, or by different apps, play
+  together (design decision 35).
+
 ### Changed
 
 - While a tap where keys go has brought up the on-screen keyboard, the
