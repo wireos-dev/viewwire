@@ -459,6 +459,8 @@ fn upload_text(gl: &Gl, canvas: &HtmlCanvasElement, _size: TextSize) -> Option<W
         .get_parameter(Gl::MAX_TEXTURE_SIZE)
         .ok()
         .and_then(|value| value.as_f64())
+        // The least MAX_TEXTURE_SIZE that WebGL 2 promises, from
+        // OpenGL ES 3.0's minimums.
         .unwrap_or(2048.0);
     if f64::from(canvas.width().max(canvas.height())) > max {
         return None;

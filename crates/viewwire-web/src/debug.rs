@@ -78,6 +78,8 @@ fn short_build(build: &str) -> String {
     }
     let mut parts: Vec<&str> = build.split('-').collect();
     let is_hash = |part: &&str| {
+        // `git describe` writes the hash as `g` and at least 4 hex
+        // digits (`core.abbrev`'s least).
         part.len() > 4
             && part.starts_with('g')
             && part[1..].bytes().all(|byte| byte.is_ascii_hexdigit())

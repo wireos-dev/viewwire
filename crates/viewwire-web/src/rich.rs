@@ -303,6 +303,8 @@ fn walk(
             if let Some(style) = element.dyn_ref::<HtmlElement>().map(HtmlElement::style) {
                 let property = |name: &str| style.get_property_value(name).unwrap_or_default();
                 let weight = property("font-weight");
+                // 600, semibold, and above: the weights that CSS's
+                // `bolder` and browsers' bold commands reach.
                 if weight == "bold" || weight.parse::<u32>().is_ok_and(|w| w >= 600) {
                     marks.bold = true;
                 }
@@ -726,6 +728,8 @@ pub fn toggle_check(target: &Element, client_x: f64) -> bool {
         .and_then(|window| window.get_computed_style(&item).ok().flatten())
         .and_then(|style| style.get_property_value("padding-left").ok())
         .and_then(|value| value.trim_end_matches("px").parse::<f64>().ok())
+        // Without a computed style, the item's padding in `display.css`,
+        // 1.6em, at a font of 15 CSS pixels.
         .unwrap_or(24.0);
     // The padding is in the item's own CSS pixels, which the field's
     // transform scales on the screen (see fields::enlargement).

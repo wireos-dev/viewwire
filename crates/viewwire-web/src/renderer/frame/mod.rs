@@ -491,11 +491,14 @@ impl Frame {
     /// `opacity`.
     fn push_backdrop(&mut self, quad: &Quad, sigma: f32, opacity: f32) {
         let sigma = (sigma * self.scale).min(MAX_BLUR_SIGMA);
+        // A blur of a tenth of a device pixel changes nothing that can be
+        // seen.
         if self.backdrops >= MAX_BACKDROPS || sigma < 0.1 {
             return;
         }
         // Shrinking by `factor` with a box filter adds the box's variance,
-        // which the Gaussian leaves out.
+        // (n² - 1) / 12 for a discrete box of n, which the Gaussian leaves
+        // out.
         let factor = (sigma / MAX_SHRUNK_SIGMA).ceil().max(1.0) as u32;
         let box_variance = (factor * factor - 1) as f32 / 12.0;
         let shrunk_sigma = (sigma * sigma - box_variance).max(0.0).sqrt() / factor as f32;

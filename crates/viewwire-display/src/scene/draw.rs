@@ -406,6 +406,10 @@ fn screen_scale(to_screen: &Mat4, width: f32, height: f32) -> f32 {
     ]
     .into_iter()
     .fold(0.0, f32::max);
+    // Picked bounds: an image is never drawn at less than a hundredth of
+    // its size, nor more than 16 times, which keeps the texture of a
+    // layer seen up close from growing without bound, and of one far
+    // away from vanishing.
     if scale.is_finite() {
         scale.clamp(0.01, 16.0)
     } else {
@@ -778,6 +782,9 @@ impl Scene {
                             width: quad.width,
                             height: quad.height,
                         },
+                        // CSS's blur radius is twice the Gaussian's
+                        // standard deviation (CSS Backgrounds and
+                        // Borders 3, `box-shadow`).
                         sigma: shadow.radius / 2.0,
                         color,
                         blend: layer.blend_mode,
@@ -790,6 +797,7 @@ impl Scene {
                 if blur > 0.0 {
                     out.push(DrawCommand::Backdrop {
                         quad: shadow_quad,
+                        // As a shadow's: half the blur radius.
                         sigma: blur / 2.0
                             * screen_scale(&on_screen.transform, quad.width, quad.height),
                         opacity: shadow_opacity,

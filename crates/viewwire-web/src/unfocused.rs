@@ -40,7 +40,8 @@ const LINE_HEIGHT: f64 = 1.25;
 /// light text is. The gray of its unfocused selection must read on that
 /// page, so a dark page has a dark gray, as macOS's dark appearance does.
 pub fn on_dark_page(text: Color) -> bool {
-    // Relative luminance as WCAG 2 defines it, from sRGB.
+    // Relative luminance as WCAG 2 defines it, from sRGB: the transfer
+    // function of IEC 61966-2-1 and the weights of ITU-R BT.709.
     let linear = |value: f32| {
         let value = value.clamp(0.0, 1.0);
         if value <= 0.04045 {

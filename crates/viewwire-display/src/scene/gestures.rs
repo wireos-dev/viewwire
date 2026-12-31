@@ -366,7 +366,8 @@ impl Gesture {
         let (length, most) = (self.length(), self.rubber_band);
         let x = pulled.abs() * length;
         let beyond = if reverse {
-            // Never quite as far as the band stretches.
+            // Never quite as far as the band stretches: a thousandth
+            // short, picked to stay clear of the division by zero below.
             let x = x.min(most * 0.999);
             x * most / (RUBBER_BAND_COEFFICIENT * (most - x))
         } else {

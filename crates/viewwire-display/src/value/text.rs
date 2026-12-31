@@ -46,12 +46,18 @@ pub struct Font {
     pub italic: bool,
 }
 
+/// The size of a font that says none: 16, the default font size of
+/// browsers.
+const DEFAULT_FONT_SIZE: f32 = 16.0;
+/// The weight of a font that says none: 400, CSS's `normal`.
+const DEFAULT_FONT_WEIGHT: u32 = 400;
+
 impl Default for Font {
     fn default() -> Self {
         Font {
             family: "sans-serif".to_owned(),
-            size: 16.0,
-            weight: 400,
+            size: DEFAULT_FONT_SIZE,
+            weight: DEFAULT_FONT_WEIGHT,
             italic: false,
         }
     }
@@ -71,12 +77,12 @@ impl TryFrom<&v1::Font> for Font {
             font.family.clone()
         };
         let size = finite(font.size, "font size")?;
-        let size = if size == 0.0 { 16.0 } else { size };
+        let size = if size == 0.0 { DEFAULT_FONT_SIZE } else { size };
         if !(size > 0.0 && size <= MAX_FONT_SIZE) {
             return Err(Error::OutOfRange("font size"));
         }
         let weight = match font.weight {
-            0 => 400,
+            0 => DEFAULT_FONT_WEIGHT,
             1..=1000 => font.weight,
             _ => return Err(Error::OutOfRange("font weight")),
         };
