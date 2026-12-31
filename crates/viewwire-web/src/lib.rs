@@ -882,6 +882,10 @@ impl WebDisplay {
         }
         self.send_moves();
         self.send_wheels();
+        if self.scene.settle_wheels(now()) {
+            self.dirty = true;
+            self.send_gestures();
+        }
         self.send_text_sizes();
         let fields_moved = self.send_field_events();
         // Keys held too long are dropped; a layer that takes keys and is

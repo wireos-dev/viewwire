@@ -884,10 +884,23 @@ The rules:
    once, and the moves not yet reported as one such gesture. A layer that
    sets `wheel_events` and is closer to the pointer than every such
    handle takes the wheel instead ([The wheel](#the-wheel)).
+   A value with snap points instead settles on one once the wheel has
+   not turned for 500 milliseconds, as a release settles it, with the
+   transition: its first turn begins a gesture, and the settling ends it,
+   with the snap point, as rule 4 says. The value settles on the first
+   snap point at or beyond it the way the wheel last moved it, so that
+   turns shorter than half the way to the next snap point still leave
+   one; on the nearest if the wheel moved it no more than a tap may
+   move, 4 logical pixels in all, or if no snap point lies that way. A
+   wheel has no momentum of its own: a trackpad's comes as its turns.
+   A turn while the value settles stops it where it is shown and begins
+   a new gesture; a press on the handle takes over the wheel's gesture,
+   which then ends when the pointer is released.
 6. **The app can set the value, but not under the finger.** Each
    `SetGestureValue` replaces the value and the bindings, and the value
    moves to the new one with the transition, at once without one, unless
-   a gesture is in progress on the handle, which keeps its value. A value
+   a gesture is in progress on the handle, of a pointer or of a wheel
+   that has not settled, which keeps its value. A value
    the same as before keeps moving as it was, so an app that sends back
    where a fling will stop does not stop it.
 7. **Removing the handle removes its gesture value**, and the layers it

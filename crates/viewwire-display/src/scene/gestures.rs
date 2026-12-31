@@ -37,6 +37,12 @@ const SPRING_SETTLED: f32 = 0.25;
 /// steps its end is looked for.
 const SPRING_MAX_MS: f32 = 2000.0;
 const SPRING_STEP_MS: f32 = 8.0;
+/// How long, in milliseconds, a wheel must not turn before a value with
+/// snap points that it turned settles on one: Chromium's
+/// `kDefaultMouseWheelLatchingTransaction`, after which Chromium ends the
+/// scroll of a wheel that reports no phases, as a browser's wheel events
+/// do not (`content/browser/renderer_host/input/mouse_wheel_phase_handler.h`).
+pub(crate) const WHEEL_SETTLE_MS: f64 = 500.0;
 
 /// A gesture value, kept on its handle.
 #[derive(Clone, Debug)]
@@ -74,6 +80,21 @@ pub(crate) struct Gesture {
     pub bound: Vec<u32>,
     /// The pointer dragging it, if one is.
     pub grab: Option<Grab>,
+    /// The wheel turning it, if it has snap points and has not settled on
+    /// one since.
+    wheeling: Option<Wheeling>,
+}
+
+/// A wheel turning a value with snap points, which settles on one once the
+/// wheel has not turned for [`WHEEL_SETTLE_MS`].
+#[derive(Clone, Copy, Debug)]
+struct Wheeling {
+    /// The value when the wheel began to turn it.
+    from: f32,
+    /// When the wheel last turned.
+    last: f64,
+    /// Which way the wheel last moved the value: 1 up, -1 down.
+    direction: f32,
 }
 
 /// A pointer dragging a gesture value, which `Scene::dragging` names.
@@ -313,17 +334,19 @@ impl Gesture {
             samples: Vec::new(),
             bound: bindings.iter().map(|(id, _)| *id).collect(),
             grab: None,
+            wheeling: None,
         };
         Ok((gesture, bindings))
     }
 
     /// Takes the place of `old`, the handle's earlier gesture value, at
-    /// `now`: a gesture in progress keeps its pointer and its value, a
-    /// value that stays the same keeps moving as it was, and otherwise the
-    /// value moves to the new one with the transition.
+    /// `now`: a gesture in progress, of a pointer or a wheel, keeps going
+    /// with its value, a value that stays the same keeps moving as it was,
+    /// and otherwise the value moves to the new one with the transition.
     pub fn replace(&mut self, old: &Gesture, now: f64) {
-        if old.grab.is_some() {
+        if old.grab.is_some() || old.wheeling.is_some() {
             self.grab = old.grab;
+            self.wheeling = old.wheeling;
             self.samples.clone_from(&old.samples);
             self.value = old.value;
             self.mix = old.mix;
@@ -454,13 +477,53 @@ impl Gesture {
 
     /// Moves the value by a wheel's `delta` along its axis, in logical
     /// pixels, at `now`, as dragging the pointer the other way would.
-    /// Returns whether it changed.
+    /// A value with snap points notes the turn, to settle on one when the
+    /// wheel stops, if it moved or stopped. Returns whether it changed.
     fn turn_wheel(&mut self, delta: f32, now: f64) -> bool {
+        let moving = self.is_moving(now);
         self.stop(now);
         let before = self.value;
         self.value = (self.value - delta / (self.end - self.start)).clamp(0.0, 1.0);
         self.mix = Mix::at(self.value);
-        self.value != before
+        let moved = self.value != before;
+        if !self.snap_points.is_empty() && (moved || moving || self.wheeling.is_some()) {
+            let earlier = self.wheeling;
+            self.wheeling = Some(Wheeling {
+                from: earlier.map_or(before, |wheeling| wheeling.from),
+                last: now,
+                direction: if moved {
+                    (self.value - before).signum()
+                } else {
+                    earlier.map_or(0.0, |wheeling| wheeling.direction)
+                },
+            });
+        }
+        moved || moving
+    }
+
+    /// Where a value that a wheel turned as `wheeling` says settles: on the
+    /// first snap point at or beyond it the way the wheel last moved it,
+    /// so that a wheel can always leave a snap point, even with turns
+    /// shorter than half the way to the next; on the nearest if the wheel
+    /// moved it no further than a tap may move, or if no snap point is
+    /// that way.
+    fn settle_wheel(&self, wheeling: Wheeling) -> f32 {
+        let value = self.value;
+        let Some(nearest) = self.nearest_snap_point(value) else {
+            return value;
+        };
+        let nearest = self.snap_points[nearest];
+        if (value - wheeling.from).abs() * self.length() <= TAP_SLOP {
+            return nearest;
+        }
+        let ahead = if wheeling.direction > 0.0 {
+            self.snap_points.iter().find(|&&point| point >= value)
+        } else if wheeling.direction < 0.0 {
+            self.snap_points.iter().rev().find(|&&point| point <= value)
+        } else {
+            None
+        };
+        ahead.copied().unwrap_or(nearest)
     }
 
     /// Where along the axis a point in the handle's coordinates is.
@@ -553,6 +616,7 @@ impl Scene {
         now: f64,
     ) -> bool {
         use super::PointerPhase as Phase;
+        let mut took_over = false;
         let handle = match phase {
             Phase::Down => {
                 let free_handle = self.ancestors(layer).into_iter().find(|id| {
@@ -566,6 +630,9 @@ impl Scene {
                 };
                 let local = self.local_point(handle, position, now);
                 let gesture = self.gesture_mut(handle).expect("found above");
+                // A press takes over the gesture of a wheel that has not
+                // settled yet.
+                took_over = gesture.wheeling.take().is_some();
                 // A value on its way somewhere stops where it is shown.
                 gesture.stop(now);
                 gesture.samples.clear();
@@ -612,6 +679,7 @@ impl Scene {
         gesture.grab = Some(grab);
         gesture.sample(now);
         let event_phase = match phase {
+            Phase::Down if took_over => GesturePhase::Changed,
             Phase::Down => GesturePhase::Began,
             Phase::Up | Phase::Cancel | Phase::Leave => {
                 let released = phase == Phase::Up;
@@ -660,8 +728,10 @@ impl Scene {
     /// pixels along x and y, at `now`: on each axis, the innermost handle
     /// at or above `layer` that takes the wheel along it and that no
     /// pointer drags. The app hears each move as a gesture that began and
-    /// ended, and moves it has not heard yet as one. Returns whether a
-    /// value changed.
+    /// ended, and moves it has not heard yet as one; a value with snap
+    /// points instead begins a gesture that ends when
+    /// [`Scene::settle_wheels`] settles it. Returns whether a value
+    /// changed.
     pub fn wheel(&mut self, layer: Option<u32>, delta: (f32, f32), now: f64) -> bool {
         let mut changed = false;
         for (vertical, along) in [(false, delta.0), (true, delta.1)] {
@@ -677,11 +747,24 @@ impl Scene {
                 continue;
             };
             let gesture = self.gesture_mut(handle).expect("found above");
+            let wheeling = gesture.wheeling.is_some();
+            let before = gesture.value;
             if !gesture.turn_wheel(along, now) {
                 continue;
             }
             changed = true;
             let value = gesture.value;
+            if gesture.wheeling.is_some() {
+                if !wheeling {
+                    self.report(GesturePhase::Began, handle, value);
+                    if !self.wheel_settles.contains(&handle) {
+                        self.wheel_settles.push(handle);
+                    }
+                } else if value != before {
+                    self.report(GesturePhase::Changed, handle, value);
+                }
+                continue;
+            }
             let ended = GestureEvent {
                 phase: GesturePhase::Ended,
                 layer: handle,
@@ -699,6 +782,36 @@ impl Scene {
             self.wheeled = Some(handle);
         }
         changed
+    }
+
+    /// Settles on a snap point each gesture value that a wheel turned and
+    /// that it has not turned for [`WHEEL_SETTLE_MS`] at `now`, as a
+    /// release would, with the transition, and ends its gesture with that
+    /// snap point. A display calls it every frame. Returns whether a value
+    /// began to settle.
+    pub fn settle_wheels(&mut self, now: f64) -> bool {
+        let mut settled = false;
+        for handle in std::mem::take(&mut self.wheel_settles) {
+            // The handle, or its gesture value, may have been removed, and
+            // a press may have taken over.
+            let Some(gesture) = self.gesture_mut(handle) else {
+                continue;
+            };
+            let Some(wheeling) = gesture.wheeling else {
+                continue;
+            };
+            if now - wheeling.last < WHEEL_SETTLE_MS {
+                self.wheel_settles.push(handle);
+                continue;
+            }
+            gesture.wheeling = None;
+            let value = gesture.settle_wheel(wheeling);
+            gesture.value = value;
+            gesture.mix.go(value, gesture.transition, now);
+            self.report(GesturePhase::Ended, handle, value);
+            settled = true;
+        }
+        settled
     }
 
     /// The changes of gesture values since this was last called, for the

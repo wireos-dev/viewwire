@@ -334,6 +334,9 @@ pub struct Scene {
     /// The handle whose wheel gesture was queued last, if nothing was
     /// queued after it, so that the next turn of the wheel joins it.
     wheeled: Option<u32>,
+    /// The handles of gesture values with snap points that a wheel turned,
+    /// to settle once it stops.
+    wheel_settles: Vec<u32>,
     /// The layer that has the keyboard focus, if any.
     keyboard_focus: Option<u32>,
     /// Text whose size the app asked for.

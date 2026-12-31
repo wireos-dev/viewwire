@@ -478,6 +478,148 @@ fn a_wheel_moves_a_value_as_dragging_the_other_way_would() {
     assert!(!scene.wheel(Some(1), (-20.0, 0.0), 0.0));
 }
 
+/// [`scroller_tree`] as a pager's, without momentum: snap points at 0, a
+/// half, and 1, 40 logical pixels apart, settled on in 100 ms.
+fn pager_tree() -> Scene {
+    let mut scene = small_tree();
+    scene.apply(&tx(vec![pager(0.0)]), 0.0).unwrap();
+    scene
+}
+
+fn pager(value: f32) -> v1::Operation {
+    let mut op = scroller(value, 0.0);
+    if let Some(Kind::SetGestureValue(op)) = &mut op.kind {
+        op.snap_points = vec![0.0, 0.5, 1.0];
+        op.transition_ms = 100;
+    }
+    op
+}
+
+/// The phases and values the app has not heard yet.
+fn heard(scene: &mut Scene) -> Vec<(GesturePhase, f32)> {
+    (scene.take_gesture_events().iter())
+        .map(|event| (event.phase, event.value))
+        .collect()
+}
+
+#[test]
+fn a_wheel_settles_a_value_with_snap_points_once_it_stops() {
+    use crate::scene::gestures::WHEEL_SETTLE_MS;
+    let mut scene = pager_tree();
+    // A quarter, between the snap points at 0 and a half.
+    assert!(scene.wheel(Some(1), (-20.0, 0.0), 0.0));
+    assert_eq!(heard(&mut scene), [(GesturePhase::Began, 0.25)]);
+    // Turns keep it from settling.
+    scene.wheel(Some(1), (4.0, 0.0), 400.0);
+    scene.wheel(Some(1), (-4.0, 0.0), 800.0);
+    assert!(!scene.settle_wheels(800.0 + WHEEL_SETTLE_MS - 1.0));
+    // Changes the app has not heard yet are heard as one.
+    assert_eq!(heard(&mut scene), [(GesturePhase::Changed, 0.25)]);
+    assert_eq!(x_of_2_at(&scene, 1200.0), 11.0 + 20.0);
+    // Once it has stopped, the value settles with the transition, and the
+    // app hears the end of the gesture at once, with the snap point.
+    let settle = 800.0 + WHEEL_SETTLE_MS;
+    assert!(scene.settle_wheels(settle));
+    assert_eq!(heard(&mut scene), [(GesturePhase::Ended, 0.5)]);
+    let halfway = x_of_2_at(&scene, settle + 50.0);
+    assert!(11.0 + 20.0 < halfway && halfway < 11.0 + 40.0, "{halfway}");
+    assert_eq!(x_of_2_at(&scene, settle + 100.0), 11.0 + 40.0);
+    // Only once.
+    assert!(!scene.settle_wheels(settle + 1000.0));
+    assert_eq!(heard(&mut scene), []);
+}
+
+#[test]
+fn a_settling_wheel_goes_the_way_it_last_turned() {
+    use crate::scene::gestures::WHEEL_SETTLE_MS;
+    let mut scene = pager_tree();
+    let mut now = 0.0;
+    // Turns the wheel, waits for the value to settle, and returns what the
+    // app heard last.
+    let turn = |scene: &mut Scene, now: &mut f64, turns: &[f32]| {
+        for &delta in turns {
+            scene.wheel(Some(1), (delta, 0.0), *now);
+        }
+        *now += WHEEL_SETTLE_MS;
+        scene.settle_wheels(*now);
+        *now += 1000.0;
+        heard(scene).last().copied()
+    };
+    // An eighth of the way up, nearer 0, goes on to a half: a turn shorter
+    // than half the way still leaves a snap point.
+    assert_eq!(
+        turn(&mut scene, &mut now, &[-10.0]),
+        Some((GesturePhase::Ended, 0.5))
+    );
+    // And back down to 0, the way it last turned, though it went up first.
+    assert_eq!(
+        turn(&mut scene, &mut now, &[-10.0, 20.0]),
+        Some((GesturePhase::Ended, 0.0))
+    );
+    // A turn no longer than a tap may move goes back to the nearest.
+    assert_eq!(
+        turn(&mut scene, &mut now, &[-4.0]),
+        Some((GesturePhase::Ended, 0.0))
+    );
+    // Beyond the last snap point there is none that way: the nearest.
+    let mut op = pager(0.5);
+    if let Some(Kind::SetGestureValue(op)) = &mut op.kind {
+        op.snap_points = vec![0.0, 0.5];
+    }
+    scene.apply(&tx(vec![op]), now).unwrap();
+    now += 1000.0;
+    assert_eq!(
+        turn(&mut scene, &mut now, &[-20.0]),
+        Some((GesturePhase::Ended, 0.5))
+    );
+}
+
+#[test]
+fn a_wheel_turned_while_a_value_settles_stops_it() {
+    use crate::scene::gestures::WHEEL_SETTLE_MS;
+    let mut scene = pager_tree();
+    scene.wheel(Some(1), (-20.0, 0.0), 0.0);
+    scene.settle_wheels(WHEEL_SETTLE_MS);
+    heard(&mut scene);
+    let caught = WHEEL_SETTLE_MS + 50.0;
+    let shown = x_of_2_at(&scene, caught);
+    // A turn of the other way stops it where it is shown and moves it from
+    // there, in a gesture of its own.
+    assert!(scene.wheel(Some(1), (4.0, 0.0), caught));
+    assert_eq!(x_of_2_at(&scene, caught + 500.0), shown - 4.0);
+    let events = heard(&mut scene);
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0].0, GesturePhase::Began);
+    // It went down last: back to 0.
+    assert!(scene.settle_wheels(caught + WHEEL_SETTLE_MS));
+    assert_eq!(heard(&mut scene), [(GesturePhase::Ended, 0.0)]);
+}
+
+#[test]
+fn a_press_takes_over_the_gesture_of_a_wheel() {
+    use crate::scene::gestures::WHEEL_SETTLE_MS;
+    let mut scene = pager_tree();
+    scene.wheel(Some(1), (-20.0, 0.0), 0.0);
+    // The app sending back what it heard does not move it.
+    scene.apply(&tx(vec![pager(0.25)]), 10.0).unwrap();
+    scene.apply(&tx(vec![pager(0.0)]), 20.0).unwrap();
+    assert_eq!(x_of_2_at(&scene, 100.0), 11.0 + 20.0);
+    scene.pointer(PointerPhase::Down, 1, Some(1), (50.0, 50.0), 100.0);
+    scene.pointer(PointerPhase::Move, 1, None, (54.0, 50.0), 110.0);
+    // The gesture goes on, and ends when the pointer is released.
+    assert!(!scene.settle_wheels(100.0 + WHEEL_SETTLE_MS));
+    scene.pointer(PointerPhase::Up, 1, None, (54.0, 50.0), 900.0);
+    assert!(!scene.settle_wheels(900.0 + WHEEL_SETTLE_MS));
+    assert_eq!(
+        heard(&mut scene),
+        [
+            (GesturePhase::Began, 0.25),
+            (GesturePhase::Changed, 0.3),
+            (GesturePhase::Ended, 0.5)
+        ]
+    );
+}
+
 #[test]
 fn rejects_invalid_deceleration_rates() {
     let mut scene = small_tree();

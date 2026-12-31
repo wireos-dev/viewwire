@@ -7,6 +7,7 @@
 use std::collections::{BTreeMap, HashSet};
 
 use super::*;
+use crate::scene::gestures::WHEEL_SETTLE_MS;
 
 /// The seed of every run. Any value works; this one was picked.
 const SEED: u64 = 0x5eed_f00d_7e57;
@@ -227,7 +228,8 @@ fn shown(scene: &Scene, now: f64) -> (f32, bool) {
     (gesture.shown(now), gesture.is_moving(now))
 }
 
-/// Drags, taps, flicks, cancels, and wheel turns, from a fixed seed: the
+/// Drags, taps, flicks, cancels, and wheel turns, a press now and then
+/// taking over from the wheel, from a fixed seed: the
 /// value the app last hears is always one from 0 to 1, a snap point if
 /// there are any, and where the value comes to rest.
 #[test]
@@ -256,9 +258,17 @@ fn a_gesture_value_rests_where_the_app_was_told() {
         };
         let wheeled = op.wheel && random.chance(30);
         if wheeled {
-            let delta = random.below(200) as f32 - 100.0;
-            scene.wheel(Some(1), (delta, 0.0), now);
-        } else {
+            // Turns now and then far enough apart for the value to begin
+            // to settle in between.
+            for _ in 0..1 + random.below(4) {
+                now += random.below(2 * WHEEL_SETTLE_MS as u64) as f64;
+                scene.settle_wheels(now);
+                let delta = random.below(200) as f32 - 100.0;
+                scene.wheel(Some(1), (delta, 0.0), now);
+            }
+        }
+        // Now and then a press takes over from the wheel.
+        if !wheeled || random.chance(30) {
             let mut x = 10.0 + random.below(200) as f32;
             scene.pointer(PointerPhase::Down, 1, Some(1), (x, 50.0), now);
             for _ in 0..random.below(6) {
@@ -271,10 +281,16 @@ fn a_gesture_value_rests_where_the_app_was_told() {
             let phase = [PointerPhase::Up, PointerPhase::Cancel][random.below(2) as usize];
             scene.pointer(phase, 1, None, (x, 50.0), now);
         }
+        now += WHEEL_SETTLE_MS;
+        scene.settle_wheels(now);
         let events = scene.take_gesture_events();
         let why = format!("case {case}: {op:?}, {events:?}");
+        // Each gesture begins, changes, and ends, one after another.
+        let mut open = false;
         for event in &events {
             assert!((0.0..=1.0).contains(&event.value), "{why}");
+            assert_eq!(open, event.phase != GesturePhase::Began, "{why}");
+            open = event.phase != GesturePhase::Ended;
         }
         let (told, rests) = match events.last() {
             Some(last) => {
@@ -286,10 +302,8 @@ fn a_gesture_value_rests_where_the_app_was_told() {
         };
         assert!(!rests.1, "{why}: still moving");
         assert!((rests.0 - told).abs() < 1e-3, "{why}: rests at {}", rests.0);
-        // A wheel moves a value as a drag does, and rests between snap
-        // points, as the protocol says; whether it should settle on one is
-        // in TODO.md.
-        if !op.snap_points.is_empty() && !wheeled {
+        // A wheel settles on a snap point too, once it stops turning.
+        if !op.snap_points.is_empty() {
             assert!(op.snap_points.contains(&told), "{why}");
         }
         now += AT_REST_MS;
