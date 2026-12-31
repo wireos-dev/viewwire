@@ -74,3 +74,32 @@ are shown. They need all of:
 
 The display checks when the page loads: after moving the window to another
 screen, or turning HDR on or off, reload the page.
+
+## The on-screen keyboard covers the app, or goes away at once
+
+The debug overlay can show what the browser says of the page's size and
+the keyboard, for a screenshot from the device. Turn it on with
+`?debug=viewport` on the page's address, and off with `?debug=off`; the
+choice is kept in the browser's `localStorage`. A web app added to an
+iPad's or an iPhone's home screen has no address bar and storage of its
+own, so three fingers on the screen at once also turn it on or off.
+
+It adds these lines:
+
+- `inner`: `innerWidth` and `innerHeight`, the layout viewport, and
+  `html`, the root element's `clientHeight`.
+- `visual`: the visual viewport's size, `offsetTop`, `pageTop`, and
+  `scale`. On iOS the keyboard should make its height smaller.
+- `canvas`: the canvas's top and height on screen, and the height the
+  display limited it to for the keyboard, or `none`.
+- `input focused`: whether the hidden control that brings up the
+  keyboard has the focus; `standalone`: whether the page runs as a web
+  app from the home screen, by `(display-mode: standalone)` and by
+  Safari's `navigator.standalone`.
+- `touch points` and the user agent.
+- The last ten events, newest first, each with its time in milliseconds
+  since the page loaded: the visual viewport's and the window's
+  `resize` and `scroll`, `orientationchange`, `focusin` and `focusout`
+  with the element and the other element of the change, what the display
+  did itself, such as `display: focus input` or `display: blur input`
+  and why, and each change of the canvas's limit.

@@ -34,6 +34,7 @@ mod rich;
 mod scale;
 mod shortcuts;
 mod unfocused;
+mod viewport_probe;
 mod wheels;
 mod zoom;
 
@@ -62,6 +63,7 @@ use moves::{Modifiers, Move, PendingMoves};
 use onscreen::{OnScreenKeyboard, TypedKey};
 use presses::{Presses, buttons_from_web};
 use renderer::Renderer;
+use viewport_probe::ViewportProbe;
 use wheels::{PendingWheel, Wheel};
 
 /// CSS pixels that a wheel which counts in lines scrolls per line.
@@ -137,6 +139,7 @@ async fn run() -> Result<(), JsValue> {
         tap_decision: None,
         held: HeldKeys::default(),
         canvas: canvas.clone(),
+        viewport_probe: ViewportProbe::new(&window)?,
     }));
     {
         let display_for_typing = display.clone();
@@ -198,6 +201,8 @@ struct WebDisplay {
     /// focuses one (see [`held`]).
     held: HeldKeys,
     canvas: HtmlCanvasElement,
+    /// The viewport diagnostic, off by default.
+    viewport_probe: ViewportProbe,
 }
 
 impl WebDisplay {
@@ -509,7 +514,7 @@ impl WebDisplay {
         if wants_keys {
             self.onscreen.focus();
         } else {
-            self.onscreen.blur();
+            self.onscreen.blur("a tap where no keys go");
         }
     }
 
@@ -878,7 +883,11 @@ impl WebDisplay {
         // text field's control takes the focus on its own.
         let focus = self.scene.keyboard_focus();
         if focus.is_none_or(|id| self.scene.text_field(id).is_some()) {
-            self.onscreen.blur();
+            self.onscreen.blur(if focus.is_none() {
+                "no layer takes keys"
+            } else {
+                "a text field has the focus"
+            });
         }
         let now = now();
         self.send_ping(now);
@@ -1019,7 +1028,19 @@ impl WebDisplay {
             upload,
             round_trip: self.round_trips.round_trip(now),
         };
-        set_text(DEBUG_ID, &info.text());
+        let mut text = info.text();
+        let window = web_sys::window().expect("a window");
+        let probe = self.viewport_probe.lines(
+            &window,
+            &self.canvas,
+            self.onscreen.canvas_limit(),
+            self.onscreen.is_focused(),
+        );
+        if let Some(lines) = probe {
+            text.push('\n');
+            text.push_str(&lines);
+        }
+        set_text(DEBUG_ID, &text);
     }
 }
 

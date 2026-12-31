@@ -102,6 +102,7 @@ features = [
     "CssStyleDeclaration",
     "DomRect",
     "DomStringMap",
+    "FocusEvent",
     "FocusOptions",
     "Highlight",
     "HighlightRegistry",

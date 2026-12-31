@@ -273,6 +273,11 @@ impl OnScreenKeyboard {
     /// the keyboard leaves the focus where it was, and only a focus given
     /// again brings the keyboard back.
     pub fn focus(&self) {
+        crate::viewport_probe::note(if self.is_focused() {
+            "display: blur, focus input"
+        } else {
+            "display: focus input"
+        });
         if self.is_focused() {
             let _ = self.element.blur();
         }
@@ -299,6 +304,7 @@ impl OnScreenKeyboard {
             return;
         }
         self.canvas_limit = limit;
+        crate::viewport_probe::note(&format!("display: canvas limit {limit:?}"));
         let style = self.canvas.style();
         let _ = match limit {
             Some(height) => style.set_property("max-height", &format!("{height}px")),
@@ -306,10 +312,17 @@ impl OnScreenKeyboard {
         };
     }
 
+    /// The height the canvas is limited to for the keyboard, in CSS
+    /// pixels, if it is.
+    pub fn canvas_limit(&self) -> Option<f64> {
+        self.canvas_limit
+    }
+
     /// Takes the focus from the control, which puts the on-screen keyboard
-    /// away.
-    pub fn blur(&self) {
+    /// away; `why` is for the viewport diagnostic.
+    pub fn blur(&self, why: &str) {
         if self.is_focused() {
+            crate::viewport_probe::note(&format!("display: blur input, {why}"));
             let _ = self.element.blur();
         }
     }

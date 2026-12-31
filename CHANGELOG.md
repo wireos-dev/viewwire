@@ -11,6 +11,14 @@ a one-line summary.
 
 ### Added
 
+- A viewport diagnostic in the web display's debug overlay, off by
+  default: with `?debug=viewport`, or three fingers on the screen at
+  once, it shows the layout and visual viewports, the canvas and its
+  limit for the on-screen keyboard, whether the hidden control has the
+  focus, whether the page runs from the home screen, and the last ten
+  focus, blur, resize, and scroll events with their times, for a
+  screenshot from a device whose keyboard covers the app
+  ([troubleshooting](docs/troubleshooting.md#the-on-screen-keyboard-covers-the-app-or-goes-away-at-once)).
 - An animation that repeats forever can play in step with the display's
   clock, with `in_step` in the protocol, `inStep` in a TypeScript
   transition, and `Transition::in_step` in Rust: it is shown as though
