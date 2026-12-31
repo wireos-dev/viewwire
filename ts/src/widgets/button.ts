@@ -30,6 +30,9 @@ export interface ButtonStyle {
   readonly text: Color;
 }
 
+// The times and measures below were picked for the feel, near iOS's
+// buttons; none was measured.
+
 /** Darkens quickly on press so the response feels immediate. */
 const PRESS: Transition = { durationMs: 50, easing: EASE_OUT };
 /** Fades back more slowly on release. */

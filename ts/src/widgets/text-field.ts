@@ -72,11 +72,18 @@ export interface TextFieldOptions<Msg> {
   readonly id?: FieldId;
 }
 
-/** The width of a field whose sizing lets it choose. */
+/** The width of a field whose sizing lets it choose, in logical pixels:
+ * picked, room for a name or a short phrase. */
 const FIT_WIDTH = 220;
-/** A line's height, in ems. */
+/** A line's height, in ems: as `LINE_HEIGHT` of `label.ts`, near what
+ * browsers draw for a sans-serif font's `normal`. */
 const LINE = 1.25;
+/** The space between the edges and the text, unless set otherwise:
+ * picked near iOS's text fields. */
 const PADDING = { x: 10, y: 8 } as const;
+/** How many lines high a field of more than one line is, unless set
+ * otherwise: picked, a short paragraph. */
+const FIT_LINES = 4;
 
 /**
  * Text that the user edits. The display edits it with its platform's own
@@ -126,7 +133,8 @@ export class TextField<Msg> implements WidgetView<Msg> {
   measure(_cx: unknown, constraints: Constraints): Size {
     const font = { ...DEFAULT_FONT, ...this.options.font };
     const padding = this.options.padding ?? PADDING;
-    const lines = this.kind === "singleLine" ? 1 : (this.options.lines ?? 4);
+    const lines =
+      this.kind === "singleLine" ? 1 : (this.options.lines ?? FIT_LINES);
     const height = lines * font.size * LINE + 2 * padding.y;
     const width = Number.isFinite(constraints.max.width)
       ? constraints.max.width

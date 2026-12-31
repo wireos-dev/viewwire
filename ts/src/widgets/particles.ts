@@ -28,6 +28,10 @@ import {
 
 type Range = readonly [low: number, high: number];
 
+// The measures of the particles below were picked by eye on the
+// launcher's home screen, unless a comment says otherwise; none was
+// measured.
+
 /** How long gathering back fades the particles in, unless a view says. */
 const DEFAULT_GATHER_MS = 400;
 /** Diameter of a particle's bright core, in logical pixels. */
@@ -187,6 +191,7 @@ export class Particles implements WidgetView<never> {
       backgroundGradient: radialGradient(
         [0.5, 0.5],
         [0.5, 0.5],
+        // The stops and their opacities: picked by eye.
         [0, brighter(rgba(1, 1, 1, 0.9), CORE_INTENSITY)],
         [0.12, tint(0.8)],
         [0.35, tint(0.22)],
@@ -308,6 +313,8 @@ export class Particles implements WidgetView<never> {
       // Fading fast at first.
       ui.animate(particle.glow, { opacity: 0 }, slowing);
     }
+    // Hidden once the slowest particle is gone, and a few milliseconds
+    // more, picked so that it never cuts the last one short.
     const gone = { durationMs: 1, delayMs: BURST_MS[1] + 10 };
     ui.animate(layer, { opacity: 0 }, gone);
   }

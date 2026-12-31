@@ -16,9 +16,10 @@ const MAX_SNAP_POINTS = 16;
 /** How fast a released gesture value slows down: the fraction of its speed
  * it keeps each millisecond. */
 export class Deceleration {
-  /** Ordinary scrolling. */
+  /** Ordinary scrolling: UIKit's `UIScrollView.DecelerationRate.normal`. */
   static readonly NORMAL = new Deceleration(0.998);
-  /** Stops sooner, as for a picker. */
+  /** Stops sooner, as for a picker: UIKit's
+   * `UIScrollView.DecelerationRate.fast`. */
   static readonly FAST = new Deceleration(0.99);
 
   readonly rate: number;

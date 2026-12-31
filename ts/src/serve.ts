@@ -30,7 +30,10 @@ export interface ServeLimits {
  * host that does not read must not make the app keep everything it would
  * have sent. */
 export const SERVE_LIMITS: ServeLimits = {
+  // Picked: a host on the same machine says its viewport at once, and
+  // one that has not in 2 s is not coming.
   viewportTimeoutMs: 2000,
+  // Picked: long enough for a slow network to drain a full queue.
   sendTimeoutMs: 30_000,
   maxQueued: 2 * MAX_MESSAGE_LENGTH,
 };

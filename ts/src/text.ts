@@ -25,7 +25,8 @@ export interface Font {
   readonly italic?: boolean;
 }
 
-/** The font of text that names none. */
+/** The font of text that names none: 16, the default font size of
+ * browsers, and weight 400, CSS's `normal`. */
 export const DEFAULT_FONT: Required<Font> = {
   family: "sans-serif",
   size: 16,

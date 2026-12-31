@@ -32,7 +32,8 @@ export interface FrostedOptions {
 }
 
 /** How much frosted glass blurs what lies behind it, unless told
- * otherwise. */
+ * otherwise, in logical pixels: picked so that text behind it cannot be
+ * read, as behind macOS's menus. */
 export const FROSTED_BLUR = 30;
 /** The tint of frosted glass, unless told otherwise: a dark gray, opaque
  * enough that text on it stays readable where the display does not blur. */
@@ -51,11 +52,17 @@ export function frosted(options: FrostedOptions = {}): Style {
   };
 }
 
-/** How much gloss magnifies the middle of its face: 1 / (1 - strength). */
+// The measures of gloss below were picked by eye on the launcher's icons,
+// unless a comment says otherwise; none was measured.
+
+/** How much gloss magnifies the middle of its face: 1 / (1 - strength),
+ * a quarter larger. */
 export const GLOSS_LENS_STRENGTH = 0.2;
-/** How often the band of light sweeps across a glossy tile. */
+/** How often the band of light sweeps across a glossy tile: rarely
+ * enough not to distract. */
 export const SHINE_PERIOD_MS = 30_000;
-/** How long the band takes to cross a tile. */
+/** How long the band takes to cross a tile: a glint, not a motion to
+ * follow. */
 const SHINE_SWEEP_MS = 350;
 /** Where the band's center starts and ends crossing a tile, in fractions
  * of its width: just outside it on either side. */
@@ -80,7 +87,8 @@ const CAUSTIC_REACH = 1.4;
  * about the time between two reports, so that it keeps moving between
  * them. */
 export const GLOSS_FOLLOW: Transition = { durationMs: 120, easing: EASE_OUT };
-/** How long the highlight takes to settle back when the pointer goes. */
+/** How long the highlight takes to settle back when the pointer goes:
+ * slower than it follows, so that it is seen to go. */
 export const GLOSS_RELEASE: Transition = { durationMs: 400, easing: EASE_OUT };
 
 type Point = readonly [x: number, y: number];
@@ -292,6 +300,8 @@ export class Gloss {
  * would look like plastic; glass reflects the light source itself.
  */
 function domeGradient(light: Point, lit: boolean): Gradient {
+  // The highlight's opacity and brightness, and the halo's opacity, and
+  // the stops below: picked by eye.
   const [alpha, intensity, halo] = lit ? [0.9, 2.4, 0.12] : [0, 1, 0];
   const core = brighter(rgba(1, 1, 1, alpha), intensity);
   return radialGradient(
@@ -315,6 +325,8 @@ function causticGradient(
   color: Color,
   lit: boolean,
 ): Gradient {
+  // The glow's opacity and brightness, how near the rim it may go, and
+  // its size: picked by eye.
   const [alpha, intensity] = lit ? [0.27, 1.5] : [0, 1];
   const toward = (h: number) =>
     Math.min(Math.max(0.5 + (0.5 - h) * CAUSTIC_REACH, 0.1), 0.9);
@@ -332,7 +344,9 @@ function causticGradient(
 /** Glass reflects more light where it is seen at a low angle, so the
  * dome's edge is lighter than its middle. */
 function rimGradient(): Gradient {
-  // Corners are furthest from the center, at a radius of 1.
+  // Corners are furthest from the center, at a radius of 1: the radii
+  // are about 1/√2. The stops, where the rim begins to lighten and how
+  // much, were picked by eye.
   return radialGradient(
     [0.5, 0.5],
     [0.71, 0.71],
@@ -346,6 +360,8 @@ function rimGradient(): Gradient {
 /** A diagonal band of light centered `center` across the tile, in
  * fractions of its width. */
 function shineGradient(center: number): Gradient {
+  // Half a tile wide, at a slope of a half, with a bright middle of a
+  // third of it: picked by eye.
   const clear = rgba(1, 1, 1, 0);
   return linearGradient(
     [center - 0.25, 0.375],

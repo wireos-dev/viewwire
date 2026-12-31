@@ -30,15 +30,20 @@ export interface ToggleStyle {
   readonly knob: Color;
 }
 
+/** The switch's size, in logical pixels: about iOS's, 51 by 31 points. */
 const WIDTH = 52;
 const HEIGHT = 32;
-/** Space between the knob and the edges of the track. */
+/** Space between the knob and the edges of the track: picked near
+ * iOS's. */
 const INSET = 2;
 const KNOB = HEIGHT - 2 * INSET;
 /** How far the knob moves from off to on. */
 const TRAVEL = WIDTH - 2 * INSET - KNOB;
-/** The knob sliding across, and the track changing color. */
+/** The knob sliding across, and the track changing color: picked near
+ * iOS's. */
 const SWITCH: Transition = { durationMs: 200, easing: EASE_IN_OUT };
+/** The knob's shadow, which lifts it off the track: picked near iOS's. */
+const KNOB_SHADOW = shadow(rgba(0, 0, 0, 0.3), 0, 1, 3);
 
 /** What a toggle is made with, besides its state and its colors. */
 export interface ToggleOptions<Msg> {
@@ -119,7 +124,7 @@ export class Toggle<Msg> implements WidgetView<Msg> {
       frame: rect(INSET, INSET, KNOB, KNOB),
       backgroundColor: this.colors.knob,
       cornerRadius: KNOB / 2,
-      shadow: shadow(rgba(0, 0, 0, 0.3), 0, 1, 3),
+      shadow: KNOB_SHADOW,
     });
     ui.setChildren(layer, [knob]);
     this.layers = [layer, knob];
@@ -137,6 +142,7 @@ export class Toggle<Msg> implements WidgetView<Msg> {
   }
 
   gesture(cx: EventCx<Msg>, event: GestureEvent): void {
+    // Past half way, the knob lands on the side it is nearer.
     const on = event.value >= 0.5;
     if (event.phase !== "ended" || on === this.on) {
       return;

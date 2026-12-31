@@ -53,7 +53,8 @@ interface Exit {
 }
 
 /** How often leaving layers are checked, in milliseconds: they are
- * removed up to this late. */
+ * removed up to this late. Picked under a frame at 60 Hz, 16.7 ms, so
+ * that a layer is gone by the next frame or the one after. */
 const EXIT_RESOLUTION = 10;
 
 /** The largest ID a widget can have: IDs have 32 bits. */

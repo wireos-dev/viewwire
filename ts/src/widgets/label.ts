@@ -23,7 +23,8 @@ import {
  * app cannot measure text, since only the display has the fonts, so a
  * label's width is estimated with it (see `docs/widgets.md`). */
 const AVERAGE_ADVANCE = 0.55;
-/** The height of a line, as a share of the font size. */
+/** The height of a line, as a share of the font size: near what browsers
+ * draw for a sans-serif font's `normal`, about 1.15 to 1.3. */
 const LINE_HEIGHT = 1.25;
 
 /** The estimated size of one line of `text` in `font`. */

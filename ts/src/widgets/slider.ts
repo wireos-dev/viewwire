@@ -27,12 +27,15 @@ export interface SliderStyle {
   readonly knob: Color;
 }
 
-/** The knob's diameter, which is also the slider's height. */
+/** The knob's diameter, which is also the slider's height, in logical
+ * pixels: about iOS's slider's, 28 points. */
 export const KNOB_SIZE = 28;
-/** The track's thickness. */
+/** The track's thickness: about iOS's, 4 points. */
 const TRACK_HEIGHT = 4;
-/** The slider's width unless its sizing says otherwise. */
+/** The slider's width unless its sizing says otherwise: picked. */
 const DEFAULT_WIDTH = 200;
+/** The knob's shadow, which lifts it off the track: picked near iOS's. */
+const KNOB_SHADOW = shadow(rgba(0, 0, 0, 0.3), 0, 1, 4);
 
 /** What a slider is made with, besides its value and its colors. */
 export interface SliderOptions<Msg> {
@@ -161,7 +164,7 @@ export class Slider<Msg> implements WidgetView<Msg> {
     const fill = ui.createLayer(rounded);
     const knob = ui.createLayer({
       cornerRadius: KNOB_SIZE / 2,
-      shadow: shadow(rgba(0, 0, 0, 0.3), 0, 1, 4),
+      shadow: KNOB_SHADOW,
     });
     ui.setChildren(layer, [track, fill, knob]);
     this.layers = { root: layer, track, fill, knob };

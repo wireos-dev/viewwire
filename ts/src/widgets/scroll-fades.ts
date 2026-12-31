@@ -10,9 +10,10 @@ import type { Style } from "./style.ts";
 import { type View, element } from "./view.ts";
 
 /** How long a fade is along the axis, unless told otherwise, in logical
- * pixels. */
+ * pixels: picked, about a line of text. */
 export const SCROLL_FADE_LENGTH = 32;
-/** How a fade comes and goes, unless told otherwise. */
+/** How a fade comes and goes, unless told otherwise: picked quick, with
+ * the easing of a thing thrown into place, as the launcher's. */
 export const SCROLL_FADE_TRANSITION: Transition = {
   durationMs: 160,
   easing: { x1: 0.2, y1: 0.9, x2: 0.3, y2: 1 },
