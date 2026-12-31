@@ -813,6 +813,9 @@ or trackpad user scrolls with the wheel rather than by dragging. Step 4 of
 - `ScrollView` scrolls on the display, with a finger, a mouse, or a wheel.
 - A mouse wheel that moves in notches scrolls in steps. Easing notches is
   left for later.
+- *Amended 2026-12-31:* a wheel leaves a value with snap points between
+  them no longer; it settles on one once the wheel stops
+  ([decision 38](#38-a-wheel-settles-a-value-with-snap-points-once-it-stops-turning)).
 - Rubber banding and springs, step 5, will change what happens at 0 and
   1: momentum that reaches them will run on, slowed, and spring back.
 
@@ -2486,3 +2489,87 @@ shorter looks the same to the app.
 - An embedded app whose slot does not reach the bottom of the drawing
   area is told of a keyboard that is not just below it; WireOS's open
   app's slot reaches it.
+
+## 38. A wheel settles a value with snap points once it stops turning
+
+**Decided:** 2026-12-31 by the owner.
+
+### Context
+
+A wheel moved a gesture value as a drag does, and the app heard each
+move as a gesture that began and ended
+([decision 15](#15-momentum-is-an-exponential-decay-known-at-release-and-wheels-drag)).
+For a value with snap points that meant the value rested between them,
+as a drag would before its release, and the app heard that value as the
+end of a gesture: a pager could stop half way between two pages, and a
+toggle half way between off and on. A paged scroll view on a Mac, and a
+browser's scroll container with `scroll-snap-type: mandatory`, settle on
+a snap point once the wheel stops. A browser's wheel events say nothing
+of when a wheel stops, or of a trackpad's fingers lifting.
+
+### Decision
+
+- A wheel's first turn of a value with snap points begins a gesture, and
+  its later turns change it. Once the wheel has not turned for
+  `WHEEL_SETTLE_MS`, 500 milliseconds, the display settles the value on
+  a snap point with the transition, as a release does, and ends the
+  gesture then with the snap point, while the value is still moving
+  there, as decision 13 does for a release. The display does it on its
+  own, without a round trip.
+- The snap point is the first at or beyond the value the way the wheel
+  last moved it; the nearest if the wheel moved the value no more than
+  the slop of a tap in all, or if no snap point lies that way.
+- A turn while the value settles stops it where it is shown, and begins
+  a new gesture. A press on the handle takes over the wheel's gesture: the
+  app hears no new beginning, and the gesture ends when the pointer is
+  released, as a drag's does. An app's `SetGestureValue` does not move a
+  value whose wheel has not settled, as it does not move one under a
+  finger.
+- A value without snap points is wheeled as before.
+
+### Rationale
+
+- 500 milliseconds is Chromium's `kDefaultMouseWheelLatchingTransaction`,
+  after which Chromium ends the scroll of a wheel that reports no phases:
+  the browser's own idea of when such a wheel has stopped. A trackpad's momentum begins within 100 milliseconds
+  of its fingers lifting (Chromium's
+  `max_time_between_phase_ended_and_momentum_phase_began_`), so the value
+  does not settle between the two. A shorter time would settle the value
+  while fingers rest on a trackpad, which Firefox was reported for
+  ([bug 1779909](https://bugzilla.mozilla.org/show_bug.cgi?id=1779909)).
+- The way the wheel moved, not the nearest snap point: CSS Scroll Snap
+  requires that a user can always leave a snap position, whatever the
+  method ([6.2](https://www.w3.org/TR/css-scroll-snap-1/#choosing)), and
+  a mouse wheel's notch, 100 or 120 pixels, is shorter than half a page:
+  with the nearest, a wheel could never turn a page. A browser's wheel
+  events do not say whether they come from a notched wheel or a
+  trackpad, so the display cannot snap notches as Chromium does, to the
+  next snap point at once.
+- The slop of a tap, as for a press: a trackpad touched while scrolling
+  along the other axis sends a few pixels across, which should not turn
+  a page.
+- No momentum of its own: a trackpad's arrives as more turns, and a
+  notched wheel has none.
+- Ending the gesture when the value settles, with the snap point, keeps
+  what the app hears the same as for a drag: it learns the outcome
+  immediately.
+
+### Alternatives considered
+
+| Alternative | Why not |
+|---|---|
+| Leaving the value between snap points | A pager or a toggle at rest between its states, and the app told that is where it ends |
+| The nearest snap point | A notched wheel turns less than half a page a notch, and could never leave a page |
+| Momentum from the speed of the last turns | A trackpad's momentum is already in its turns, and a notch has no speed to measure |
+| The app settles the value when it hears the wheel stop | A round trip, and every app would need a timer |
+| A shorter idle time, such as 100 milliseconds | Settles while a trackpad's fingers rest; a slow wheel would settle between notches |
+
+### Consequences
+
+- A value with snap points settles half a second after the wheel stops:
+  slower to respond to a notched wheel than Chromium's own snapping, and
+  the same as it on a trackpad without phases.
+- The app hears a wheel's gesture on such a value as one that begins,
+  changes, and ends, as a drag's, instead of as gestures that begin and
+  end at once.
+- A display calls `Scene::settle_wheels` every frame.

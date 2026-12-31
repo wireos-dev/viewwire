@@ -58,6 +58,14 @@ a one-line summary.
 
 ### Changed
 
+- A wheel settles a gesture value with snap points on one of them once
+  it has not turned for half a second, with the transition, as a release
+  does, instead of leaving it between them: on the first snap point the
+  way it last moved the value, so that a notch shorter than half a page
+  still turns the page. The app hears such a wheel as one gesture that
+  ends with the snap point, and a press takes it over (design decision
+  38). The display calls `Scene::settle_wheels` every frame, and `Bench`
+  has `frame` for tests.
 - A tap on the layer with the keyboard focus, while the web display's
   soft keyboard is up, leaves its hidden control focused, rather than
   blurring and focusing it again, so that keys an app draws above the
