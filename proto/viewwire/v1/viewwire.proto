@@ -1057,6 +1057,21 @@ message CubicBezier {
 message Viewport {
   float width = 1;
   float height = 2;
+
+  // Whether a soft keyboard, an on-screen keyboard that the display shows
+  // for keys, is up just below the drawing area, which ends above it
+  // (docs/protocol.md, Keys). An app may then show the keys that a soft
+  // keyboard lacks, as a terminal shows Esc, Ctrl, and the arrows above
+  // it. False while the device's keyboard is a physical one, and on a
+  // display that does not know, or is older than this field. The display
+  // sends a Viewport each time a soft keyboard is shown or hidden, even if
+  // the size stays.
+  bool soft_keyboard = 3;
+
+  // While soft_keyboard is set, the height in logical pixels of the part of
+  // the screen that the keyboard covers below the drawing area, or 0 if the
+  // display does not know it; 0 while it is not set. Finite and at least 0.
+  float soft_keyboard_height = 4;
 }
 
 // What the display is and has, for the app to adapt to. The display sends

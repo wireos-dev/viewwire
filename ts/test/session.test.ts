@@ -30,7 +30,10 @@ function recording(): [Session, string[]] {
     },
     viewportChanged(ui) {
       const [w, h] = ui.viewport;
-      log.push(`viewport ${w}x${h}`);
+      const keyboard = ui.softKeyboard;
+      log.push(
+        `viewport ${w}x${h}${keyboard === undefined ? "" : ` keyboard ${keyboard}`}`,
+      );
     },
     pointer(_ui, event) {
       log.push(`${event.phase} ${event.layer}`);
@@ -54,8 +57,17 @@ function encode(body: Body): Uint8Array {
   return toBinary(DisplayToAppSchema, create(DisplayToAppSchema, { body }));
 }
 
-function viewport(width: number, height: number): Uint8Array {
-  return encode({ case: "viewport", value: { width, height } });
+function viewport(
+  width: number,
+  height: number,
+  keyboard?: number,
+): Uint8Array {
+  const softKeyboard = keyboard !== undefined;
+  const softKeyboardHeight = keyboard ?? 0;
+  return encode({
+    case: "viewport",
+    value: { width, height, softKeyboard, softKeyboardHeight },
+  });
 }
 
 function pointer(phase: number, x: number, layerId: number): Uint8Array {
@@ -125,6 +137,20 @@ test("the same viewport again is not a change", () => {
   expect(log).toEqual(["start 320x480", "viewport 640x480"]);
 });
 
+test("a soft keyboard shown or hidden is a change of the viewport", () => {
+  const [session, log] = recording();
+  session.handleMessage(viewport(320, 480));
+  session.start();
+  session.handleMessage(viewport(320, 200, 280));
+  // The same size, with the keyboard gone: still a change.
+  session.handleMessage(viewport(320, 200));
+  expect(log).toEqual([
+    "start 320x480",
+    "viewport 320x200 keyboard 280",
+    "viewport 320x200",
+  ]);
+});
+
 test("dispatches viewport changes and pointers after start", () => {
   const [session, log] = recording();
   session.handleMessage(pointer(PointerEvent_Phase.DOWN, 0, 1));
@@ -152,6 +178,8 @@ test("rejects invalid input and keeps going", () => {
     viewport(Number.NaN, 1),
     viewport(1, -1),
     viewport(Infinity, 1),
+    viewport(1, 1, -1),
+    viewport(1, 1, Number.NaN),
     pointer(PointerEvent_Phase.DOWN, Infinity, 1),
     pointer(PointerEvent_Phase.DOWN, Number.NaN, 1),
   ]) {

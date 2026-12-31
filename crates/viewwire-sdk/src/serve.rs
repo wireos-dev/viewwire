@@ -188,6 +188,7 @@ mod tests {
         let viewport = display_to_app::Body::Viewport(Viewport {
             width: 320.0,
             height: 240.0,
+            ..Default::default()
         });
         let message = DisplayToApp {
             body: Some(viewport),
@@ -231,6 +232,7 @@ mod tests {
         let viewport = Viewport {
             width: 10.0,
             height: 10.0,
+            ..Default::default()
         };
         send(&mut host, display_to_app::Body::Viewport(viewport));
         send(

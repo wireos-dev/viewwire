@@ -87,6 +87,7 @@ export class SceneProxy {
   private readonly nodes = new Map<LayerId, Node>();
   private operations: Operation[] = [];
   private size: ViewportSize = SceneProxy.DEFAULT_VIEWPORT;
+  private keyboard: number | undefined;
   /** Set while an embedded app is running in a layer of its host. */
   private embedding: Embedding | undefined;
   /** The layer the display was last told has the keyboard focus. */
@@ -153,6 +154,24 @@ export class SceneProxy {
    * the app with its `viewportChanged`. */
   setViewport(width: number, height: number): void {
     this.size = [width, height];
+  }
+
+  /** Whether a soft keyboard, an on-screen keyboard that the display
+   * shows for keys, is up just below the display's drawing area, as the
+   * display last said with the viewport: the height in logical pixels
+   * that it covers, 0 if the display does not know it, or `undefined`
+   * while none is up. An app may then show the keys that a soft keyboard
+   * lacks above it. An embedded app sees the display's, which is right
+   * for one whose slot ends where the drawing area does. */
+  get softKeyboard(): number | undefined {
+    return this.keyboard;
+  }
+
+  /** Sets whether a soft keyboard is up, and its height. A `Session`
+   * sets it from what the display reports; a test sets it to try one,
+   * and then tells the app with its `viewportChanged`. */
+  setSoftKeyboard(height: number | undefined): void {
+    this.keyboard = height;
   }
 
   /** Creates a layer with the given properties and no parent. */

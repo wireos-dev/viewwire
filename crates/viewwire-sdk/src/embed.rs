@@ -47,6 +47,9 @@ pub struct Embedded {
     /// Whether the app asked for the keyboard focus since the host last
     /// took the request.
     focus_requested: bool,
+    /// The soft keyboard that was up when the app was last told of its
+    /// viewport, if any.
+    soft_keyboard: Option<f32>,
 }
 
 impl Embedded {
@@ -66,13 +69,17 @@ impl Embedded {
             layers: ran.created,
             keyboard_focus: ran.keyboard_focus.flatten(),
             focus_requested: ran.keyboard_focus.is_some(),
+            soft_keyboard: ui.soft_keyboard(),
         }
     }
 
-    /// Tells the app that the slot moved or changed size.
+    /// Tells the app that the slot moved or changed size, or that a soft
+    /// keyboard was shown, hidden, or resized since it was last told.
     pub fn set_frame(&mut self, ui: &mut SceneProxy, frame: Rect) {
-        let resized = (frame.width, frame.height) != (self.frame.width, self.frame.height);
+        let resized = (frame.width, frame.height) != (self.frame.width, self.frame.height)
+            || ui.soft_keyboard() != self.soft_keyboard;
         self.frame = frame;
+        self.soft_keyboard = ui.soft_keyboard();
         if resized {
             self.run(ui, |app, ui| app.viewport_changed(ui));
         }

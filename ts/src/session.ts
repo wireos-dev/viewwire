@@ -145,16 +145,23 @@ export class Session {
     const body = message.body;
     switch (body.case) {
       case "viewport": {
-        const { width, height } = body.value;
+        const { width, height, softKeyboard, softKeyboardHeight } = body.value;
         const valid = (v: number) => Number.isFinite(v) && v >= 0;
         if (!valid(width) || !valid(height)) {
           throw new InputError("invalidValue", "viewport size");
         }
+        if (!valid(softKeyboardHeight)) {
+          throw new InputError("invalidValue", "soft keyboard height");
+        }
+        const keyboard = softKeyboard ? softKeyboardHeight : undefined;
         // Compared as the protocol carries sizes, in single precision.
         const [oldWidth, oldHeight] = this.ui.viewport;
         const changed =
-          Math.fround(oldWidth) !== width || Math.fround(oldHeight) !== height;
+          Math.fround(oldWidth) !== width ||
+          Math.fround(oldHeight) !== height ||
+          this.ui.softKeyboard !== keyboard;
         this.ui.setViewport(width, height);
+        this.ui.setSoftKeyboard(keyboard);
         // A display may report the same size again, for example after it
         // reconnects.
         if (this.started && changed) {

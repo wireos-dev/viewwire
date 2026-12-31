@@ -88,8 +88,15 @@ impl Session {
                     return Err(InputError::InvalidValue("viewport size"));
                 }
                 let size = (viewport.width, viewport.height);
-                let changed = self.ui.viewport() != size;
+                if !valid(viewport.soft_keyboard_height) {
+                    return Err(InputError::InvalidValue("soft keyboard height"));
+                }
+                let keyboard = viewport
+                    .soft_keyboard
+                    .then_some(viewport.soft_keyboard_height);
+                let changed = self.ui.viewport() != size || self.ui.soft_keyboard() != keyboard;
                 self.ui.set_viewport(size.0, size.1);
+                self.ui.set_soft_keyboard(keyboard);
                 // A display may report the same size again, for example
                 // after it reconnects.
                 if self.started && changed {
@@ -337,7 +344,14 @@ mod tests {
         }
         fn viewport_changed(&mut self, ui: &mut SceneProxy) {
             let (w, h) = ui.viewport();
-            self.0.lock().unwrap().push(format!("viewport {w}x{h}"));
+            let keyboard = match ui.soft_keyboard() {
+                Some(height) => format!(" keyboard {height}"),
+                None => String::new(),
+            };
+            self.0
+                .lock()
+                .unwrap()
+                .push(format!("viewport {w}x{h}{keyboard}"));
         }
         fn pointer(&mut self, _ui: &mut SceneProxy, event: &PointerEvent) {
             self.0
@@ -541,8 +555,17 @@ mod tests {
     }
 
     fn viewport(width: f32, height: f32) -> Vec<u8> {
+        viewport_with_keyboard(width, height, None)
+    }
+
+    fn viewport_with_keyboard(width: f32, height: f32, keyboard: Option<f32>) -> Vec<u8> {
         DisplayToApp {
-            body: Some(display_to_app::Body::Viewport(Viewport { width, height })),
+            body: Some(display_to_app::Body::Viewport(Viewport {
+                width,
+                height,
+                soft_keyboard: keyboard.is_some(),
+                soft_keyboard_height: keyboard.unwrap_or(0.0),
+            })),
         }
         .encode_to_vec()
     }
@@ -582,6 +605,34 @@ mod tests {
         assert_eq!(
             *log.lock().unwrap(),
             vec!["start 320x480", "viewport 640x480"]
+        );
+    }
+
+    #[test]
+    fn a_soft_keyboard_shown_or_hidden_is_a_change_of_the_viewport() {
+        let (mut session, log) = session();
+        session.handle_message(&viewport(320.0, 480.0)).unwrap();
+        session.start();
+        session
+            .handle_message(&viewport_with_keyboard(320.0, 200.0, Some(280.0)))
+            .unwrap();
+        // The same size, with the keyboard gone: still a change.
+        session
+            .handle_message(&viewport_with_keyboard(320.0, 200.0, None))
+            .unwrap();
+        // A height that is no height is refused.
+        assert!(
+            session
+                .handle_message(&viewport_with_keyboard(320.0, 200.0, Some(f32::NAN)))
+                .is_err()
+        );
+        assert_eq!(
+            *log.lock().unwrap(),
+            vec![
+                "start 320x480",
+                "viewport 320x200 keyboard 280",
+                "viewport 320x200"
+            ]
         );
     }
 

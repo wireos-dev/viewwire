@@ -708,6 +708,9 @@ pub struct SceneProxy {
     nodes: HashMap<LayerId, Node>,
     operations: Vec<Operation>,
     viewport: (f32, f32),
+    /// The height of the soft keyboard up below the display's drawing
+    /// area, if one is up.
+    soft_keyboard: Option<f32>,
     /// Set while an embedded app is running in a layer of its host.
     embedding: Option<Embedding>,
     /// The layer the display was last told has the keyboard focus.
@@ -746,6 +749,7 @@ impl SceneProxy {
             nodes: HashMap::new(),
             operations: Vec::new(),
             viewport: Self::DEFAULT_VIEWPORT,
+            soft_keyboard: None,
             embedding: None,
             keyboard_focus: None,
             capabilities: None,
@@ -805,6 +809,26 @@ impl SceneProxy {
     /// and then tells the app with its `viewport_changed`.
     pub fn set_viewport(&mut self, width: f32, height: f32) {
         self.viewport = (width, height);
+    }
+
+    /// Whether a soft keyboard, an on-screen keyboard that the display
+    /// shows for keys, is up just below the display's drawing area, as
+    /// the display last said with the viewport: the height in logical
+    /// pixels that it covers, 0 if the display does not know it, or
+    /// `None` while none is up. An app may then show the keys that a
+    /// soft keyboard lacks above it. An embedded app sees the display's,
+    /// which is right for one whose slot ends where the drawing area
+    /// does.
+    pub fn soft_keyboard(&self) -> Option<f32> {
+        self.soft_keyboard
+    }
+
+    /// Sets whether a soft keyboard is up, and its height. A
+    /// [`Session`](crate::Session) sets it from what the display reports;
+    /// a test sets it to try one, and then tells the app with its
+    /// `viewport_changed`.
+    pub fn set_soft_keyboard(&mut self, keyboard: Option<f32>) {
+        self.soft_keyboard = keyboard;
     }
 
     /// Creates a layer with the given properties and no parent.

@@ -110,7 +110,12 @@ impl RemoteApp {
 
     fn send_viewport(&mut self, ui: &SceneProxy) {
         let (width, height) = ui.viewport();
-        self.send(display_to_app::Body::Viewport(Viewport { width, height }));
+        self.send(display_to_app::Body::Viewport(Viewport {
+            width,
+            height,
+            soft_keyboard: ui.soft_keyboard().is_some(),
+            soft_keyboard_height: ui.soft_keyboard().unwrap_or(0.0),
+        }));
     }
 
     /// Tells the app what the display is and has, if the display said.

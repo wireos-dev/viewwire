@@ -45,6 +45,12 @@ impl SceneGraphApp for Panel {
         let (width, height) = ui.viewport();
         let frame = rect(0.0, 0.0, width, height);
         ui.set(self.root.unwrap(), Props::new().frame(frame));
+        let keyboard = match ui.soft_keyboard() {
+            Some(height) => format!(" keyboard {height}"),
+            None => String::new(),
+        };
+        let line = format!("viewport {width}x{height}{keyboard}");
+        self.log.lock().unwrap().push(line);
     }
 
     fn pointer(&mut self, ui: &mut SceneProxy, event: &PointerEvent) {
@@ -518,6 +524,26 @@ fn a_remote_app_hears_the_capabilities_after_the_viewport_and_when_they_change()
     assert_eq!(quiet.log(), ["800x560"]);
     quiet.app.capabilities_changed(&mut quiet.ui);
     assert_eq!(quiet.log(), Vec::<String>::new());
+}
+
+#[test]
+fn a_remote_app_hears_that_a_soft_keyboard_came_up_and_went_away() {
+    let mut host = Host::new(Vec::new());
+    host.log();
+    let above_keyboard = Rect {
+        height: 300.0,
+        ..SLOT
+    };
+    host.ui.set_soft_keyboard(Some(260.0));
+    host.app.set_frame(&mut host.ui, above_keyboard);
+    assert_eq!(host.log(), ["viewport 800x300 keyboard 260"]);
+    // The slot keeps its size, as it may when the keyboard goes: the app
+    // is told all the same.
+    host.ui.set_soft_keyboard(None);
+    host.app.set_frame(&mut host.ui, above_keyboard);
+    assert_eq!(host.log(), ["viewport 800x300"]);
+    host.app.set_frame(&mut host.ui, above_keyboard);
+    assert_eq!(host.log(), Vec::<String>::new());
 }
 
 #[test]

@@ -2129,6 +2129,29 @@ export declare type Viewport = Message<"viewwire.v1.Viewport"> & {
    * @generated from field: float height = 2;
    */
   height: number;
+
+  /**
+   * Whether a soft keyboard, an on-screen keyboard that the display shows
+   * for keys, is up just below the drawing area, which ends above it
+   * (docs/protocol.md, Keys). An app may then show the keys that a soft
+   * keyboard lacks, as a terminal shows Esc, Ctrl, and the arrows above
+   * it. False while the device's keyboard is a physical one, and on a
+   * display that does not know, or is older than this field. The display
+   * sends a Viewport each time a soft keyboard is shown or hidden, even if
+   * the size stays.
+   *
+   * @generated from field: bool soft_keyboard = 3;
+   */
+  softKeyboard: boolean;
+
+  /**
+   * While soft_keyboard is set, the height in logical pixels of the part of
+   * the screen that the keyboard covers below the drawing area, or 0 if the
+   * display does not know it; 0 while it is not set. Finite and at least 0.
+   *
+   * @generated from field: float soft_keyboard_height = 4;
+   */
+  softKeyboardHeight: number;
 };
 
 /**
