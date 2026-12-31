@@ -197,6 +197,37 @@ fn display_accepts_gradients_blending_and_repeats() {
 }
 
 #[test]
+fn display_accepts_text_gradients_sliding_in_step() {
+    let mut ui = SceneProxy::new();
+    let mut scene = Scene::new();
+    let band = |center: f32| {
+        Gradient::linear([center - 0.5, 0.5], [center + 0.5, 0.5])
+            .stop(0.0, hex(0x808080))
+            .stop(0.5, hex(0xff8a80))
+            .stop(1.0, hex(0x808080))
+    };
+    let label = ui.create_layer(
+        Props::new()
+            .frame(rect(0.0, 0.0, 200.0, 20.0))
+            .text(Text::new("Ask"))
+            .text_color(hex(0x808080))
+            .text_gradient(band(-0.5)),
+    );
+    ui.set_root(label);
+    ui.animate(
+        label,
+        Props::new().text_gradient(band(20.0)),
+        Transition::new(30_000, crate::easing::LINEAR)
+            .forever()
+            .in_step(),
+    );
+    apply(&mut ui, &mut scene);
+    assert!(scene.draw(1e7, &mut Vec::new()), "slides forever");
+    ui.set(label, Props::new().text_gradient(Gradient::none()));
+    apply(&mut ui, &mut scene);
+}
+
+#[test]
 fn display_accepts_keyframes() {
     let mut ui = SceneProxy::new();
     let mut scene = Scene::new();

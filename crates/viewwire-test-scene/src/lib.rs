@@ -9,8 +9,8 @@ use std::collections::HashMap;
 
 use prost::Message;
 use viewwire_display::{
-    BlendMode, Color, DrawCommand, GesturePhase, GradientShape, PointerPhase, Quad, Scene,
-    SubtreeEffect, Text, TextExtent, cells,
+    BlendMode, Color, DrawCommand, GesturePhase, Gradient, GradientShape, PointerPhase, Quad,
+    Scene, SubtreeEffect, Text, TextExtent, cells,
 };
 use viewwire_protocol::v1::{AppToDisplay, app_to_display};
 use wasm_bindgen::prelude::*;
@@ -362,15 +362,7 @@ fn describe(command: &DrawCommand) -> String {
                 BlendMode::Normal => "normal",
                 BlendMode::Add => "add",
             };
-            let pair = |[x, y]: [f32; 2]| format!("[{},{}]", number(x), number(y));
-            let shape = match gradient.shape {
-                GradientShape::Linear { start, end } => {
-                    format!(r#"{{"start":{},"end":{}}}"#, pair(start), pair(end))
-                }
-                GradientShape::Radial { center, radius } => {
-                    format!(r#"{{"center":{},"radius":{}}}"#, pair(center), pair(radius))
-                }
-            };
+            let shape = shape(gradient);
             format!(
                 r#"{{"kind":"gradient",{}{color},"blend":"{blend}","shape":{shape},"stops":{}}}"#,
                 rect(quad),
@@ -386,14 +378,33 @@ fn describe(command: &DrawCommand) -> String {
             string(url)
         ),
         DrawCommand::Text {
-            quad, text, color, ..
-        } => format!(
-            r#"{{"kind":"text",{},{},"text":{},"fontSize":{}}}"#,
-            rect(quad),
-            rgba(color),
-            string(&text.content),
-            number(text.font.size)
-        ),
+            quad,
+            text,
+            color,
+            gradient,
+            ..
+        } => {
+            // A gradient that fills the text, by its shape and its stops.
+            let gradient = gradient.as_ref().map_or_else(String::new, |gradient| {
+                let stops: Vec<String> = gradient
+                    .stops()
+                    .iter()
+                    .map(|stop| format!("[{},{}]", number(stop.position), components(&stop.color)))
+                    .collect();
+                format!(
+                    r#","gradient":{{"shape":{},"stops":[{}]}}"#,
+                    shape(gradient),
+                    stops.join(",")
+                )
+            });
+            format!(
+                r#"{{"kind":"text",{},{},"text":{},"fontSize":{}{gradient}}}"#,
+                rect(quad),
+                rgba(color),
+                string(&text.content),
+                number(text.font.size)
+            )
+        }
         DrawCommand::BeginOffscreen { .. } => r#"{"kind":"beginOffscreen"}"#.to_owned(),
         DrawCommand::EndOffscreen {
             quad,
@@ -408,6 +419,19 @@ fn describe(command: &DrawCommand) -> String {
                 number(*opacity),
                 number(lens.strength)
             )
+        }
+    }
+}
+
+/// A gradient's shape, as JSON.
+fn shape(gradient: &Gradient) -> String {
+    let pair = |[x, y]: [f32; 2]| format!("[{},{}]", number(x), number(y));
+    match gradient.shape {
+        GradientShape::Linear { start, end } => {
+            format!(r#"{{"start":{},"end":{}}}"#, pair(start), pair(end))
+        }
+        GradientShape::Radial { center, radius } => {
+            format!(r#"{{"center":{},"radius":{}}}"#, pair(center), pair(radius))
         }
     }
 }
@@ -430,8 +454,13 @@ fn rect(quad: &Quad) -> String {
 }
 
 fn rgba(color: &Color) -> String {
+    format!(r#""color":{}"#, components(color))
+}
+
+/// A color's red, green, blue, and alpha, as a JSON array.
+fn components(color: &Color) -> String {
     format!(
-        r#""color":[{},{},{},{}]"#,
+        "[{},{},{},{}]",
         number(color.red),
         number(color.green),
         number(color.blue),
@@ -551,6 +580,51 @@ mod tests {
                 r#"{"kind":"gradient","rect":[10,20,30,40],"cornerRadius":0,"#,
                 r#""color":[1,0,0,0.5],"blend":"add","#,
                 r#""shape":{"center":[0.5,0.5],"radius":[0.5,0.5]},"stops":2}"#
+            )]
+        );
+    }
+
+    #[test]
+    fn a_text_gradient_is_described_by_its_shape_and_stops() {
+        use viewwire_protocol::v1::{Gradient, GradientStop, LinearGradient, gradient::Shape};
+        let stop = |position, red| GradientStop {
+            position,
+            color: Some(WireColor {
+                red,
+                green: 0.0,
+                blue: 0.0,
+                alpha: 1.0,
+            }),
+        };
+        let gradient = Gradient {
+            shape: Some(Shape::Linear(LinearGradient {
+                start_x: 0.0,
+                start_y: 0.5,
+                end_x: 1.0,
+                end_y: 0.5,
+            })),
+            stops: vec![stop(0.0, 1.0), stop(1.0, 0.5)],
+        };
+        let mut scene = Scene::new();
+        let text = LayerProperties {
+            text: Some(Text {
+                content: "Hi".to_owned(),
+                ..Text::default()
+            }),
+            text_gradient: Some(gradient),
+            ..LayerProperties::default()
+        };
+        apply(&mut scene, &layer(text), 0.0).unwrap();
+        let mut commands = Vec::new();
+        scene.draw(0.0, &mut commands);
+        let drawn: Vec<String> = commands.iter().map(describe).collect();
+        assert_eq!(
+            drawn,
+            [concat!(
+                r#"{"kind":"text","rect":[10,20,30,40],"cornerRadius":0,"#,
+                r#""color":[0,0,0,1],"text":"Hi","fontSize":16,"#,
+                r#""gradient":{"shape":{"start":[0,0.5],"end":[1,0.5]},"#,
+                r#""stops":[[0,[1,0,0,1]],[1,[0.5,0,0,1]]]}}"#
             )]
         );
     }

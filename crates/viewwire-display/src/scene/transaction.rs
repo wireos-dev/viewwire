@@ -475,35 +475,49 @@ impl Txn<'_> {
                 repeat,
             });
         }
-        if let Some(target) = to.background_gradient {
-            // Gradients animate only between two of the same kind.
-            let start_value = match from.background_gradient {
-                Some(explicit) => explicit,
-                None => layer.displayed_gradient(now),
+        // Gradients animate only between two of the same kind.
+        macro_rules! animate_gradient {
+            ($value:ident, $animation:ident, $displayed:ident) => {
+                if let Some(target) = to.$value {
+                    let start_value = match from.$value {
+                        Some(explicit) => explicit,
+                        None => layer.$displayed(now),
+                    };
+                    let (Some(start_value), Some(target)) = (start_value, target) else {
+                        return Err(Error::AnimatedGradientMismatch(op.layer_id));
+                    };
+                    if !start_value.matches(&target) {
+                        return Err(Error::AnimatedGradientMismatch(op.layer_id));
+                    }
+                    let values = keyframes
+                        .iter()
+                        .map(|(_, values)| values.$value.flatten())
+                        .collect::<Option<Vec<_>>>()
+                        .filter(|values| values.iter().all(|value| value.matches(&target)))
+                        .ok_or(Error::AnimatedGradientMismatch(op.layer_id))?;
+                    layer.$value = Some(if ends_at_start { start_value } else { target });
+                    layer.$animation = (!instant).then_some(Animation {
+                        from: start_value,
+                        to: target,
+                        timeline: make_timeline(&offsets, values, &keyframe_easings),
+                        start,
+                        duration,
+                        easing,
+                        repeat,
+                    });
+                }
             };
-            let (Some(start_value), Some(target)) = (start_value, target) else {
-                return Err(Error::AnimatedGradientMismatch(op.layer_id));
-            };
-            if !start_value.matches(&target) {
-                return Err(Error::AnimatedGradientMismatch(op.layer_id));
-            }
-            let values = keyframes
-                .iter()
-                .map(|(_, values)| values.background_gradient.flatten())
-                .collect::<Option<Vec<_>>>()
-                .filter(|values| values.iter().all(|value| value.matches(&target)))
-                .ok_or(Error::AnimatedGradientMismatch(op.layer_id))?;
-            layer.background_gradient = Some(if ends_at_start { start_value } else { target });
-            layer.background_gradient_animation = (!instant).then_some(Animation {
-                from: start_value,
-                to: target,
-                timeline: make_timeline(&offsets, values, &keyframe_easings),
-                start,
-                duration,
-                easing,
-                repeat,
-            });
         }
+        animate_gradient!(
+            background_gradient,
+            background_gradient_animation,
+            displayed_gradient
+        );
+        animate_gradient!(
+            text_gradient,
+            text_gradient_animation,
+            displayed_text_gradient
+        );
         if let Some(target) = to.subtree_effect {
             // Effects animate only between two of the same kind.
             let start_value = match from.subtree_effect {

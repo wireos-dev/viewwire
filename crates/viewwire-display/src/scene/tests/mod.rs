@@ -15,6 +15,7 @@ mod looks;
 mod pointer;
 mod space;
 mod text_fields;
+mod text_gradients;
 mod text_sizes;
 mod tree;
 

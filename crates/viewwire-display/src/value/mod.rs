@@ -245,6 +245,8 @@ pub(crate) struct Properties {
     /// `Some(None)` makes the layer no text field.
     pub text_field: Option<Option<Arc<TextField>>>,
     pub backdrop_blur: Option<f32>,
+    /// `Some(None)` removes the gradient.
+    pub text_gradient: Option<Option<Gradient>>,
 }
 
 impl Properties {
@@ -325,13 +327,18 @@ impl Properties {
                     Ok(radius)
                 })
                 .transpose()?,
+            text_gradient: message
+                .text_gradient
+                .as_ref()
+                .map(gradient_from_message)
+                .transpose()?,
         })
     }
 
     /// The name of the first property that is set, in the order of
     /// [`Properties::present`], or an empty string if none is.
     pub fn first_name(&self) -> &'static str {
-        const NAMES: [&str; 21] = [
+        const NAMES: [&str; 22] = [
             "frame",
             "opacity",
             "background_color",
@@ -353,6 +360,7 @@ impl Properties {
             "wheel_events",
             "text_field",
             "backdrop_blur",
+            "text_gradient",
         ];
         self.present()
             .iter()
@@ -362,7 +370,7 @@ impl Properties {
 
     /// Which properties are set, one flag each, for comparing the sets of
     /// properties that two messages set.
-    pub fn present(&self) -> [bool; 21] {
+    pub fn present(&self) -> [bool; 22] {
         [
             self.frame.is_some(),
             self.opacity.is_some(),
@@ -385,6 +393,7 @@ impl Properties {
             self.wheel_events.is_some(),
             self.text_field.is_some(),
             self.backdrop_blur.is_some(),
+            self.text_gradient.is_some(),
         ]
     }
 
@@ -410,6 +419,7 @@ impl Properties {
             && self.wheel_events.is_none()
             && self.text_field.is_none()
             && self.backdrop_blur.is_none()
+            && self.text_gradient.is_none()
     }
 }
 

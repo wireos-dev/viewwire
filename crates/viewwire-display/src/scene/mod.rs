@@ -77,6 +77,8 @@ struct Layer {
     /// The radius of the blur of what is drawn beneath the layer; 0 for
     /// none.
     backdrop_blur: f32,
+    /// What fills the text instead of its color; `None` for its color.
+    text_gradient: Option<Gradient>,
     frame_animation: Option<Animation<Rect>>,
     opacity_animation: Option<Animation<f32>>,
     background_color_animation: Option<Animation<Color>>,
@@ -89,6 +91,7 @@ struct Layer {
     background_gradient_animation: Option<Animation<Gradient>>,
     subtree_effect_animation: Option<Animation<SubtreeEffect>>,
     backdrop_blur_animation: Option<Animation<f32>>,
+    text_gradient_animation: Option<Animation<Gradient>>,
     /// The hover and pressed looks, if the layer has any.
     looks: Option<Box<Looks>>,
     /// The gesture value the layer is the handle of, if any.
@@ -123,6 +126,7 @@ impl Default for Layer {
             wheel_events: false,
             text_field: None,
             backdrop_blur: 0.0,
+            text_gradient: None,
             frame_animation: None,
             opacity_animation: None,
             background_color_animation: None,
@@ -135,6 +139,7 @@ impl Default for Layer {
             background_gradient_animation: None,
             subtree_effect_animation: None,
             backdrop_blur_animation: None,
+            text_gradient_animation: None,
             looks: None,
             gesture: None,
             binding: None,
@@ -223,6 +228,10 @@ impl Layer {
             self.backdrop_blur = radius;
             self.backdrop_blur_animation = None;
         }
+        if let Some(gradient) = properties.text_gradient {
+            self.text_gradient = gradient;
+            self.text_gradient_animation = None;
+        }
     }
 
     fn is_animating(&self, now: f64) -> bool {
@@ -277,6 +286,10 @@ impl Layer {
                 .backdrop_blur_animation
                 .as_ref()
                 .is_some_and(|a| a.is_running(now))
+            || self
+                .text_gradient_animation
+                .as_ref()
+                .is_some_and(|a| a.is_running(now))
     }
 
     /// The subtree effect as displayed at `now`.
@@ -299,6 +312,12 @@ impl Layer {
             &self.background_gradient_animation,
             now,
         ))
+    }
+
+    /// The text's gradient as displayed at `now`.
+    fn displayed_text_gradient(&self, now: f64) -> Option<Gradient> {
+        let gradient = self.text_gradient?;
+        Some(displayed(gradient, &self.text_gradient_animation, now))
     }
 }
 

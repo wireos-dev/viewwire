@@ -269,11 +269,15 @@ pub enum DrawCommand {
         highlight: Option<Highlight>,
         blend: BlendMode,
     },
-    /// Draw a line of text laid out in the quad and clipped to it.
+    /// Draw a line of text laid out in the quad and clipped to it, filled
+    /// with `gradient` if there is one, whose stops are lit and carry the
+    /// opacity, and otherwise with `color`, which a renderer that cannot
+    /// draw the gradient falls back to.
     Text {
         quad: Quad,
         text: Arc<Text>,
         color: Color,
+        gradient: Option<Gradient>,
         highlight: Option<Highlight>,
         blend: BlendMode,
     },
@@ -878,11 +882,25 @@ impl Scene {
                         light_factor,
                     );
                     color.alpha *= opacity;
-                    if color.alpha > 0.0 {
+                    let gradient = layer.displayed_text_gradient(now).map(|gradient| {
+                        gradient.map_colors(|color| {
+                            let mut color = lit(color, light_factor);
+                            color.alpha *= opacity;
+                            color
+                        })
+                    });
+                    let shows = match &gradient {
+                        Some(gradient) => {
+                            gradient.stops().iter().any(|stop| stop.color.alpha > 0.0)
+                        }
+                        None => color.alpha > 0.0,
+                    };
+                    if shows {
                         out.push(DrawCommand::Text {
                             quad,
                             text: text.clone(),
                             color,
+                            gradient,
                             highlight,
                             blend,
                         });

@@ -365,6 +365,7 @@ impl Frame {
                     quad,
                     text,
                     color,
+                    gradient: _,
                     highlight,
                     blend,
                 } => self.push_text(quad, text, *color, highlight, *blend, texts),
