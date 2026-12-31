@@ -9,6 +9,13 @@ a one-line summary.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-31
+
+Keys typed while the focus moves after a press are typed where it lands;
+a rich text field shows its last selection grayed out without the
+focus; the on-screen keyboard comes up for a layer that takes keys; a
+text field in a clipping layer takes a tap.
+
 ### Changed
 
 - A rich text field without the focus keeps showing its last selection,
@@ -1231,7 +1238,8 @@ First version: the protocol, a viewer core, and a WebGL web viewer.
   WebSocket, reconnecting when the connection drops.
 - `viewwire-demo-server`: serves the viewer and runs an animation demo.
 
-[Unreleased]: https://github.com/wireos-dev/viewwire/compare/v0.8.2...HEAD
+[Unreleased]: https://github.com/wireos-dev/viewwire/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/wireos-dev/viewwire/compare/v0.8.2...v0.9.0
 [0.8.2]: https://github.com/wireos-dev/viewwire/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/wireos-dev/viewwire/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/wireos-dev/viewwire/compare/v0.7.2...v0.8.0
