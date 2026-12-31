@@ -158,6 +158,13 @@ export class Display {
     return this.scene.wheel(layer, x, y, now);
   }
 
+  /** Settles on a snap point each gesture value that a wheel turned and
+   * has not turned for a while at `now`, as the display does every frame.
+   * Returns whether one began to settle. */
+  settleWheels(now: number): boolean {
+    return this.scene.settleWheels(now);
+  }
+
   /** The layer a wheel over `layer`, or over none if it is 0, is sent
    * to as wheel events, or 0 if the display moves gesture values with it
    * instead. */

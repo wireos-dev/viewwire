@@ -95,6 +95,14 @@ impl TestScene {
         self.scene.wheel((layer != 0).then_some(layer), (x, y), now)
     }
 
+    /// Settles on a snap point each gesture value that a wheel turned and
+    /// has not turned for a while at `now`, as the display does every
+    /// frame. Returns whether one began to settle.
+    #[wasm_bindgen(js_name = settleWheels)]
+    pub fn settle_wheels(&mut self, now: f64) -> bool {
+        self.scene.settle_wheels(now)
+    }
+
     /// The layer a wheel over `layer`, or over no layer if it is 0, is
     /// sent to as wheel events, or 0 if the display moves gesture values
     /// with it instead; `control` is whether Control is held.

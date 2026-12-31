@@ -9,6 +9,8 @@ import { Deceleration, GestureValue } from "../src/gesture.ts";
 import type { LayerId } from "../src/layer-id.ts";
 import { SceneProxy } from "../src/scene-proxy.ts";
 import { type Rect, hex, rect } from "../src/values.ts";
+import type { GestureEvent } from "../src/app.ts";
+import { Bench } from "./bench.ts";
 import { Display } from "./display.ts";
 import { encode, last, taken } from "./helpers.ts";
 
@@ -87,6 +89,35 @@ test("momentum and the wheel reach the display", () => {
   // Wheeling down 100 scrolls a quarter of the way.
   expect(display.wheel(handle, 0, 100, 0)).toBe(true);
   expect(display.takeGestureEvents().at(-1)?.value).toBe(0.25);
+});
+
+test("a wheel settles a value with snap points once it stops", () => {
+  const heard: [GestureEvent["phase"], number][] = [];
+  const bench = new Bench({
+    start(ui: SceneProxy): void {
+      const handle = ui.createLayer({ frame: rect(0, 0, 100, 100) });
+      ui.setRoot(handle);
+      const pages = GestureValue.horizontal(0, -100, 0)
+        .relative()
+        .snapPoints([0, 0.5, 1])
+        .wheel();
+      ui.setGestureValue(handle, pages);
+    },
+    gesture(_ui: SceneProxy, event: GestureEvent): void {
+      heard.push([event.phase, event.value]);
+    },
+  });
+  // A quarter of the way, no nearer 0.5 than 0, but the wheel went up.
+  expect(bench.wheel(50, 50, 25, 0)).toBe("scrolled");
+  expect(heard).toEqual([["began", 0.25]]);
+  // The display draws frames: the value settles once the wheel has not
+  // turned for half a second, the display's `WHEEL_SETTLE_MS`.
+  bench.now += 499;
+  bench.frame();
+  expect(heard).toHaveLength(1);
+  bench.now += 1;
+  bench.frame();
+  expect(heard.at(-1)).toEqual(["ended", 0.5]);
 });
 
 test("a plain gesture value asks for nothing more", () => {

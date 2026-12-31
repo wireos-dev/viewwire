@@ -302,6 +302,7 @@ export class Bench {
     deltaY: number,
     options: WheelOptions = {},
   ): "sent" | "scrolled" | "nothing" {
+    this.frame();
     const { deltaMode = "pixel" } = options;
     const held = modifiers(options);
     const hit = this.display.hitTest(x, y, this.now);
@@ -349,6 +350,7 @@ export class Bench {
     pointerId: number,
     options: ModifierOptions,
   ): void {
+    this.frame();
     const named = (Object.keys(PHASES) as (keyof typeof PHASES)[]).find(
       (key) => PHASES[key] === phase,
     );
@@ -416,8 +418,20 @@ export class Bench {
     this.now += ms;
   }
 
+  /** Draws a frame, as the display does many times a second: a gesture
+   * value that a wheel turned, and that it has not turned for a while,
+   * settles on a snap point, and the app hears it. Input and ticks draw
+   * one first. */
+  frame(): void {
+    if (this.display.settleWheels(this.now)) {
+      this.sendGestures();
+    }
+    this.sync();
+  }
+
   /** Ticks the app once, as its host does every `tickInterval`. */
   tick(): void {
+    this.frame();
     this.during(() => this.session.tick());
     this.sync();
   }
