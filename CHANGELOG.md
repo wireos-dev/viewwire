@@ -20,6 +20,15 @@ a one-line summary.
 - `Shine`, a widget that is a band of light sweeping across whatever it
   is put over, every `SHINE_PERIOD_MS`, at the same moments as every
   other band; `sweepShine` puts one on a layer of a widget's own.
+- Text filled with a gradient, with `text_gradient` in the protocol,
+  `textGradient` in TypeScript, and `Props::text_gradient` in Rust: the
+  glyphs are a window onto a gradient laid out across the layer's frame,
+  which animates as a background gradient does (design decision 36). A
+  display names the feature `text-gradients`; one without it draws the
+  text in its color.
+- `ShineLabel`, a label whose letters let a band of colors through every
+  `SHINE_PERIOD_MS`, at the moments every band of light sweeps;
+  `sweepTextShine` slides one through the text of a widget's own layer.
 - `TextField.accent`, the color of what a text field draws to show a
   state, such as a checked checklist item's box; Apple's systemBlue if
   the app sets none. The TypeScript library's text field takes it as

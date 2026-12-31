@@ -29,6 +29,7 @@ import {
   type ScrollPosition,
   ScrollView,
   Shine,
+  ShineLabel,
   scrollFades,
   Sizing,
   Slider,
@@ -236,6 +237,18 @@ export function glinting(field: View<Msg>): View<Msg> {
       element(new Shine({ delayMs: 1000 }), { sizing: Sizing.FILL }),
     ],
   });
+  // #endregion
+}
+
+export function shimmering(): View<Msg> {
+  // #region shine-label
+  const placeholder = new ShineLabel("Ask Calendar\u2026", {
+    font: { size: 16 },
+    color: hex(0x8b93a1),
+    colors: [hex(0xff8a80), hex(0xffe082), hex(0x80d8ff), hex(0xb388ff)],
+    delayMs: 800,
+  });
+  return element(placeholder);
   // #endregion
 }
 

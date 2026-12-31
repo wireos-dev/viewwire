@@ -191,6 +191,15 @@ export {
   shineTransition,
   sweepShine,
 } from "./widgets/shine.ts";
+export {
+  MAX_SHINE_COLORS,
+  ShineLabel,
+  type ShineLabelOptions,
+  TEXT_SHINE_BAND,
+  TEXT_SHINE_SWEEP_MS,
+  sweepTextShine,
+  textShineGradient,
+} from "./widgets/shine-label.ts";
 export { type WidgetClass, Widgets } from "./widgets/tree.ts";
 export { type App, ViewAdapter, unreachable } from "./widgets/view-adapter.ts";
 export {

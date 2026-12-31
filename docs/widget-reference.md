@@ -475,6 +475,37 @@ return element(new Stack(), {
 });
 ```
 
+### ShineLabel
+
+A label whose letters let a band of colors through every 30 seconds,
+`SHINE_PERIOD_MS`, at the moments every band of light sweeps: the
+colors slide behind the letters from left to right, as through a
+window, and the text is in its color before and after, and around the
+band. It fills its text with a gradient, the protocol's
+`text_gradient`
+([design decision 36](design-decisions.md#36-text-can-be-filled-with-a-gradient)).
+A display without the feature `text-gradients` shows the text in its
+color, never moving.
+
+| | |
+|---|---|
+| View | `new ShineLabel(text, options)`, a `Label` with the options below too |
+| `colors` | The colors of the band, from left to right, 1 to `MAX_SHINE_COLORS`, 6; the text's color fades into the first and out of the last |
+| `band` | How wide the band is, as a share of the label's width; `TEXT_SHINE_BAND`, 1.5 |
+| `delayMs` | How long after every band's moment it crosses; 0 |
+| `sweepMs` | How long it takes to cross; `TEXT_SHINE_SWEEP_MS`, 1200 ms |
+| Notes | Pick colors that read on the background as well as the text's color does. `sweepTextShine(ui, layer, color, colors, band, delayMs, sweepMs)` slides a band through the text of a layer of a widget's own |
+
+```ts
+const placeholder = new ShineLabel("Ask Calendar\u2026", {
+  font: { size: 16 },
+  color: hex(0x8b93a1),
+  colors: [hex(0xff8a80), hex(0xffe082), hex(0x80d8ff), hex(0xb388ff)],
+  delayMs: 800,
+});
+return element(placeholder);
+```
+
 ## Containers with behavior
 
 ### ScrollView

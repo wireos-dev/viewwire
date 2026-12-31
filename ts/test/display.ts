@@ -48,6 +48,12 @@ export interface Drawn {
   /** Of a blurred backdrop: the standard deviation of the blur, in
    * logical pixels on the screen. */
   sigma?: number;
+  /** Of a text filled with a gradient: where it runs, as `shape` says,
+   * and its stops, each a position and red, green, blue, and alpha. */
+  gradient?: {
+    shape: NonNullable<Drawn["shape"]>;
+    stops: [number, [number, number, number, number]][];
+  };
 }
 
 /** A gesture value that a pointer or a wheel changed on the display, as

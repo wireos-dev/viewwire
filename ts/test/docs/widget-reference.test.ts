@@ -35,6 +35,7 @@ function gallery(sent: Msg[]): App<Msg> {
         examples.button(),
         examples.frostedPanel(),
         examples.glossy(),
+        examples.shimmering(),
         examples.slider(0.5),
         examples.toggle(false),
         examples.scroll(id, ["First line", "Second line"], new Commands()),
@@ -52,7 +53,8 @@ test("the examples are drawn, and their controls send their messages", () => {
   // The badge has faded in.
   bench.now += 1000;
   const texts = bench.texts();
-  for (const text of ["New", "Total", "Caption", "Draft", "Below both"]) {
+  const shown = ["New", "Total", "Caption", "Draft", "Below both"];
+  for (const text of [...shown, "Ask Calendar\u2026"]) {
     expect(texts).toContain(text);
   }
   expect(texts).toContain("First line");
