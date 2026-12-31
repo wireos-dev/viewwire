@@ -187,3 +187,23 @@ fn events_are_sent_for_fields_only() {
     };
     assert_eq!(scene.text_field_event(past), None);
 }
+
+#[test]
+fn a_fields_accent_is_the_apps_or_the_systems() {
+    let scene = scene();
+    assert_eq!(
+        scene.text_fields(0.0)[0].field.accent,
+        crate::value::SYSTEM_ACCENT
+    );
+    let mut scene = self::scene();
+    let mut yellow = field(FieldKind::Rich, "- [x] a", 2);
+    yellow.text_field.as_mut().unwrap().accent = Some(v1::Color {
+        red: 0.85,
+        green: 0.64,
+        blue: 0.0,
+        alpha: 1.0,
+    });
+    scene.apply(&tx(vec![set_props(2, yellow)]), 0.0).unwrap();
+    let accent = scene.text_fields(0.0)[0].field.accent;
+    assert_eq!((accent.red, accent.green, accent.blue), (0.85, 0.64, 0.0));
+}

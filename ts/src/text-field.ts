@@ -47,6 +47,9 @@ export interface TextField {
   /** The space between the layer's edges and the text. */
   readonly paddingX?: number;
   readonly paddingY?: number;
+  /** The color of what the field draws to show a state, such as a
+   * checked checklist item's box; the system's accent if left out. */
+  readonly accent?: Color;
 }
 
 const KINDS = {
@@ -78,6 +81,7 @@ export function textFieldMessage(
     alignment: field.alignment ?? HorizontalAlignment.LEFT,
     paddingX: field.paddingX ?? 0,
     paddingY: field.paddingY ?? 0,
+    ...(field.accent === undefined ? {} : { accent: field.accent }),
   };
 }
 

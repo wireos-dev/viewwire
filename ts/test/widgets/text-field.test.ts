@@ -12,6 +12,7 @@ import {
   TextField,
   type View,
   element,
+  hex,
 } from "../../src/index.ts";
 import { Bench } from "../bench.ts";
 
@@ -70,6 +71,7 @@ class Form implements App<Msg> {
             id: this.note,
             kind: "rich",
             placeholder: "Note",
+            accent: hex(0xff9500),
           }),
           { sizing: { width: "fill", height: "fit" } },
         ),
@@ -90,6 +92,16 @@ test("a field is a control of the display's, where the field is", () => {
   expect(note).toMatchObject({ kind: "Rich", value: "# Notes" });
   // Four lines of 20, and the padding.
   expect(note?.rect[3]).toBe(96);
+});
+
+test("a field's accent is the app's, or the system's", () => {
+  const [title, note] = new Bench(new Form()).fields();
+  // The display keeps 32-bit floats.
+  const near = (got: readonly number[] | undefined, want: number[]) =>
+    want.forEach((value, i) => expect(got?.[i]).toBeCloseTo(value, 6));
+  // Apple's systemBlue, SYSTEM_ACCENT of the display's text_field.rs.
+  near(title?.accent, [0, 122 / 255, 1, 1]);
+  near(note?.accent, [1, 149 / 255, 0, 1]);
 });
 
 test("the app keeps what is typed, and its own text replaces it", () => {

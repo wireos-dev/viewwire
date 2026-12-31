@@ -565,6 +565,15 @@ export declare type TextField = Message<"viewwire.v1.TextField"> & {
    * @generated from field: float padding_y = 10;
    */
   paddingY: number;
+
+  /**
+   * The color of what the field draws to show a state, such as a
+   * checked checklist item's box in rich text. Default: the system's
+   * accent, Apple's systemBlue.
+   *
+   * @generated from field: optional viewwire.v1.Color accent = 11;
+   */
+  accent?: Color | undefined;
 };
 
 /**

@@ -60,6 +60,9 @@ export interface TextFieldOptions<Msg> {
   readonly font?: Font;
   /** The text's color; black if left out. */
   readonly color?: Color;
+  /** The color of what the field draws to show a state, such as a
+   * checked checklist item's box; the system's accent if left out. */
+  readonly accent?: Color;
   readonly alignment?: HorizontalAlignment;
   /** The space between the edges and the text: 10 at the sides and 8
    * above and below if left out. */
@@ -194,6 +197,7 @@ export class TextField<Msg> implements WidgetView<Msg> {
         alignment: options.alignment ?? HorizontalAlignment.LEFT,
         paddingX: padding.x,
         paddingY: padding.y,
+        ...(options.accent === undefined ? {} : { accent: options.accent }),
       },
     });
   }
@@ -253,9 +257,17 @@ export class TextField<Msg> implements WidgetView<Msg> {
 /** What of a field's options the display is told, to tell whether
  * they changed. */
 function sameShape<Msg>(field: TextField<Msg>): unknown {
-  const { kind, placeholder, purpose, font, color, alignment, padding } =
-    field.options;
-  return [kind, placeholder, purpose, font, color, alignment, padding];
+  const {
+    kind,
+    placeholder,
+    purpose,
+    font,
+    color,
+    accent,
+    alignment,
+    padding,
+  } = field.options;
+  return [kind, placeholder, purpose, font, color, accent, alignment, padding];
 }
 
 /** A text field borrowed from its tree, to change it. */

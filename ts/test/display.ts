@@ -211,6 +211,9 @@ export interface DisplayTextField {
   readonly value: string;
   readonly revision: number;
   readonly placeholder: string;
+  /** The color of what the field draws to show a state: red, green,
+   * blue, and alpha. */
+  readonly accent: [number, number, number, number];
   /** The smallest rectangle on screen that holds the field. */
   readonly rect: [number, number, number, number];
 }

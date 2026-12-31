@@ -95,3 +95,15 @@ test("a layer ID is never 0", () => {
   expect(LayerId.fromWire(0)).toBeUndefined();
   expect(LayerId.fromWire(7)).toBe(7 as LayerId);
 });
+
+test("a field's accent is sent only when the app sets one", () => {
+  const field = { kind: "rich", value: "- [x] a", revision: 1 } as const;
+  expect(sent({ textField: field }).textField?.accent).toBeUndefined();
+  const yellow = hex(0xd9a400);
+  const accent = sent({ textField: { ...field, accent: yellow } }).textField
+    ?.accent;
+  // The wire carries 32-bit floats.
+  expect(accent?.red).toBeCloseTo(yellow.red, 6);
+  expect(accent?.green).toBeCloseTo(yellow.green, 6);
+  expect(accent?.blue).toBe(0);
+});

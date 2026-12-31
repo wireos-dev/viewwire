@@ -20,6 +20,10 @@ a one-line summary.
 - `Shine`, a widget that is a band of light sweeping across whatever it
   is put over, every `SHINE_PERIOD_MS`, at the same moments as every
   other band; `sweepShine` puts one on a layer of a widget's own.
+- `TextField.accent`, the color of what a text field draws to show a
+  state, such as a checked checklist item's box; Apple's systemBlue if
+  the app sets none. The TypeScript library's text field takes it as
+  `accent`.
 
 ### Changed
 

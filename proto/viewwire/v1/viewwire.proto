@@ -318,6 +318,11 @@ message TextField {
   HorizontalAlignment alignment = 8;
   float padding_x = 9;
   float padding_y = 10;
+
+  // The color of what the field draws to show a state, such as a
+  // checked checklist item's box in rich text. Default: the system's
+  // accent, Apple's systemBlue.
+  optional Color accent = 11;
 }
 
 // An image that the display downloads; see LayerProperties.background_image.

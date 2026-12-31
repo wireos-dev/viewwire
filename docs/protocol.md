@@ -1282,6 +1282,7 @@ over it.
 | `placeholder` | Shown, dimmed, while the field is empty; at most 1024 bytes |
 | `font`, `color`, `alignment` | The text's font, as a `Text` has it, its color, black if absent, and its horizontal alignment |
 | `padding_x`, `padding_y` | The space between the layer's edges and the text, at the sides and above and below, from 0 to 10,000 |
+| `accent` | The color of what the field draws to show a state, such as a checked checklist item's box in rich text; if absent, the system's accent, Apple's systemBlue, (0, 122, 255) |
 
 The property is set whole, and cannot be animated or be part of a look.
 

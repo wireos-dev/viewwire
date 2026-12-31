@@ -687,6 +687,8 @@ impl Control {
         );
         set(element, "color", &css_color(field.color));
         set(element, "caret-color", &css_color(field.color));
+        // What `display.css` draws a checked checklist item's box with.
+        set(element, "--viewwire-accent", &css_color(field.accent));
         set(
             element,
             "padding",

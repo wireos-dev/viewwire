@@ -141,8 +141,9 @@ impl TestScene {
 
     /// The text fields the scene shows at `now`, in drawing order, as
     /// JSON: an array of objects with `layer`, `kind`, `value`,
-    /// `revision`, `placeholder`, and `rect`, the smallest rectangle on
-    /// screen that holds the field.
+    /// `revision`, `placeholder`, `accent`, its red, green, blue, and
+    /// alpha, and `rect`, the smallest rectangle on screen that holds the
+    /// field.
     #[wasm_bindgen(js_name = textFields)]
     pub fn text_fields(&self, now: f64) -> String {
         let fields: Vec<String> = self
@@ -159,12 +160,16 @@ impl TestScene {
                 };
                 let field = &placed.field;
                 format!(
-                    r#"{{"layer":{},"kind":"{:?}","value":{},"revision":{},"placeholder":{},{}}}"#,
+                    r#"{{"layer":{},"kind":"{:?}","value":{},"revision":{},"placeholder":{},"accent":[{},{},{},{}],{}}}"#,
                     placed.id,
                     field.kind,
                     string(&field.value),
                     field.revision,
                     string(&field.placeholder),
+                    field.accent.red,
+                    field.accent.green,
+                    field.accent.blue,
+                    field.accent.alpha,
                     rect(&quad)
                 )
             })

@@ -40,7 +40,20 @@ pub struct TextField {
     pub alignment: HorizontalAlignment,
     pub padding_x: f32,
     pub padding_y: f32,
+    /// The color of what the field draws to show a state, such as a
+    /// checked checklist item's box.
+    pub accent: Color,
 }
+
+/// A field's accent where the app sets none: Apple's systemBlue, the
+/// accent of iOS and macOS unless the user or the app chooses another,
+/// (0, 122, 255) in Apple's Human Interface Guidelines, Color.
+pub const SYSTEM_ACCENT: Color = Color {
+    red: 0.0,
+    green: 122.0 / 255.0,
+    blue: 1.0,
+    alpha: 1.0,
+};
 
 /// The field a message describes, `None` for `KIND_NONE`, or what is
 /// wrong with it.
@@ -107,5 +120,11 @@ pub(crate) fn text_field_from_message(
         alignment,
         padding_x: padding(field.padding_x)?,
         padding_y: padding(field.padding_y)?,
+        accent: field
+            .accent
+            .as_ref()
+            .map(Color::try_from)
+            .transpose()?
+            .unwrap_or(SYSTEM_ACCENT),
     })))
 }
