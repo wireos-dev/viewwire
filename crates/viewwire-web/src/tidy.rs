@@ -133,7 +133,7 @@ pub fn shows(node: &Node) -> bool {
 pub fn styles(document: &Document, element: &HtmlElement) -> bool {
     let styled_code: Vec<Element> = elements_in(element, "pre")
         .into_iter()
-        .filter(|pre| pre.query_selector("*:not(br)").ok().flatten().is_some())
+        .filter(|pre| pre.query_selector(STYLED).ok().flatten().is_some())
         .collect();
     if !styled_code.is_empty()
         && let Some(selection) = document.get_selection().ok().flatten()
@@ -178,6 +178,10 @@ pub fn styles(document: &Document, element: &HtmlElement) -> bool {
     changed
 }
 
+/// The elements that style text, which the browser's commands make, as
+/// the reader in `rich.rs` takes them; a bare `span` styles nothing.
+const STYLED: &str = "b, strong, i, em, u, s, strike, del, font, [style]";
+
 /// Puts the children of `element` where it is, and removes it.
 fn unwrap(element: &Element) {
     let Some(parent) = element.parent_node() else {
@@ -193,16 +197,24 @@ fn unwrap(element: &Element) {
 
 /// Where the selection is in the text of a field, counted in UTF-16 code
 /// units from its start, kept while the browser's commands make its
-/// nodes anew.
-struct Offsets(Option<(u32, u32)>);
+/// nodes anew. Each end also keeps whether it was at the start of what
+/// follows, rather than at the end of what precedes, which the count
+/// alone cannot tell where one line ends and the next starts.
+struct Offsets(Option<((u32, bool), (u32, bool))>);
 
 impl Offsets {
     fn now(document: &Document, element: &HtmlElement) -> Offsets {
-        let units = |node: &Node, offset: u32| {
+        let point = |node: &Node, offset: u32| {
             let range = document.create_range().ok()?;
             range.set_start(element, 0).ok()?;
             range.set_end(node, offset).ok()?;
-            Some(String::from(range.to_string()).encode_utf16().count() as u32)
+            let units = String::from(range.to_string()).encode_utf16().count() as u32;
+            let at_start = if node.node_type() == Node::TEXT_NODE {
+                offset == 0
+            } else {
+                offset < node.child_nodes().length()
+            };
+            Some((units, at_start))
         };
         Offsets(
             document
@@ -211,8 +223,8 @@ impl Offsets {
                 .flatten()
                 .and_then(|selection| {
                     Some((
-                        units(&selection.anchor_node()?, selection.anchor_offset())?,
-                        units(&selection.focus_node()?, selection.focus_offset())?,
+                        point(&selection.anchor_node()?, selection.anchor_offset())?,
+                        point(&selection.focus_node()?, selection.focus_offset())?,
                     ))
                 }),
         )
@@ -223,19 +235,25 @@ impl Offsets {
             return;
         };
         let texts = text_nodes(element);
-        let point = |mut units: u32| -> Option<(Node, u32)> {
+        let point = |(mut units, at_start): (u32, bool)| -> Option<(Node, u32)> {
             for text in &texts {
                 let length = text
                     .text_content()
                     .unwrap_or_default()
                     .encode_utf16()
                     .count() as u32;
-                if units <= length {
+                if units < length || (units == length && !at_start) {
                     return Some((text.clone(), units));
                 }
                 units -= length;
             }
-            None
+            let last = texts.last()?;
+            let length = last
+                .text_content()
+                .unwrap_or_default()
+                .encode_utf16()
+                .count();
+            Some((last.clone(), length as u32))
         };
         if let (Some((a, at)), Some((f, to)), Some(selection)) = (
             point(anchor),
