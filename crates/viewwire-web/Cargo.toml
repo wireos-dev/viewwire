@@ -32,6 +32,7 @@ features = [
     "CloseEvent",
     "DataTransfer",
     "Document",
+    "DocumentFragment",
     "Element",
     "Event",
     "EventTarget",

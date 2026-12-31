@@ -248,8 +248,10 @@ fn walk(
         "U" => marks.underline = true,
         "S" | "STRIKE" | "DEL" => marks.strike = true,
         "BR" => {
-            // The last line break of a line only holds an empty line open.
-            if node.next_sibling().is_some()
+            // The last line break of a line only holds an empty line
+            // open: one that nothing follows in its line, even outside
+            // a span the browser wrapped it in.
+            if tidy::line_of(node).is_some_and(|line| tidy::followed(node, &line))
                 && let Some(block) = &reader.current
             {
                 let (kind, depth) = (block.kind, block.depth);
@@ -287,6 +289,11 @@ fn walk(
             return;
         }
         "H1" | "H2" | "H3" | "H4" | "H5" | "H6" | "PRE" | "DIV" | "P" if !in_item => {
+            // A block with neither text nor a line break, which the
+            // browser leaves behind, takes no room: it is no line.
+            if !tidy::shows(node) {
+                return;
+            }
             let kind = match tag.as_str() {
                 "H1" => BlockKind::Title,
                 "H2" => BlockKind::Heading,
@@ -493,7 +500,9 @@ pub fn apply(
         }
         _ => {}
     }
-    let mut changed = false;
+    // The line at the caret is a block of its own before the command
+    // looks at it, or a block command would nest a block in it.
+    let mut changed = tidy::lines(document, element);
     let lines = lines_at_selection(document, element);
     for step in blocks::plan(command, &lines) {
         match step {
@@ -520,6 +529,7 @@ pub fn apply(
             }),
             Step::Tidy => changed |= tidy::styles(document, element),
         }
+        changed |= tidy::lines(document, element);
     }
     changed
 }
