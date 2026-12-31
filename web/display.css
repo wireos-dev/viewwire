@@ -18,7 +18,8 @@ body {
   display: block;
   /* The body's size inside its padding, which is the visible safe area:
      on phones 100vh is the height with the address bar hidden, and hides
-     part of the scene. */
+     part of the scene. While the on-screen keyboard is up for keys, the
+     display gives it a max-height that ends above the keyboard. */
   width: 100%;
   height: 100%;
   /* Presses go to the app instead of scrolling or zooming the page. */

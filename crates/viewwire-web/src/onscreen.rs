@@ -20,11 +20,17 @@
 //!
 //! With a mouse the control never takes the focus, and keys reach the
 //! app from the page as before.
+//!
+//! While the control has the focus, the canvas ends where the visual
+//! viewport does, above the keyboard, so that the app is told of the
+//! smaller viewport and keeps what it is typing into in view, as a
+//! terminal keeps its cursor line; see [`height_above_keyboard`].
 
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
 use web_sys::{
-    CompositionEvent, Document, Element, EventTarget, FocusOptions, HtmlTextAreaElement, InputEvent,
+    CompositionEvent, Document, Element, EventTarget, FocusOptions, HtmlElement,
+    HtmlTextAreaElement, InputEvent, Window,
 };
 
 use crate::fields::LEAST_UNZOOMED_FONT;
@@ -34,6 +40,37 @@ use crate::fields::LEAST_UNZOOMED_FONT;
 /// such as one that scrolls. Picked: a finger that taps moves a few
 /// pixels, and one that scrolls a line of text moves more than this.
 pub const TAP_SLOP: f64 = 10.0;
+
+/// The visual viewport's scale above which the page is zoomed in, and a
+/// visual viewport smaller than the layout viewport is a zoom and not a
+/// keyboard. The page asks for no zoom (`maximum-scale=1`), and the
+/// canvas takes a pinch, so the scale is 1 but for rounding; picked
+/// above that rounding and below any zoom a pinch makes.
+pub const ZOOMED_SCALE: f64 = 1.01;
+
+/// The height in CSS pixels that the canvas, whose top is at
+/// `canvas_top` in the layout viewport, may have while the on-screen
+/// keyboard is up, so that it ends where the visual viewport, at
+/// `visual_top` in the layout viewport and `visual_height` high at
+/// `visual_scale`, does: `None` while the page is zoomed, when the
+/// visual viewport is smaller for another reason.
+///
+/// Safari on iOS shows its keyboard over the page and shrinks only the
+/// visual viewport, never the layout viewport that the canvas fills, and
+/// offers no way to ask otherwise: Chrome on Android's
+/// `interactive-widget=resizes-content` is not supported there. A
+/// height that is more than the canvas has limits nothing.
+pub fn height_above_keyboard(
+    canvas_top: f64,
+    visual_top: f64,
+    visual_height: f64,
+    visual_scale: f64,
+) -> Option<f64> {
+    if visual_scale > ZOOMED_SCALE {
+        return None;
+    }
+    Some((visual_top + visual_height - canvas_top).max(0.0))
+}
 
 /// A key to send the app for something typed into the control: its W3C
 /// `key` and `code` values, and the text it enters.
@@ -117,6 +154,9 @@ pub fn keys_for_text(text: &str) -> Vec<TypedKey> {
 pub struct OnScreenKeyboard {
     document: Document,
     element: HtmlTextAreaElement,
+    canvas: HtmlElement,
+    /// The `max-height` last given the canvas, in CSS pixels, if any.
+    canvas_limit: Option<f64>,
 }
 
 /// The class of the control, which `display.css` styles.
@@ -149,6 +189,8 @@ impl OnScreenKeyboard {
         Ok(OnScreenKeyboard {
             document: document.clone(),
             element,
+            canvas: canvas.clone().dyn_into()?,
+            canvas_limit: None,
         })
     }
 
@@ -239,6 +281,31 @@ impl OnScreenKeyboard {
         let _ = self.element.focus_with_options(&options);
     }
 
+    /// Makes the canvas end above the on-screen keyboard while the control
+    /// has the focus, and fill the page again once it has not, before the
+    /// renderer measures the canvas for this frame. A browser without the
+    /// visual viewport API leaves the canvas as it is.
+    pub fn fit_canvas(&mut self, window: &Window) {
+        let limit = match window.visual_viewport() {
+            Some(visual) if self.is_focused() => height_above_keyboard(
+                self.canvas.get_bounding_client_rect().top(),
+                visual.offset_top(),
+                visual.height(),
+                visual.scale(),
+            ),
+            _ => None,
+        };
+        if limit == self.canvas_limit {
+            return;
+        }
+        self.canvas_limit = limit;
+        let style = self.canvas.style();
+        let _ = match limit {
+            Some(height) => style.set_property("max-height", &format!("{height}px")),
+            None => style.remove_property("max-height").map(|_| ()),
+        };
+    }
+
     /// Takes the focus from the control, which puts the on-screen keyboard
     /// away.
     pub fn blur(&self) {
@@ -258,6 +325,28 @@ mod tests {
 
     fn named(name: &'static str) -> TypedKey {
         TypedKey::named(name)
+    }
+
+    #[test]
+    fn the_canvas_ends_where_the_visual_viewport_does() {
+        // An iPad Pro 11 upright, 1194 CSS pixels high, with a keyboard
+        // of 400 over its bottom, a height picked for the test, and the
+        // canvas below a status bar.
+        assert_eq!(height_above_keyboard(24.0, 0.0, 794.0, 1.0), Some(770.0));
+        // Safari scrolled the page by 100 pixels for the keyboard.
+        assert_eq!(height_above_keyboard(24.0, 100.0, 794.0, 1.0), Some(870.0));
+        // No keyboard: as high as the page, which limits nothing.
+        assert_eq!(height_above_keyboard(0.0, 0.0, 1194.0, 1.0), Some(1194.0));
+    }
+
+    #[test]
+    fn a_zoom_limits_nothing_and_the_height_is_never_negative() {
+        assert_eq!(height_above_keyboard(0.0, 300.0, 597.0, 2.0), None);
+        assert_eq!(
+            height_above_keyboard(0.0, 0.0, 794.0, ZOOMED_SCALE),
+            Some(794.0)
+        );
+        assert_eq!(height_above_keyboard(500.0, 0.0, 400.0, 1.0), Some(0.0));
     }
 
     #[test]

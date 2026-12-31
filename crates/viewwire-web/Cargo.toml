@@ -130,6 +130,7 @@ features = [
     "Text",
     "TextMetrics",
     "UrlSearchParams",
+    "VisualViewport",
     "WebGl2RenderingContext",
     "WebGlBuffer",
     "WebGlFramebuffer",

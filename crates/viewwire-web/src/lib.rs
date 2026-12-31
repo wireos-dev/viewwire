@@ -851,6 +851,7 @@ impl WebDisplay {
 
     fn frame(&mut self) {
         let window = web_sys::window().expect("no window");
+        self.onscreen.fit_canvas(&window);
         let resized = self.renderer.resize(window.device_pixel_ratio());
         if resized {
             self.send_viewport();
