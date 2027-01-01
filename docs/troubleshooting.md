@@ -78,13 +78,16 @@ screen, or turning HDR on or off, reload the page.
 ## The on-screen keyboard covers the app, or goes away at once
 
 The debug overlay can show what the browser says of the page's size and
-the keyboard, for a screenshot from the device. Turn it on with
-`?debug=viewport` on the page's address, and off with `?debug=off`; the
-choice is kept in the browser's `localStorage`. A web app added to an
-iPad's or an iPhone's home screen has no address bar and storage of its
-own, so three fingers on the screen at once also turn it on or off.
+the keyboard, for a screenshot from the device, in place of what it
+shows by default. Show it so with `?debug=viewport` on the page's
+address; `?debug=on` shows the overlay as by default, and `?debug=off`
+hides it. The choice is kept in
+the browser's `localStorage`. A web app added to an iPad's or an
+iPhone's home screen has no address bar and storage of its own, so three
+fingers on the screen at once also go to the next: from no overlay, to
+the overlay, to these lines, and back.
 
-It adds these lines:
+It shows these lines:
 
 - `inner`: `innerWidth` and `innerHeight`, the layout viewport, and
   `html`, the root element's `clientHeight`.

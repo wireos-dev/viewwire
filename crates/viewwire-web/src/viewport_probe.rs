@@ -1,14 +1,17 @@
-//! The viewport diagnostic: lines added to the debug overlay that show
-//! what the browser says of the page's size and the on-screen keyboard,
-//! and the last events that changed it, for a person to read off a device
-//! that the display misjudges, such as an iPad whose keyboard covers the
-//! canvas. Off by default.
+//! What the debug overlay shows, [`Mode`], and the viewport diagnostic:
+//! lines the overlay shows in place of its own that say what the browser
+//! says of the page's size and the on-screen keyboard, and the last
+//! events that changed it, for a person to read off a device that the display
+//! misjudges, such as an iPad whose keyboard covers the canvas. The
+//! overlay is shown by default, without the diagnostic.
 //!
-//! It is turned on by visiting the page with `?debug=viewport`, and off
-//! with `?debug=off`; either is kept in `localStorage`, so later visits
-//! without the query keep it. A web app added to the home screen has no
-//! address bar, and on iOS its storage is not Safari's, so a touch with
-//! three fingers at once also turns it on or off, and is kept as well.
+//! The page's query chooses: `?debug=off` hides the overlay, `?debug=on`
+//! shows it, and `?debug=viewport` shows the diagnostic in it; the
+//! choice is kept in `localStorage`, so later visits without the query
+//! keep it. A web app added to the home screen has no address bar, and on
+//! iOS its storage is not Safari's, so a touch with three fingers at once
+//! also goes to the next, from no overlay to the overlay, to the
+//! diagnostic, and back, and is kept as well.
 
 use std::cell::RefCell;
 use std::collections::{HashSet, VecDeque};
@@ -20,11 +23,8 @@ use web_sys::{Event, PointerEvent, Window};
 
 /// The `localStorage` key that keeps the diagnostic on.
 const STORAGE_KEY: &str = "viewwire-debug";
-/// The value of `debug=` in the query, and in [`STORAGE_KEY`], that turns
-/// it on.
-const ON: &str = "viewport";
-/// Fingers on the screen at once that turn it on or off: three, since one
-/// is a tap and two a pinch, which apps and the browser take.
+/// Fingers on the screen at once that go to the next [`Mode`]: three,
+/// since one is a tap and two a pinch, which apps and the browser take.
 const TOGGLE_FINGERS: usize = 3;
 /// Events kept to show, the newest first: enough for the order of a
 /// keyboard that comes up and goes away again, its focus, blur, resizes,
@@ -46,17 +46,61 @@ pub fn note(what: &str) {
         let Ok(mut state) = state.try_borrow_mut() else {
             return;
         };
-        if state.on {
+        if state.mode == Mode::Viewport {
             let at = web_sys::window().map_or(0.0, |window| now(&window));
             state.log(at, what.to_owned());
         }
     });
 }
 
+/// What the debug overlay shows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Mode {
+    /// Nothing: the overlay is hidden.
+    Off,
+    /// The display's build, renderer, frame rate, and traffic.
+    #[default]
+    Info,
+    /// The viewport diagnostic in place of that, which would make the
+    /// box larger.
+    Viewport,
+}
+
+impl Mode {
+    /// The value of `debug=` in the query, and in [`STORAGE_KEY`], that
+    /// chooses it.
+    fn name(self) -> &'static str {
+        match self {
+            Mode::Off => "off",
+            Mode::Info => "on",
+            Mode::Viewport => "viewport",
+        }
+    }
+
+    /// The mode a value of `debug=` names; one it does not know shows the
+    /// overlay, as it is by default.
+    fn named(value: &str) -> Mode {
+        match value {
+            "off" => Mode::Off,
+            "viewport" => Mode::Viewport,
+            _ => Mode::Info,
+        }
+    }
+
+    /// The mode that three fingers go to from this one.
+    pub fn next(self) -> Mode {
+        match self {
+            Mode::Off => Mode::Info,
+            Mode::Info => Mode::Viewport,
+            Mode::Viewport => Mode::Off,
+        }
+    }
+}
+
 /// The diagnostic's state, shared with its event listeners.
 #[derive(Default)]
 struct State {
-    on: bool,
+    mode: Mode,
     /// Pointers of touches that are down.
     touches: HashSet<i32>,
     /// Each event: its time in milliseconds since the page loaded, and
@@ -77,40 +121,33 @@ pub struct ViewportProbe {
     _listeners: Vec<Closure<dyn FnMut(Event)>>,
 }
 
-/// What the page's query says of the diagnostic: `Some(true)` for
-/// `debug=viewport`, `Some(false)` for any other `debug=`, and `None`
+/// The mode the page's query names with its last `debug=`, or `None`
 /// without one.
-pub fn asked_in_query(search: &str) -> Option<bool> {
+pub fn asked_in_query(search: &str) -> Option<Mode> {
     let query = search.strip_prefix('?').unwrap_or(search);
     query
         .split('&')
         .filter_map(|pair| pair.strip_prefix("debug="))
         .next_back()
-        .map(|value| value == ON)
+        .map(Mode::named)
 }
 
 impl ViewportProbe {
     pub fn new(window: &Window) -> Result<ViewportProbe, JsValue> {
         let storage = window.local_storage().ok().flatten();
         let search = window.location().search().unwrap_or_default();
-        let on = match asked_in_query(&search) {
-            Some(on) => {
-                if let Some(storage) = &storage {
-                    let _ = if on {
-                        storage.set_item(STORAGE_KEY, ON)
-                    } else {
-                        storage.remove_item(STORAGE_KEY)
-                    };
-                }
-                on
+        let mode = match asked_in_query(&search) {
+            Some(mode) => {
+                keep(storage.as_ref(), mode);
+                mode
             }
             None => storage
                 .as_ref()
                 .and_then(|storage| storage.get_item(STORAGE_KEY).ok().flatten())
-                .is_some_and(|value| value == ON),
+                .map_or(Mode::default(), |value| Mode::named(&value)),
         };
         let state = Rc::new(RefCell::new(State {
-            on,
+            mode,
             ..State::default()
         }));
         CURRENT.with(|current| *current.borrow_mut() = Some(state.clone()));
@@ -123,7 +160,7 @@ impl ViewportProbe {
             let window = window.clone();
             Closure::<dyn FnMut(Event)>::new(move |event: Event| {
                 let mut state = state.borrow_mut();
-                if !state.on {
+                if state.mode != Mode::Viewport {
                     return;
                 }
                 let what = match name {
@@ -172,7 +209,7 @@ impl ViewportProbe {
             listeners.push(listener);
         }
 
-        // Three fingers down at once turn it on or off.
+        // Three fingers down at once go to the next mode.
         let toggle = {
             let state = state.clone();
             let storage = storage.clone();
@@ -191,18 +228,9 @@ impl ViewportProbe {
                 }
                 state.touches.insert(event.pointer_id());
                 if state.touches.len() == TOGGLE_FINGERS {
-                    state.on = !state.on;
-                    if let Some(storage) = &storage {
-                        let _ = if state.on {
-                            storage.set_item(STORAGE_KEY, ON)
-                        } else {
-                            storage.remove_item(STORAGE_KEY)
-                        };
-                    }
-                    let what = format!(
-                        "{TOGGLE_FINGERS} fingers: {}",
-                        if state.on { "on" } else { "off" }
-                    );
+                    state.mode = state.mode.next();
+                    keep(storage.as_ref(), state.mode);
+                    let what = format!("{TOGGLE_FINGERS} fingers: {}", state.mode.name());
                     state.log(now(&window), what);
                 }
             })
@@ -222,6 +250,11 @@ impl ViewportProbe {
         })
     }
 
+    /// What the overlay shows now.
+    pub fn mode(&self) -> Mode {
+        self.state.borrow().mode
+    }
+
     /// The lines to add to the overlay, or none while it is off, given the
     /// canvas, the limit the display set on its height for the keyboard,
     /// and whether the hidden control for the keyboard has the focus.
@@ -233,7 +266,7 @@ impl ViewportProbe {
         input_focused: bool,
     ) -> Option<String> {
         let state = self.state.borrow();
-        if !state.on {
+        if state.mode != Mode::Viewport {
             return None;
         }
         let number = |value: Result<JsValue, JsValue>| {
@@ -314,18 +347,47 @@ fn now(window: &Window) -> f64 {
         .map_or(0.0, |performance| performance.now())
 }
 
+/// Keeps `mode` in `storage`, for later visits; the default is kept as
+/// no value.
+fn keep(storage: Option<&web_sys::Storage>, mode: Mode) {
+    let Some(storage) = storage else {
+        return;
+    };
+    let _ = if mode == Mode::default() {
+        storage.remove_item(STORAGE_KEY)
+    } else {
+        storage.set_item(STORAGE_KEY, mode.name())
+    };
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn the_query_turns_it_on_or_off_or_says_nothing() {
-        assert_eq!(asked_in_query("?debug=viewport"), Some(true));
-        assert_eq!(asked_in_query("?app=terminal&debug=viewport"), Some(true));
-        assert_eq!(asked_in_query("?debug=off"), Some(false));
-        assert_eq!(asked_in_query("?debug=viewport&debug=off"), Some(false));
+    fn the_query_names_a_mode_or_says_nothing() {
+        assert_eq!(asked_in_query("?debug=viewport"), Some(Mode::Viewport));
+        assert_eq!(
+            asked_in_query("?app=terminal&debug=viewport"),
+            Some(Mode::Viewport)
+        );
+        assert_eq!(asked_in_query("?debug=off"), Some(Mode::Off));
+        assert_eq!(asked_in_query("?debug=on"), Some(Mode::Info));
+        assert_eq!(asked_in_query("?debug=viewport&debug=off"), Some(Mode::Off));
+        assert_eq!(asked_in_query("?debug=what"), Some(Mode::Info));
         assert_eq!(asked_in_query("?app=terminal"), None);
         assert_eq!(asked_in_query(""), None);
         assert_eq!(asked_in_query("?nodebug=viewport"), None);
+    }
+
+    #[test]
+    fn three_fingers_go_from_no_overlay_to_the_overlay_to_the_diagnostic_and_back() {
+        assert_eq!(Mode::default(), Mode::Info);
+        assert_eq!(Mode::Off.next(), Mode::Info);
+        assert_eq!(Mode::Info.next(), Mode::Viewport);
+        assert_eq!(Mode::Viewport.next(), Mode::Off);
+        for mode in [Mode::Off, Mode::Info, Mode::Viewport] {
+            assert_eq!(Mode::named(mode.name()), mode);
+        }
     }
 }

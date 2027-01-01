@@ -1045,30 +1045,36 @@ impl WebDisplay {
 
     fn show_debug_info(&self, now: f64, frames_per_second: u32) {
         let (download, upload) = self.traffic.report(now);
-        let info = DebugInfo {
-            build: build::name(),
-            api: self.renderer.api(),
-            fallback_reason: self.renderer.fallback_reason().map(str::to_owned),
-            hdr: self.renderer.hdr(),
-            logical_size: self.renderer.logical_size(),
-            scale: self.renderer.scale(),
-            frames_per_second,
-            download,
-            upload,
-            round_trip: self.round_trips.round_trip(now),
+        let text = match self.viewport_probe.mode() {
+            // An empty overlay is hidden by the page's style.
+            viewport_probe::Mode::Off => String::new(),
+            viewport_probe::Mode::Info => DebugInfo {
+                build: build::name(),
+                api: self.renderer.api(),
+                fallback_reason: self.renderer.fallback_reason().map(str::to_owned),
+                hdr: self.renderer.hdr(),
+                logical_size: self.renderer.logical_size(),
+                scale: self.renderer.scale(),
+                frames_per_second,
+                download,
+                upload,
+                round_trip: self.round_trips.round_trip(now),
+            }
+            .text(),
+            // The diagnostic alone, so that the box covers less of the
+            // screen it is read off.
+            viewport_probe::Mode::Viewport => {
+                let window = web_sys::window().expect("a window");
+                self.viewport_probe
+                    .lines(
+                        &window,
+                        &self.canvas,
+                        self.onscreen.canvas_limit(),
+                        self.onscreen.is_focused(),
+                    )
+                    .unwrap_or_default()
+            }
         };
-        let mut text = info.text();
-        let window = web_sys::window().expect("a window");
-        let probe = self.viewport_probe.lines(
-            &window,
-            &self.canvas,
-            self.onscreen.canvas_limit(),
-            self.onscreen.is_focused(),
-        );
-        if let Some(lines) = probe {
-            text.push('\n');
-            text.push_str(&lines);
-        }
         set_text(DEBUG_ID, &text);
     }
 }

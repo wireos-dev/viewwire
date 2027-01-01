@@ -9,6 +9,16 @@ a one-line summary.
 
 ## [Unreleased]
 
+### Changed
+
+- Three fingers on the screen at once go from no debug overlay, to the
+  overlay, to the viewport diagnostic, and back; they turned only the
+  diagnostic on or off. The diagnostic is shown in place of the
+  overlay's other lines, not under them, so that the box covers less of
+  the screen. `?debug=off` now hides the overlay, `?debug=on` shows it
+  as by default, and `?debug=viewport` shows the diagnostic; the choice
+  is kept in `localStorage` as before.
+
 ### Fixed
 
 - A rich text field's commands keep each line one block, as Apple Notes
