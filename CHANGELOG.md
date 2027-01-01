@@ -46,6 +46,9 @@ keeps its input thresholds in one module.
   and Bold could not take the bold away. A line break in a span the
   browser makes is read as one. A list on lines of two lists of other
   markers makes them all its items: WebKit took them out of the first.
+  A block on lines of several blocks takes every one out of its list,
+  not only one where the selection started, and keeps their order: the
+  browser put a list in a title, and code before body text.
 - A style does nothing in code, and text made monospaced loses its
   styles, which the Markdown of code cannot hold: they were drawn and
   lost when the note was opened again. Bold does nothing in a heading,

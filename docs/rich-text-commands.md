@@ -78,6 +78,17 @@ WebKit alike:
    `<div><span></span></div>` after lines it takes out of a block, which
    takes no room and was read as an empty line at the end of the note.
    A block with neither text nor a line break is now no line.
+8. **Lists left only where the selection started.** A block command
+   took the lines out of their lists only if the selection started in
+   a list item, and ran the browser's list command on the whole
+   selection: a title on body text and a bulleted item made
+   `<h1>a<ul><li>b</li></ul></h1>`. Each list is now left on its own,
+   with the selection narrowed to its part in it.
+9. **Lines out of order.** The browser's `formatBlock` on a selection
+   that holds a line of the block it makes skips that line and gathers
+   the others into one block where the first of them was: body on a
+   title, body text, and code put the code before the body text. The
+   block is now given to each run of lines not of it, from the last.
 
 ## The matrix
 
@@ -95,6 +106,11 @@ note opened again holds the same Markdown and is drawn the same.
   the toolbar with the pointer, with touch, and the keyboard's shortcuts
   as on a Mac, where there is one (strikethrough has none), in both
   engines: 486 runs.
+- **Four kinds, `lines of four kinds, then B on all`**: a title, body
+  text with a bold word, a bulleted item, and code selected together and
+  made B twice. The one case the matrix leaves out, a selection across
+  blocks of several kinds, which found causes 8 and 9; 9 scenarios, with
+  the pointer, in both engines, 18 runs, which run without `--matrix`.
 - **Two lines, `two lines: A, then B on one`**: two lines made A at once,
   B on the second, B on the first, and both made A again at once. All 9
   by 9, 81 scenarios, with the pointer, in both engines: 162 runs.
@@ -104,6 +120,12 @@ for two in WebKit: the scenario known to fail there, of undo after a
 list made from typed Markdown (see the TODO list), and one two-line run
 that timed out while five runs of the suite shared the machine, and
 passed when run again alone.
+
+After causes 8 and 9 were fixed, the suite without the matrix, with the
+four kinds, passed but for the scenario known to fail in WebKit, 267 of
+268 runs; the matrix with the four kinds passed 673 of 674 runs, and
+the one left, a two-line run in WebKit that timed out before the note
+was opened, passed three times of three when run again alone.
 
 Before the fixes, nearly every one-line scenario with a heading or code
 on either side failed, in both engines, for causes 1, 4, and 5; with
