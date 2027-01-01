@@ -507,7 +507,7 @@ pub fn apply(
     for step in blocks::plan(command, &lines) {
         match step {
             Step::LeaveLists => leave_lists(document, element),
-            Step::Format(tag) => run(Exec::FormatBlock(tag)),
+            Step::Format(tag) => format(document, element, tag),
             Step::List(EditCommand::NumberedList) | Step::Unlist(EditCommand::NumberedList) => {
                 run(Exec::InsertOrderedList);
             }
@@ -532,6 +532,62 @@ pub fn apply(
         changed |= tidy::lines(document, element);
     }
     changed
+}
+
+/// Makes the lines of the selection blocks of `tag`, with the browser's
+/// `formatBlock`, on each run of lines that are not such blocks already.
+/// On a selection that holds one, the browser skips it and gathers the
+/// lines of the others into one block where the first of them was: body
+/// on a title, body text, and code made `<div>title<br>code</div>`, the
+/// code before the body text. The runs are formatted from the last, so
+/// that the lines of those before stay where they were.
+fn format(document: &Document, element: &HtmlElement, tag: &'static str) {
+    let Some(range) = selection_in(document, element) else {
+        return;
+    };
+    let mut nodes = Vec::new();
+    line_nodes(element.as_ref(), &range, &mut nodes);
+    let kinds: Vec<BlockKind> = nodes.iter().map(|node| kind_of(node, element)).collect();
+    let runs = blocks::runs(&kinds, blocks::kind_of_tag(tag));
+    if nodes.is_empty() || runs == [(0, nodes.len() - 1)] {
+        exec(document, Exec::FormatBlock(tag), "");
+        return;
+    }
+    let kept = tidy::Offsets::now(document, element);
+    for &(first, last) in runs.iter().rev() {
+        let Some(part) = run_part(document, &range, &nodes[first], &nodes[last]) else {
+            continue;
+        };
+        if let Ok(Some(selection)) = document.get_selection() {
+            let _ = selection.remove_all_ranges();
+            let _ = selection.add_range(&part);
+            exec(document, Exec::FormatBlock(tag), "");
+        }
+    }
+    kept.restore(document, element);
+}
+
+/// The part of `range` from `first`, a text or a line break, to `last`:
+/// from where `range` starts, if in `first`, or else from its start; to
+/// where `range` ends, if in `last`, or else to its end.
+fn run_part(document: &Document, range: &Range, first: &Node, last: &Node) -> Option<Range> {
+    if !first.is_connected() || !last.is_connected() {
+        return None;
+    }
+    let part = document.create_range().ok()?;
+    let start = range.start_container().ok()?;
+    if &start == first {
+        part.set_start(&start, range.start_offset().ok()?).ok()?;
+    } else {
+        part.set_start_before(first).ok()?;
+    }
+    let end = range.end_container().ok()?;
+    if &end == last {
+        part.set_end(&end, range.end_offset().ok()?).ok()?;
+    } else {
+        part.set_end_after(last).ok()?;
+    }
+    Some(part)
 }
 
 /// The blocks of the lines that the selection touches inside `element`,

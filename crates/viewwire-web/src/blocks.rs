@@ -48,6 +48,38 @@ pub fn tag(command: EditCommand) -> Option<&'static str> {
     })
 }
 
+/// The block of a line that the browser's `formatBlock` with `tag`
+/// makes.
+pub fn kind_of_tag(tag: &str) -> BlockKind {
+    match tag {
+        "h1" => BlockKind::Title,
+        "h2" => BlockKind::Heading,
+        "h3" => BlockKind::Subheading,
+        "pre" => BlockKind::Code,
+        _ => BlockKind::Paragraph,
+    }
+}
+
+/// The runs of `lines`, the blocks of the pieces of the lines that a
+/// selection touches, that are not `target`, each as the index of its
+/// first piece and of its last. The browser's `formatBlock` is given
+/// each on its own: on a selection that holds a line of `target`, it
+/// skips that line and gathers the others into one block where the
+/// first of them was, out of order.
+pub fn runs(lines: &[BlockKind], target: BlockKind) -> Vec<(usize, usize)> {
+    let mut runs: Vec<(usize, usize)> = Vec::new();
+    for (index, &kind) in lines.iter().enumerate() {
+        if kind == target {
+            continue;
+        }
+        match runs.last_mut() {
+            Some(run) if run.1 + 1 == index => run.1 = index,
+            _ => runs.push((index, index)),
+        }
+    }
+    runs
+}
+
 /// Whether `kind` is a line of the list that `command` makes.
 fn of_list(kind: BlockKind, command: EditCommand) -> bool {
     matches!(
@@ -270,6 +302,29 @@ mod tests {
                     "{from:?} among others given {command:?}"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn a_block_is_given_to_each_run_of_lines_not_of_it() {
+        // Found by the scenario of four kinds of lines: body on a title,
+        // body text, and code put the code before the body text.
+        assert_eq!(
+            runs(&[K::Title, K::Paragraph, K::Code], K::Paragraph),
+            [(0, 0), (2, 2)]
+        );
+        // A line of several pieces of text, as bold makes, is one run.
+        assert_eq!(
+            runs(&[K::Title, K::Paragraph, K::Paragraph, K::Code], K::Title),
+            [(1, 3)]
+        );
+        assert_eq!(runs(&[K::Heading, K::Heading], K::Heading), []);
+        assert_eq!(runs(&[], K::Code), []);
+        for tag in ["h1", "h2", "h3", "div", "pre"] {
+            assert_eq!(
+                Step::Format(tag),
+                plan(command_of(kind_of_tag(tag)), &[kind_of_tag(tag)])[0]
+            );
         }
     }
 
