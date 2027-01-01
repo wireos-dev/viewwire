@@ -30,6 +30,8 @@ pub const TEXT_FIELDS: &str = "text-fields";
 pub const BACKDROP_BLUR: &str = "backdrop-blur";
 /// Fills the text of layers that set `text_gradient` with it.
 pub const TEXT_GRADIENTS: &str = "text-gradients";
+/// Opens the link of a layer that sets `link` when the layer is tapped.
+pub const LINKS: &str = "links";
 
 /// The most feature names in `Capabilities.features`.
 pub const MAX_FEATURES: usize = 64;

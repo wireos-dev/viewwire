@@ -2728,3 +2728,82 @@ on a network is what a user feels most in direct manipulation
 - The display reports the values' changes while they are dragged, at
   most once a frame, as for any gesture value; `Draggable` turns only
   the drop into a message.
+
+## 41. A layer may be a link, which the display opens in the browser
+
+**Decided:** 2027-01-01 by the owner.
+
+### Context
+
+An app had no way to send the user to a web page. WireOS wants a link
+to its source on GitHub on the home screen and in its Settings app,
+and apps written by a model will want to cite what they show. An app
+runs in a sandbox with no network of its own, and whatever it draws
+reaches the user only as layers: it cannot open a window of the
+browser, and it cannot ask the display to in any other way. A browser
+opens a window only in the handler of an input event of the user's,
+its user activation, so the display must open it while it handles the
+press, before any round trip to the app.
+
+### Decision
+
+- `LayerProperties` gains `link`, a string, as HTML's `<a href>`: a tap
+  on the layer or on a layer within it opens the address in a new
+  window or tab of the browser. Of the layers under the press, the
+  innermost with a link has it. It opens only when the primary button
+  goes down and up on the same link, not farther apart than a tap may
+  move (`tap_slop`, or `touch_tap_slop` for a finger or a pen).
+- Only an absolute `https:` address with a host, with no user name or
+  password, of printable ASCII without spaces or backslashes, at most
+  2048 bytes; the display rejects the transaction otherwise, as it does
+  any invalid value, and both SDKs refuse it before sending. The empty
+  string removes the link. It cannot be animated or set by a look.
+- The web display opens it with `window.open(url, "_blank",
+  "noopener,noreferrer")`, in the handler of the `pointerup` for a mouse
+  or a pen and of the `touchend` that follows a finger's `pointerup`,
+  as it does for the soft keyboard, since iOS's Safari asks for that.
+  The page opened has no opener and gets no referrer.
+- The press is reported to the app as usual, and nothing else is: the
+  app is not told whether a window opened.
+- A display that supports it names the feature `links`. One without it
+  ignores the property, so an app shows the address as text where it
+  must be followed.
+
+### Rationale
+
+- A property of a layer, not a message that asks the display to open an
+  address: a message would come after the press, too late for the
+  browser's user activation, and would let an app open windows when the
+  user did nothing. Tied to a layer, a window opens only for a tap of
+  the user's, on what the app drew there.
+- `https:` alone: it is the one scheme that leaves the session for the
+  web without running code in the display's page (`javascript:`),
+  reading the device (`file:`), or starting another program (`mailto:`,
+  `tel:`, a custom scheme).
+- The user's protection is the browser's own window, with its address
+  bar and its warnings about unsafe sites, which no app can draw over.
+  A label may say one thing and the link go elsewhere, as on any web
+  page; refusing user names closes the one trick by which the address
+  itself names a host it does not go to.
+- Innermost wins, and down and up on the same link within a tap's slop,
+  as a browser follows an `<a>`: a drag that starts on a link, such as
+  one that scrolls, opens nothing.
+
+### Alternatives considered
+
+| Alternative | Why not |
+|---|---|
+| A message from the app, "open this address" | Outside the press's handler, so the browser blocks it as a pop-up; and an app could open windows unasked |
+| An HTML `<a>` element over the canvas, as the text fields are controls | Many elements to keep in place under transforms, for what a hit test already finds |
+| Any scheme, as HTML allows | `javascript:` and `file:` would reach the display's page and the device |
+| Report to the app that a window opened | The browser does not say whether `window.open` with `noopener` opened one, and the app needs nothing from it |
+
+### Consequences
+
+- A host that shows other apps, such as WireOS's launcher service,
+  passes links on with the rest of their layers, so any app it shows
+  can set one. Whether a host should refuse them for apps it trusts
+  less is its own choice; see WireOS's
+  [open questions](https://github.com/wireos-dev/wireos/blob/main/docs/open-questions.md).
+- Only the web display opens links, as it is the only display. Another
+  platform's display opens the address in its own browser the same way.

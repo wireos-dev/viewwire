@@ -79,6 +79,8 @@ struct Layer {
     backdrop_blur: f32,
     /// What fills the text instead of its color; `None` for its color.
     text_gradient: Option<Gradient>,
+    /// The https: address a tap on the layer or its descendants opens.
+    link: Option<Arc<str>>,
     frame_animation: Option<Animation<Rect>>,
     opacity_animation: Option<Animation<f32>>,
     background_color_animation: Option<Animation<Color>>,
@@ -127,6 +129,7 @@ impl Default for Layer {
             text_field: None,
             backdrop_blur: 0.0,
             text_gradient: None,
+            link: None,
             frame_animation: None,
             opacity_animation: None,
             background_color_animation: None,
@@ -197,6 +200,9 @@ impl Layer {
         }
         if let Some(wheel) = properties.wheel_events {
             self.wheel_events = wheel;
+        }
+        if let Some(link) = &properties.link {
+            self.link = link.clone();
         }
         if let Some(field) = &properties.text_field {
             self.text_field = field.clone();

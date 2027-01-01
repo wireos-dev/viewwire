@@ -509,6 +509,24 @@ export declare type LayerProperties = Message<"viewwire.v1.LayerProperties"> & {
    * @generated from field: viewwire.v1.Gradient text_gradient = 22;
    */
   textGradient?: Gradient | undefined;
+
+  /**
+   * A web address that a tap on the layer or its descendants opens, as
+   * HTML's <a> does: the display opens it in a new window or tab of the
+   * platform's browser, apart from the session, and reports the press
+   * to the app as usual. Of the layers under the press, the innermost
+   * with a link opens it, and only when the press goes down and up on
+   * that same link, not farther apart than a tap may move. Only an
+   * absolute https: address with a host and no user name or password,
+   * of visible ASCII characters without a backslash, at most 2048
+   * bytes; the empty string removes the link. Cannot be animated. A
+   * display without the feature "links" ignores it, so an app that
+   * must be followed shows the address as text too.
+   * Default: none.
+   *
+   * @generated from field: optional string link = 23;
+   */
+  link?: string | undefined;
 };
 
 /**

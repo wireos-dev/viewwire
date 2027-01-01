@@ -2,12 +2,14 @@
 //! `proto/viewwire/v1/viewwire.proto` at build time, and the limits of
 //! what the display sends, which both ends check: a key event, the
 //! display's capabilities, a text size, a pointer's button and wheel,
-//! and a text field.
+//! and a text field; and of the one string a layer holds that leaves the
+//! session, its link.
 
 pub use prost::Message;
 
 pub mod capabilities;
 pub mod keys;
+pub mod link;
 pub mod pointer;
 pub mod text_field;
 pub mod text_size;

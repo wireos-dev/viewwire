@@ -12,6 +12,15 @@ fn set(id: u32, properties: v1::LayerProperties) -> v1::Operation {
     }
 }
 
+const GITHUB: &str = "https://github.com/wireos-dev/wireos";
+
+fn link(link: &str) -> v1::LayerProperties {
+    v1::LayerProperties {
+        link: Some(link.to_owned()),
+        ..Default::default()
+    }
+}
+
 fn wheel_events() -> v1::LayerProperties {
     v1::LayerProperties {
         wheel_events: Some(true),
@@ -100,6 +109,7 @@ fn the_new_properties_are_neither_animated_nor_looks() {
             },
         ),
         ("wheel_events", wheel_events()),
+        ("link", link(GITHUB)),
     ] {
         let animate = animate_props(
             1,
@@ -128,4 +138,42 @@ fn the_new_properties_are_neither_animated_nor_looks() {
             Err(Error::NotALookProperty(1, name))
         );
     }
+}
+
+#[test]
+fn a_tap_opens_the_link_of_the_innermost_layer_that_has_one() {
+    let mut scene = small_tree();
+    assert_eq!(scene.link_at(Some(3)), None);
+    scene.apply(&tx(vec![set(1, link(GITHUB))]), 0.0).unwrap();
+    assert_eq!(scene.link_at(Some(3)), Some((1, GITHUB.into())));
+    assert_eq!(scene.link_at(Some(1)), Some((1, GITHUB.into())));
+    let other = "https://example.com/";
+    scene.apply(&tx(vec![set(3, link(other))]), 0.0).unwrap();
+    assert_eq!(scene.link_at(Some(3)), Some((3, other.into())));
+    assert_eq!(scene.link_at(Some(2)), Some((1, GITHUB.into())));
+    assert_eq!(scene.link_at(None), None);
+    // The empty string removes it.
+    scene.apply(&tx(vec![set(1, link(""))]), 0.0).unwrap();
+    assert_eq!(scene.link_at(Some(2)), None);
+    assert_eq!(scene.link_at(Some(3)), Some((3, other.into())));
+}
+
+#[test]
+fn a_link_that_is_no_https_address_is_rejected() {
+    let mut scene = small_tree();
+    scene.apply(&tx(vec![set(1, link(GITHUB))]), 0.0).unwrap();
+    for bad in [
+        "javascript:alert(1)",
+        "http://example.com/",
+        "file:///etc/passwd",
+        "https://github.com@evil.example/",
+    ] {
+        assert_eq!(
+            scene.apply(&tx(vec![set(1, link(bad))]), 0.0),
+            Err(Error::InvalidLink),
+            "{bad}"
+        );
+    }
+    // The rejected transactions changed nothing.
+    assert_eq!(scene.link_at(Some(1)), Some((1, GITHUB.into())));
 }

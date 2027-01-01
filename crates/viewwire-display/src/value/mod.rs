@@ -214,6 +214,14 @@ pub(crate) fn image_from_message(image: &v1::Image) -> Result<Option<Arc<str>>, 
     Ok(Some(Arc::from(url)))
 }
 
+/// A validated link, or `None` for an empty one, which removes the link.
+fn link_from_message(link: &str) -> Result<Option<Arc<str>>, Error> {
+    if !viewwire_protocol::link::valid_link(link) {
+        return Err(Error::InvalidLink);
+    }
+    Ok((!link.is_empty()).then(|| Arc::from(link)))
+}
+
 /// A validated `LayerProperties` message: each field is present only if the
 /// message set it.
 #[derive(Clone, Debug, Default)]
@@ -247,6 +255,8 @@ pub(crate) struct Properties {
     pub backdrop_blur: Option<f32>,
     /// `Some(None)` removes the gradient.
     pub text_gradient: Option<Option<Gradient>>,
+    /// `Some(None)` removes the link.
+    pub link: Option<Option<Arc<str>>>,
 }
 
 impl Properties {
@@ -332,13 +342,14 @@ impl Properties {
                 .as_ref()
                 .map(gradient_from_message)
                 .transpose()?,
+            link: message.link.as_deref().map(link_from_message).transpose()?,
         })
     }
 
     /// The name of the first property that is set, in the order of
     /// [`Properties::present`], or an empty string if none is.
     pub fn first_name(&self) -> &'static str {
-        const NAMES: [&str; 22] = [
+        const NAMES: [&str; 23] = [
             "frame",
             "opacity",
             "background_color",
@@ -361,6 +372,7 @@ impl Properties {
             "text_field",
             "backdrop_blur",
             "text_gradient",
+            "link",
         ];
         self.present()
             .iter()
@@ -370,7 +382,7 @@ impl Properties {
 
     /// Which properties are set, one flag each, for comparing the sets of
     /// properties that two messages set.
-    pub fn present(&self) -> [bool; 22] {
+    pub fn present(&self) -> [bool; 23] {
         [
             self.frame.is_some(),
             self.opacity.is_some(),
@@ -394,6 +406,7 @@ impl Properties {
             self.text_field.is_some(),
             self.backdrop_blur.is_some(),
             self.text_gradient.is_some(),
+            self.link.is_some(),
         ]
     }
 
@@ -420,6 +433,7 @@ impl Properties {
             && self.text_field.is_none()
             && self.backdrop_blur.is_none()
             && self.text_gradient.is_none()
+            && self.link.is_none()
     }
 }
 

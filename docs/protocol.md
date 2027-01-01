@@ -79,6 +79,7 @@ A layer has eighteen visual properties and three for input, grouped in
 | `text_field` | TextField | none | Makes the layer a text field, which the display edits with its platform's own control ([Text fields](#text-fields)) |
 | `backdrop_blur` | float, 0 to 100 | 0 | Blurs what is drawn beneath the layer, inside its frame, for frosted glass ([Backdrop blur](#backdrop-blur)) |
 | `text_gradient` | `Gradient` | None | Fills the text's glyphs instead of `text_color` ([Text filled with a gradient](#text-filled-with-a-gradient)) |
+| `link` | string, an `https:` address | None | A web address that a tap on the layer or its descendants opens in a new window of the platform's browser ([Links](#links)) |
 
 Every property is optional in the message. `SetLayer` uses this to send only
 what changed: a property that is absent takes its default when the layer is
@@ -983,7 +984,7 @@ The following are invalid:
   properties, or an `Animate` whose `to` or `from` contains text,
   `backface_visible`, `blend_mode`, `background_image`,
   `pointer_transparent`, `clips_children`, `suppress_context_menu`,
-  `wheel_events`, or `text_field`
+  `wheel_events`, `text_field`, or `link`
 - Setting looks on a layer that does not exist, or a look whose
   properties include anything other than `opacity`, `background_color`,
   `text_color`, `transform`, and `shadow`
@@ -1017,6 +1018,10 @@ The following are invalid:
 - An image path that does not start with a single `/`, is longer than 2048
   bytes, or contains anything other than printable ASCII without spaces and
   backslashes
+- A `link` that is not empty and not an absolute `https:` address with a
+  host, that has a user name or password before its host, is longer than
+  2048 bytes, or contains anything other than printable ASCII without
+  spaces and backslashes
 - A lens strength outside 0 to 0.9, or a lens radius outside 0 to 1
 - A `backdrop_blur` outside 0 to 100
 - An `Animate` of `subtree_effect` whose start or target is no effect, or
@@ -1190,6 +1195,47 @@ no event that breaks it, and the app drops one that does.
 
 A host that shows other apps passes each wheel event on to the app
 whose layer it names, and to no other.
+
+### Links
+
+A layer that sets `link` is a link, as HTML's `<a>` is: a tap on it, or
+on a layer within it, opens the address in a new window or tab of the
+platform's browser, apart from the session, which stays as it was. Of
+the layers under the press, the innermost with a link has it. The
+display opens it only when the primary button goes down and up on the
+same link, and the pointer moved no farther between the two than a tap
+may (`tap_slop`, or `touch_tap_slop` for a finger or a pen), so a drag
+that starts on a link, such as one that scrolls a list, opens nothing.
+The press is sent to the app as any other, down and up, so the app can
+draw it pressed, and it learns nothing more: the display does not say
+whether the browser opened the window.
+
+The address is an absolute `https:` address with a host, of printable
+ASCII without spaces or backslashes, at most 2048 bytes; an address
+with other characters is sent percent-encoded, and a host of other
+scripts in Punycode. A user name or password before the host is
+refused, since `https://example.com@other.example/` goes to
+`other.example`. The empty string removes the link. It cannot be
+animated, and a look cannot set it.
+
+A display without the feature `links` ignores the property. An app that
+needs the address to be followed shows it as text as well, so that the
+user can type it.
+
+#### Design notes
+
+- **Only `https:`.** A link takes the user out of the session to the
+  web. `javascript:` would run in the display's page, `file:` would
+  read the device, and other schemes start other programs; an app that
+  needs one of those asks the system for it in another way
+  ([design decision 41](design-decisions.md#41-a-layer-may-be-a-link-which-the-display-opens-in-the-browser)).
+- **The browser shows where it goes.** Any app may set any `https:`
+  address. What protects the user is that the new window is the
+  browser's own, with its address bar, its warnings, and none of the
+  session's state: the page opened gets no opener and no referrer.
+- **Opened on the display.** The display opens the window in the handler
+  of the press itself, which browsers require of a page that opens a
+  window; a round trip to the app and back would be too late.
 
 ### Keys
 
@@ -1538,6 +1584,7 @@ supports it:
 | `text-fields` | Edits layers that set `text_field` with its platform's controls, applies `EditTextField`, and sends `TextFieldEvent`s ([Text fields](#text-fields)) |
 | `backdrop-blur` | Blurs what is beneath layers that set `backdrop_blur` ([Backdrop blur](#backdrop-blur)) |
 | `text-gradients` | Fills the text of layers that set `text_gradient` with it ([Text filled with a gradient](#text-filled-with-a-gradient)) |
+| `links` | Opens the link of a layer that sets `link` when it is tapped ([Links](#links)) |
 
 A name the app does not know comes from a newer display, and is
 ignored. A display that sends no `Capabilities` is older than them, and

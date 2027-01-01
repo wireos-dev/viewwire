@@ -1,5 +1,8 @@
 //! Where the secondary button and the wheel go: to the platform or the
-//! display itself, or to the app, as the layers under the pointer ask.
+//! display itself, or to the app, as the layers under the pointer ask;
+//! and which link a tap opens.
+
+use std::sync::Arc;
 
 use super::Scene;
 
@@ -11,6 +14,17 @@ impl Scene {
         self.ancestors(layer)
             .into_iter()
             .any(|id| self.layers[&id].suppress_context_menu)
+    }
+
+    /// The link that a tap on `layer` opens, if any: that of `layer` or
+    /// of its innermost ancestor that has one, with the layer that has
+    /// it, so that a display can tell that a press went down and up on
+    /// the same link.
+    pub fn link_at(&self, layer: Option<u32>) -> Option<(u32, Arc<str>)> {
+        self.ancestors(layer).into_iter().find_map(|id| {
+            let link = self.layers[&id].link.as_ref()?;
+            Some((id, link.clone()))
+        })
     }
 
     /// The layer to report a wheel over `layer` to, if any: of `layer` and

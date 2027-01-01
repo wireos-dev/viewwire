@@ -351,6 +351,9 @@ impl Txn<'_> {
         if to.wheel_events.is_some() || from.wheel_events.is_some() {
             return Err(Error::NotAnimatable(op.layer_id, "wheel_events"));
         }
+        if to.link.is_some() || from.link.is_some() {
+            return Err(Error::NotAnimatable(op.layer_id, "link"));
+        }
         if to.text_field.is_some() || from.text_field.is_some() {
             return Err(Error::NotAnimatable(op.layer_id, "text_field"));
         }

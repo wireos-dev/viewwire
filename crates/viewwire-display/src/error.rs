@@ -47,6 +47,9 @@ pub enum Error {
     /// An image path does not start with a single "/", is too long, or
     /// contains a disallowed character.
     InvalidImageUrl,
+    /// A link is not an https: address with a host, is too long, or
+    /// contains a disallowed character.
+    InvalidLink,
     /// An `EditTextField` names a layer that is no rich text field.
     NotARichTextField(u32),
 }
@@ -95,6 +98,7 @@ impl fmt::Display for Error {
             }
             Error::InvalidFontFamily => write!(f, "font family name is not valid"),
             Error::InvalidImageUrl => write!(f, "image path is not valid"),
+            Error::InvalidLink => write!(f, "link is not an https: address"),
             Error::MismatchedBinding(id) => {
                 write!(
                     f,
