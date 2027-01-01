@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { SceneProxy } from "../../src/index.ts";
+import { type LayerId, SceneProxy } from "../../src/index.ts";
 import { Sizing, size } from "../../src/widgets/layout.ts";
 import { Widgets } from "../../src/widgets/tree.ts";
 import type { Widget, WidgetId } from "../../src/widgets/widget.ts";
@@ -101,4 +101,39 @@ test("removal takes a widget's descendants and their layers", () => {
   widgets.remove(ui, root);
   expect(widgets.root).toBeUndefined();
   expect([widgets.length, ui.layerCount]).toEqual([0, 0]);
+});
+
+/** Keeps a layer of its own between its root layer and its children. */
+class Framed implements Widget<never> {
+  inner: LayerId | undefined;
+
+  mount(ui: SceneProxy, layer: LayerId): void {
+    this.inner = ui.createLayer();
+    ui.setChildren(layer, [this.inner]);
+  }
+
+  contentLayer(): LayerId {
+    if (this.inner === undefined) {
+      throw new Error("a framed widget is mounted");
+    }
+    return this.inner;
+  }
+
+  measure(): ReturnType<Widget<never>["measure"]> {
+    return size(10, 10);
+  }
+}
+
+test("children go in the layer a widget gives for its content", () => {
+  const { ui, widgets, first, second } = three();
+  const framed = new Framed();
+  const parent = widgets.add(ui, framed);
+  widgets.setChildren(ui, parent, [first, second]);
+  const inner = framed.contentLayer();
+  expect(ui.parent(inner)).toBe(widgets.layer(parent));
+  expect(ui.parent(widgets.layer(first))).toBe(inner);
+  expect(ui.parent(widgets.layer(second))).toBe(inner);
+  widgets.setChildren(ui, parent, [second]);
+  expect(ui.parent(widgets.layer(first))).toBeUndefined();
+  expect(ui.parent(inner)).toBe(widgets.layer(parent));
 });

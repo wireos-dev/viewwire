@@ -22,7 +22,8 @@ import { type Style, styleProps } from "./style.ts";
  *
  * A widget owns one root layer, which the tree creates, and may create
  * more layers under it to draw itself. The tree makes the root layers of
- * the widget's children the children of its root layer, and sets every
+ * the widget's children the children of its root layer, or of the layer
+ * that `contentLayer` gives, and sets every
  * frame. `Msg` is the type of the messages that the widget sends to its
  * app; a widget that sends none is a `Widget<never>`, which fits every
  * app. Only `measure` is required.
@@ -31,6 +32,14 @@ export interface Widget<Msg> {
   /** Called once, when the widget joins a tree, with its root layer: the
    * time to give the layer the widget's content. */
   mount?: (ui: SceneProxy, layer: LayerId) => void;
+
+  /** The layer that the tree puts the root layers of the widget's
+   * children in, instead of the widget's root layer: one the widget made
+   * under its root layer in `mount`, with the root's size and no offset,
+   * for a widget that keeps layers of its own around its children, as a
+   * draggable view moves them. Asked each time the children change; it
+   * must give the same layer every time. */
+  contentLayer?: () => LayerId;
 
   /** Whether the widget takes a share of the space left over along a row
    * or a column, as if it filled that axis, while fitting its content

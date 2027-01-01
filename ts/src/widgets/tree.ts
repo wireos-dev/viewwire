@@ -373,7 +373,8 @@ export class Widgets<Msg> {
     }
   }
 
-  /** Gives the widget's layer its children's layers, with those that are
+  /** Gives the widget's layer, or its content layer, its children's
+   * layers, with those that are
    * still leaving where their widgets were among them. */
   private attachChildren(ui: SceneProxy, id: WidgetId): void {
     const node = this.node(id);
@@ -392,7 +393,7 @@ export class Widgets<Msg> {
         leaving.shift();
       }
     }
-    ui.setChildren(node.layer, layers);
+    ui.setChildren(node.widget.contentLayer?.() ?? node.layer, layers);
   }
 
   /** Keeps the leaving layers of `id` in their places after its children
