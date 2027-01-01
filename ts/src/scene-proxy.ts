@@ -57,6 +57,7 @@ function assertAnimatable(props: Props): void {
     [props.suppressContextMenu, "suppressing the context menu"],
     [props.wheelEvents, "wheel events"],
     [props.textField, "a text field"],
+    [props.link, "a link"],
   ];
   for (const [value, what] of fixed) {
     if (value !== undefined) {

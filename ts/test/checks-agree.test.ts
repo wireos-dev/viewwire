@@ -54,6 +54,24 @@ const URLS = [
   `/${"a".repeat(2048)}`,
 ];
 
+const LINKS = [
+  "",
+  "https://github.com/wireos-dev/wireos",
+  "https://example.com",
+  "https://example.com/@me",
+  "https://",
+  "https:///a",
+  "https://a@example.com",
+  "https:\\\\example.com",
+  "https://example.com/é",
+  "https://example.com/ a",
+  "http://example.com",
+  "javascript:alert(1)",
+  "HTTPS://example.com",
+  `https://example.com/${"a".repeat(2048 - 20)}`,
+  `https://example.com/${"a".repeat(2048 - 19)}`,
+];
+
 const FAMILIES = [
   "sans-serif",
   "Noto Sans",
@@ -91,7 +109,7 @@ function randomProps(below: (n: number) => number): LayerProperties {
     return (i: number, valid: number) => (i === which ? n() : valid);
   };
   const white = { red: 1, green: 1, blue: 1, alpha: 1 };
-  switch (below(15)) {
+  switch (below(16)) {
     case 0: {
       const v = vary(2);
       return create(LayerPropertiesSchema, {
@@ -192,6 +210,8 @@ function randomProps(below: (n: number) => number): LayerProperties {
       return create(LayerPropertiesSchema, {
         backgroundImage: { url: pick(below, URLS) },
       });
+    case 14:
+      return create(LayerPropertiesSchema, { link: pick(below, LINKS) });
     default:
       return create(LayerPropertiesSchema, {
         text: { content: "x".repeat(pick(below, [4096, 4097])) },

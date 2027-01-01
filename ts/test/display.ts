@@ -178,6 +178,12 @@ export class Display {
     return this.scene.contextMenuSuppressed(layer);
   }
 
+  /** The link that a tap on a layer, or on none if it is 0, opens, or
+   * the empty string for none. */
+  linkAt(layer: number): string {
+    return this.scene.linkAt(layer);
+  }
+
   /** Follows a pointer event at `now`, as the display does before it
    * reports the event to the app: looks begin and end, and gesture
    * values are dragged. `layer` is the layer under the pointer, or 0.

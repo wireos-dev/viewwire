@@ -65,9 +65,10 @@ test("every property reaches the wire", () => {
         [1, hex(0x0000ff)],
       ],
     },
+    link: "https://example.com/",
   };
   expect(present(everything).every(Boolean)).toBe(true);
-  expect(present(everything).length).toBe(22);
+  expect(present(everything).length).toBe(23);
   const message = sent(everything);
   expect(message.frame).toMatchObject(rect(1, 2, 3, 4));
   expect(message.text?.content).toBe("Hi");
@@ -88,6 +89,7 @@ test("every property reaches the wire", () => {
   expect(message.backdropBlur).toBe(20);
   expect(message.textGradient?.stops.length).toBe(2);
   expect(message.textGradient?.shape.case).toBe("linear");
+  expect(message.link).toBe("https://example.com/");
 });
 
 test("what properties are set can be compared", () => {

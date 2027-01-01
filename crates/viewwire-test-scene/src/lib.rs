@@ -121,6 +121,15 @@ impl TestScene {
             .context_menu_suppressed((layer != 0).then_some(layer))
     }
 
+    /// The link that a tap on `layer`, or on no layer if it is 0, opens,
+    /// or the empty string for none.
+    #[wasm_bindgen(js_name = linkAt)]
+    pub fn link_at(&self, layer: u32) -> String {
+        self.scene
+            .link_at((layer != 0).then_some(layer))
+            .map_or_else(String::new, |(_, link)| link.to_string())
+    }
+
     /// Follows a pointer event at `now`, as the display does before it
     /// reports the event to the app: looks begin and end, and gesture
     /// values are dragged. `phase` is `down`, `move`, `up`, `cancel`, or

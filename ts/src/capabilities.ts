@@ -39,6 +39,9 @@ export const Feature = {
   /** The display fills the text of layers that set `textGradient` with
    * it. */
   TEXT_GRADIENTS: "text-gradients",
+  /** The display opens the link of a layer that sets `link` when it is
+   * tapped. */
+  LINKS: "links",
 } as const;
 
 export const MAX_FEATURES = 64;

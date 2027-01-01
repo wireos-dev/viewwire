@@ -341,6 +341,14 @@ export class Bench {
     );
   }
 
+  /** The link that a tap at a point opens, as the display would: that
+   * of the layer hit or of its innermost ancestor with one, or
+   * `undefined` for none. */
+  linkAt(x: number, y: number): string | undefined {
+    const link = this.display.linkAt(this.display.hitTest(x, y, this.now));
+    return link === "" ? undefined : link;
+  }
+
   private sendPointer(
     phase: PointerEvent_Phase,
     button: number,

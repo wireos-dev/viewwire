@@ -96,6 +96,13 @@ export interface Props {
    * stops. A display without the feature `text-gradients` ignores it and
    * draws the text in `textColor`. */
   readonly textGradient?: Gradient;
+  /** An `https:` address that a tap on the layer or its descendants
+   * opens in a new window of the display's browser, as HTML's `<a>`
+   * does; the empty string removes it. The press still reaches the app
+   * as usual. Cannot be animated. A display without the feature `links`
+   * ignores it, so an address that must be followed is shown as text
+   * too. */
+  readonly link?: string;
 }
 
 /** Every property, in the order of the protocol's fields. */
@@ -122,6 +129,7 @@ const KEYS = [
   "textField",
   "backdropBlur",
   "textGradient",
+  "link",
 ] as const satisfies readonly (keyof Props)[];
 
 /** What a look or a gesture binding may set. */
@@ -192,6 +200,7 @@ export function propsMessage(props: Props): LayerProperties {
     textField: props.textField && textFieldMessage(props.textField),
     backdropBlur: props.backdropBlur,
     textGradient: textGradient && gradientMessage(textGradient),
+    link: props.link,
   });
   checkProps(message);
   return message;

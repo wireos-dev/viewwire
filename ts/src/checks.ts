@@ -29,6 +29,32 @@ const MAX_FONT_SIZE = 1024;
 const MAX_FONT_WEIGHT = 1000;
 const MAX_CELL_WIDTH = 1024;
 const MAX_IMAGE_URL_BYTES = 2048;
+/** The most bytes of a link: `MAX_LINK_BYTES` of the protocol crate's
+ * `link.rs`, the longest URL that the Sitemaps protocol allows. */
+export const MAX_LINK_BYTES = 2048;
+const LINK_SCHEME = "https://";
+
+/** Whether `link` may be set as a layer's link, as the protocol crate's
+ * `valid_link` says: empty, which removes it, or an absolute `https:`
+ * address with a host and no user name or password, of visible ASCII
+ * characters without a backslash, at most `MAX_LINK_BYTES`. */
+export function validLink(link: string): boolean {
+  if (link === "") {
+    return true;
+  }
+  if (!link.startsWith(LINK_SCHEME)) {
+    return false;
+  }
+  const authority = link.slice(LINK_SCHEME.length).split(/[/?#]/)[0] ?? "";
+  // Only visible ASCII characters, which are one byte each, and no
+  // backslash.
+  return (
+    link.length <= MAX_LINK_BYTES &&
+    /^[\x21-\x5b\x5d-\x7e]*$/.test(link) &&
+    authority !== "" &&
+    !authority.includes("@")
+  );
+}
 
 /** Throws if `props` holds a value the display would reject. */
 export function checkProps(props: LayerProperties): void {
@@ -103,6 +129,11 @@ export function checkProps(props: LayerProperties): void {
   }
   if (props.backdropBlur !== undefined) {
     within("backdrop blur", props.backdropBlur, 0, MAX_BACKDROP_BLUR);
+  }
+  if (props.link !== undefined && !validLink(props.link)) {
+    throw new Error(
+      `link ${JSON.stringify(props.link)} is not an https: address with a host`,
+    );
   }
   if (props.backgroundImage) {
     const path = props.backgroundImage.url;

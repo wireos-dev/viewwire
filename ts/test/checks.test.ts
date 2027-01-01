@@ -126,6 +126,22 @@ test("a background image is a path on the session's origin", () => {
   expect(create({ backgroundImage: "/images/a-b_c.png?x=1" })).not.toThrow();
 });
 
+test("a link is an https: address with a host", () => {
+  for (const link of [
+    "http://example.com",
+    "javascript:alert(1)",
+    "https://",
+    "https://github.com@evil.example/",
+    "https://example.com/a b",
+  ]) {
+    expect(create({ link })).toThrow("link");
+  }
+  expect(create({ link: "" })).not.toThrow();
+  expect(
+    create({ link: "https://github.com/wireos-dev/wireos" }),
+  ).not.toThrow();
+});
+
 test("the display accepts the values at the limits", () => {
   const ui = new SceneProxy();
   const layer = ui.createLayer({

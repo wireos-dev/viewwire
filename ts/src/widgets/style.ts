@@ -14,6 +14,9 @@ import { IDENTITY } from "../transform.ts";
  * Transform and opacity do not affect layout, so a widget can be moved,
  * turned, or faded without its neighbors moving.
  *
+ * `link` makes the widget a link, which a tap opens in the browser, as
+ * HTML's `<a>` is.
+ *
  * `pointerTransparent` lets presses pass through the widget's own layer
  * to what lies beneath it, while its children are still hit: for a
  * container that covers what it should not block. `subtreeEffect` draws
@@ -49,6 +52,7 @@ const SET = [
   "backgroundImage",
   "pointerTransparent",
   "clipsChildren",
+  "link",
 ] as const satisfies readonly (keyof Props)[];
 
 const ALL: readonly (keyof Props)[] = [...ANIMATED, ...SET];

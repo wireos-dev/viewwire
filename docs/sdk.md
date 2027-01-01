@@ -462,6 +462,7 @@ layer that neither layout nor the widget owns. All are optional:
 | `clipsChildren` | The layer clips its descendants to its frame and corners |
 | `suppressContextMenu` | The display's platform shows no context menu over the widget, so that it can handle the secondary button itself |
 | `wheelEvents` | A wheel over the widget goes to its `wheel` method instead of moving gesture values; a scroll view within it still scrolls |
+| `link` | An `https:` address that a tap on the widget opens in a new window of the browser, as HTML's `<a>` does; the tap still reaches the widget. The empty string removes it. See [links](protocol.md#links) |
 
 ```ts
 const card = element(new Stack({ padding: Insets.all(16) }), {
