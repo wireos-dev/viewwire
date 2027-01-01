@@ -25,6 +25,7 @@ mod fields;
 mod fonts;
 mod held;
 mod keys;
+mod links;
 mod locale;
 mod markdown;
 mod moves;
@@ -140,6 +141,8 @@ async fn run() -> Result<(), JsValue> {
         onscreen: OnScreenKeyboard::new(&document, &canvas)?,
         tap: None,
         tap_decision: None,
+        link_press: None,
+        link_to_open: None,
         held: HeldKeys::default(),
         canvas: canvas.clone(),
         viewport_probe: ViewportProbe::new(&window)?,
@@ -200,6 +203,12 @@ struct WebDisplay {
     /// the keyboard up for a focus given in the handler of a touch event,
     /// and a `pointerup` was not enough on an iPad.
     tap_decision: Option<bool>,
+    /// The press of the primary button that went down on a link, if
+    /// one did and has not come up.
+    link_press: Option<links::LinkPress>,
+    /// The link that a finger's tap decided to open, in the `touchend`
+    /// that follows its `pointerup`, as `tap_decision`.
+    link_to_open: Option<std::sync::Arc<str>>,
     /// Keys typed after a press while no layer takes them, until the app
     /// focuses one (see [`held`]).
     held: HeldKeys,
@@ -515,6 +524,48 @@ impl WebDisplay {
         }
     }
 
+    /// Follows the primary button from press to release, and opens the
+    /// link it went down and came up on, if it did not move farther
+    /// than a tap: at once, in the handler of the release, for a mouse
+    /// or a pen, and in the `touchend` after it for a finger, as iOS's
+    /// Safari asks of a page that opens a window.
+    fn follow_link(&mut self, event: &PointerEvent, presses: &[presses::Press]) {
+        let Some(press) = presses.iter().find(|press| press.is_primary()) else {
+            return;
+        };
+        let (x, y) = self.renderer.to_logical(event.offset_x(), event.offset_y());
+        let under = self.scene.link_at(self.scene.hit_test(x, y, now()));
+        if press.down {
+            // A finger's link that no `touchend` opened is not opened
+            // by the next one.
+            self.link_to_open = None;
+            let slop = match event.pointer_type().as_str() {
+                "touch" | "pen" => onscreen::touch_tap_slop(self.renderer.css_to_logical()),
+                _ => TAP_SLOP,
+            };
+            self.link_press = under.map(|(layer, link)| links::LinkPress {
+                pointer: event.pointer_id(),
+                layer,
+                link,
+                x,
+                y,
+                slop,
+            });
+            return;
+        }
+        let Some(link_press) = self.link_press.take() else {
+            return;
+        };
+        let Some(link) = link_press.released(event.pointer_id(), x, y, under) else {
+            return;
+        };
+        if event.pointer_type() == "touch" {
+            self.link_to_open = Some(link);
+        } else {
+            links::open(&link);
+        }
+    }
+
     /// Brings the on-screen keyboard up for a tap where keys go, or puts
     /// it away for a tap anywhere else.
     fn apply_tap(&mut self, wants_keys: bool) {
@@ -528,6 +579,9 @@ impl WebDisplay {
     /// Does what the tap that just ended decided, in the handler of its
     /// `touchend`.
     fn touch_ended(&mut self) {
+        if let Some(link) = self.link_to_open.take() {
+            links::open(&link);
+        }
         match self.tap_decision.take() {
             Some(wants_keys) => self.apply_tap(wants_keys),
             None => viewport_probe::note("touchend: no tap decided"),
@@ -650,6 +704,7 @@ impl WebDisplay {
             self.pointer(phase, event, press.button);
         }
         self.follow_tap(event, &presses);
+        self.follow_link(event, &presses);
         presses.iter().any(|press| press.down)
     }
 
@@ -743,6 +798,7 @@ impl WebDisplay {
 
     fn pointer_cancelled(&mut self, event: &PointerEvent) {
         self.presses.cancel(event.pointer_id() as u32);
+        self.link_press = None;
         self.pointer(Phase::Cancel, event, 0);
     }
 

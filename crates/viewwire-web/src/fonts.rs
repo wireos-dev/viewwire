@@ -8,7 +8,7 @@
 
 use viewwire_display::{Font, Text, TextExtent};
 use viewwire_protocol::capabilities::{
-    BACKDROP_BLUR, BOX_DRAWING, FIXED_PITCH_TEXT, KEYS, POINTER_BUTTONS, TEXT_FIELDS,
+    BACKDROP_BLUR, BOX_DRAWING, FIXED_PITCH_TEXT, KEYS, LINKS, POINTER_BUTTONS, TEXT_FIELDS,
     TEXT_GRADIENTS, TEXT_SIZE_REPORTS, WHEEL_EVENTS,
 };
 use viewwire_protocol::v1::{Capabilities, FontMetrics};
@@ -59,6 +59,7 @@ impl Fonts {
                 TEXT_FIELDS,
                 BACKDROP_BLUR,
                 TEXT_GRADIENTS,
+                LINKS,
             ]
             .map(str::to_owned)
             .to_vec(),
