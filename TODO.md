@@ -121,6 +121,13 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
   device pixels per logical pixel, so that a low-density screen does not
   show everything at half size; the protocol does not report pixel
   density to the app yet. (P2)
+- [ ] A text field in the web display is covered by no layer: its
+  control, an `<input>`, a `<textarea>`, or a `contenteditable`
+  element, lies over the whole canvas, so a card dragged over another
+  shows the lower card's text through it. Draw a field that is not
+  being edited on the canvas, in its place among the layers, and put
+  the browser's control over it only while it is edited; the two must
+  lay the text out alike, or it moves when the field is tapped. (P2)
 
 ## Widgets
 
