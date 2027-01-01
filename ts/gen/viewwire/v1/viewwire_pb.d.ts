@@ -1639,6 +1639,16 @@ export declare type SetGestureValue = Message<"viewwire.v1.SetGestureValue"> & {
    * @generated from field: float rubber_band = 14;
    */
   rubberBand: number;
+
+  /**
+   * Whether a pointer that takes this handle also drags a value along the
+   * other axis: the nearest handle above it whose value is paired too,
+   * along the other axis, and that no pointer drags. Two such values, one
+   * on each axis, move a layer in two dimensions with one pointer.
+   *
+   * @generated from field: bool paired = 15;
+   */
+  paired: boolean;
 };
 
 /**

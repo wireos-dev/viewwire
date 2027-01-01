@@ -398,6 +398,7 @@ pub struct GestureValue {
     deceleration_rate: f32,
     wheel: bool,
     rubber_band: f32,
+    paired: bool,
 }
 
 /// How fast a released gesture value slows down: the fraction of its speed
@@ -464,6 +465,7 @@ impl GestureValue {
             deceleration_rate: 0.0,
             wheel: false,
             rubber_band: 0.0,
+            paired: false,
         }
     }
 
@@ -505,6 +507,14 @@ impl GestureValue {
     /// the pointer moves, instead of jumping to the pointer.
     pub fn relative(mut self) -> GestureValue {
         self.relative = true;
+        self
+    }
+
+    /// Pairs the value with one along the other axis: a pointer that takes
+    /// this handle also drags the nearest paired value above it along the
+    /// other axis, so that two values move a layer in two dimensions.
+    pub fn paired(mut self) -> GestureValue {
+        self.paired = true;
         self
     }
 
@@ -1057,6 +1067,7 @@ impl SceneProxy {
             deceleration_rate: gesture.deceleration_rate,
             wheel: gesture.wheel,
             rubber_band: gesture.rubber_band,
+            paired: gesture.paired,
         }));
     }
 

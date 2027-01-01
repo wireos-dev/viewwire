@@ -836,6 +836,7 @@ trip.
 | `deceleration_rate` | 0 for no momentum, or the fraction of its speed a released value keeps each millisecond, from 0.9 to below 1 |
 | `wheel` | Whether a wheel over the handle moves the value |
 | `rubber_band` | 0 to clamp the value at 0 and 1, or how far beyond them a pointer can pull it at most, in logical pixels |
+| `paired` | Whether a pointer that takes the handle also drags the nearest paired value above it along the other axis |
 
 The rules:
 
@@ -850,6 +851,15 @@ The rules:
    `relative` value instead starts where it is and moves as far as the
    pointer does, as a toggle's knob does. A press on a value that is still
    moving stops it where it is shown.
+   If the value it takes is `paired`, the pointer also takes the nearest
+   handle above that one whose value is paired too, along the other
+   axis, and that no pointer drags, and drags both values at once, each
+   as this rule and the next say. Two such values move a layer in two
+   dimensions: the outer handle stays in place, the inner one is moved
+   along the outer one's axis only, so its own axis is not disturbed,
+   and the bound layers carry the content. A press on a handle that is
+   not paired takes that handle alone, so a list that scrolls inside a
+   pager still scrolls alone.
 2. **A release settles the value.** When the pointer goes up or is
    cancelled, a value with snap points moves to the nearest of them, with
    the transition. A tap, a press that goes up within 4 logical pixels of

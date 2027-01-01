@@ -855,6 +855,12 @@ message SetGestureValue {
   // logical pixels along the axis: 0, the default, clamps it. See "Rubber
   // banding" above. Must not be negative.
   float rubber_band = 14;
+
+  // Whether a pointer that takes this handle also drags a value along the
+  // other axis: the nearest handle above it whose value is paired too,
+  // along the other axis, and that no pointer drags. Two such values, one
+  // on each axis, move a layer in two dimensions with one pointer.
+  bool paired = 15;
 }
 
 // Values a layer shows at either end of a gesture value.

@@ -327,8 +327,9 @@ pub struct Scene {
     layers: HashMap<u32, Layer>,
     root: Option<u32>,
     pointers: Pointers,
-    /// The handle each dragging pointer drags.
-    dragging: HashMap<u32, u32>,
+    /// The handles each dragging pointer drags: one, or two paired
+    /// values, the inner first.
+    dragging: HashMap<u32, Vec<u32>>,
     /// Changes of gesture values the app has not been told of.
     gesture_events: Vec<GestureEvent>,
     /// The handle whose wheel gesture was queued last, if nothing was

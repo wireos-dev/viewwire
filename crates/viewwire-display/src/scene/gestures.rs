@@ -52,6 +52,9 @@ pub(crate) struct Gesture {
     deceleration_rate: f32,
     /// Whether a wheel moves it.
     pub wheel: bool,
+    /// Whether a pointer that takes it also takes the nearest paired
+    /// value above it along the other axis.
+    paired: bool,
     /// The momentum of a released value, while it coasts to `value`.
     coast: Option<Coast>,
     /// How far beyond 0 and 1 a pointer can pull the value at most, in
@@ -317,6 +320,7 @@ impl Gesture {
             },
             deceleration_rate,
             wheel: op.wheel,
+            paired: op.paired,
             coast: None,
             samples: Vec::new(),
             bound: bindings.iter().map(|(id, _)| *id).collect(),
@@ -593,7 +597,9 @@ impl Scene {
 
     /// Follows a pointer event on gesture values: a press on a handle
     /// starts a gesture, its movement drags the value, and its release
-    /// settles it. Returns whether a value changed.
+    /// settles it. A press on a paired value also takes the nearest paired
+    /// value above it along the other axis. Returns whether a value
+    /// changed.
     pub(crate) fn drag(
         &mut self,
         phase: super::PointerPhase,
@@ -603,57 +609,107 @@ impl Scene {
         now: f64,
     ) -> bool {
         use super::PointerPhase as Phase;
-        let mut took_over = false;
-        let handle = match phase {
+        let handles = match phase {
             Phase::Down => {
-                let free_handle = self.ancestors(layer).into_iter().find(|id| {
-                    self.layers[id]
-                        .gesture
-                        .as_ref()
-                        .is_some_and(|gesture| gesture.grab.is_none())
-                });
-                let Some(handle) = free_handle else {
+                let handles = self.free_handles(layer);
+                if handles.is_empty() {
                     return false;
-                };
-                let local = self.local_point(handle, position, now);
-                let gesture = self.gesture_mut(handle).expect("found above");
-                // A press takes over the gesture of a wheel that has not
-                // settled yet.
-                took_over = gesture.wheeling.take().is_some();
-                // A value on its way somewhere stops where it is shown.
-                gesture.stop(now);
-                gesture.samples.clear();
-                gesture.grab = Some(Grab {
-                    origin: position,
-                    along: local.map(|local| gesture.along(local)),
-                    // Where the pointer would have pulled it from, if it
-                    // is caught beyond an end.
-                    value: gesture.within_edges(gesture.value, true),
-                    moved: false,
-                });
-                self.dragging.insert(pointer_id, handle);
-                handle
+                }
+                self.dragging.insert(pointer_id, handles.clone());
+                handles
             }
             _ => {
-                let Some(&handle) = self.dragging.get(&pointer_id) else {
+                let Some(handles) = self.dragging.get(&pointer_id) else {
                     return false;
                 };
-                handle
+                handles.clone()
             }
         };
-        let local = self.local_point(handle, position, now);
-        // Borrows only the layers, not the map of dragging pointers.
-        let gesture = self
-            .layers
-            .get_mut(&handle)
-            .and_then(|layer| layer.gesture.as_deref_mut());
-        let Some(gesture) = gesture else {
-            // The handle, or its gesture value, was removed.
+        let mut changed = false;
+        for &handle in &handles {
+            changed |= self.drag_handle(phase, handle, position, now);
+        }
+        if matches!(phase, Phase::Up | Phase::Cancel | Phase::Leave) {
             self.dragging.remove(&pointer_id);
+        } else if let Some(handles) = self.dragging.get_mut(&pointer_id) {
+            // A handle whose gesture value was removed is dragged no more.
+            let layers = &self.layers;
+            handles.retain(|handle| {
+                layers
+                    .get(handle)
+                    .and_then(|layer| layer.gesture.as_ref())
+                    .is_some_and(|gesture| gesture.grab.is_some())
+            });
+            if handles.is_empty() {
+                self.dragging.remove(&pointer_id);
+            }
+        }
+        changed
+    }
+
+    /// The handles that a pointer going down on `layer` takes: the
+    /// innermost at or above it that no pointer drags, and, if its value
+    /// is paired, the nearest such handle above that one whose value is
+    /// paired too, along the other axis.
+    fn free_handles(&self, layer: Option<u32>) -> Vec<u32> {
+        let free = |id: &u32| {
+            self.layers[id]
+                .gesture
+                .as_ref()
+                .filter(|gesture| gesture.grab.is_none())
+        };
+        let ancestors = self.ancestors(layer);
+        let Some(at) = ancestors.iter().position(|id| free(id).is_some()) else {
+            return Vec::new();
+        };
+        let inner = free(&ancestors[at]).expect("found above");
+        let mut handles = vec![ancestors[at]];
+        if inner.paired {
+            let vertical = inner.vertical;
+            let outer = ancestors[at + 1..].iter().find(|id| {
+                free(id).is_some_and(|gesture| gesture.paired && gesture.vertical != vertical)
+            });
+            handles.extend(outer);
+        }
+        handles
+    }
+
+    /// Follows a pointer event on the gesture value of `handle`, which the
+    /// pointer takes or drags. Returns whether the value changed.
+    fn drag_handle(
+        &mut self,
+        phase: super::PointerPhase,
+        handle: u32,
+        position: (f32, f32),
+        now: f64,
+    ) -> bool {
+        use super::PointerPhase as Phase;
+        let local = self.local_point(handle, position, now);
+        let mut took_over = false;
+        if phase == Phase::Down {
+            let Some(gesture) = self.gesture_mut(handle) else {
+                return false;
+            };
+            // A press takes over the gesture of a wheel that has not
+            // settled yet.
+            took_over = gesture.wheeling.take().is_some();
+            // A value on its way somewhere stops where it is shown.
+            gesture.stop(now);
+            gesture.samples.clear();
+            gesture.grab = Some(Grab {
+                origin: position,
+                along: local.map(|local| gesture.along(local)),
+                // Where the pointer would have pulled it from, if it
+                // is caught beyond an end.
+                value: gesture.within_edges(gesture.value, true),
+                moved: false,
+            });
+        }
+        // The handle, or its gesture value, may have been removed.
+        let Some(gesture) = self.gesture_mut(handle) else {
             return false;
         };
         let Some(mut grab) = gesture.grab else {
-            self.dragging.remove(&pointer_id);
             return false;
         };
         let before = gesture.value;
@@ -672,7 +728,6 @@ impl Scene {
                 let released = phase == Phase::Up;
                 gesture.release(released && !grab.moved, released, now);
                 gesture.grab = None;
-                self.dragging.remove(&pointer_id);
                 GesturePhase::Ended
             }
             Phase::Move if gesture.value == before => return false,
@@ -699,12 +754,15 @@ impl Scene {
             span: self.span(handle),
         };
         self.wheeled = None;
-        match self.gesture_events.last_mut() {
-            Some(last)
-                if phase == GesturePhase::Changed
-                    && last.phase == GesturePhase::Changed
-                    && last.layer == handle =>
-            {
+        // The last event of the same handle, which need not be the last
+        // of all while a pointer drags two paired values.
+        let last = self
+            .gesture_events
+            .iter_mut()
+            .rev()
+            .find(|last| last.layer == handle);
+        match last {
+            Some(last) if phase == GesturePhase::Changed && last.phase == GesturePhase::Changed => {
                 *last = event;
             }
             _ => self.gesture_events.push(event),

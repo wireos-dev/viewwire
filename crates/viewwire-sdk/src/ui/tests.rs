@@ -704,6 +704,21 @@ fn snap_points_and_taps_reach_the_display() {
 }
 
 #[test]
+fn a_paired_value_reaches_the_display() {
+    let mut ui = SceneProxy::new();
+    let mut scene = Scene::new();
+    let handle = ui.create_layer(Props::new().frame(rect(0.0, 0.0, 100.0, 10.0)));
+    ui.set_root(handle);
+    ui.set_gesture_value(handle, GestureValue::horizontal(0.0, 100.0, 0.0).paired());
+    let transaction = ui.take_transaction().expect("a transaction");
+    match transaction.operations.last().and_then(|op| op.kind.clone()) {
+        Some(Kind::SetGestureValue(op)) => assert!(op.paired),
+        other => panic!("not a gesture value: {other:?}"),
+    }
+    scene.apply(&transaction, 0.0).expect("display rejected");
+}
+
+#[test]
 fn momentum_and_the_wheel_reach_the_display() {
     let mut ui = SceneProxy::new();
     let mut scene = Scene::new();

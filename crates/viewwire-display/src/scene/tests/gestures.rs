@@ -745,3 +745,117 @@ fn rejects_invalid_rubber_bands() {
     assert_eq!(rubber_band(-1.0), Err(Error::OutOfRange("rubber band")));
     assert_eq!(rubber_band(0.0), Ok(()));
 }
+
+/// A layer that two paired values move in two dimensions, as a card on a
+/// board: layer 1, the board, at 10,10 and 100 by 100, holds the value
+/// along x; layer 4 within it, as large, holds the value along y and is
+/// moved along x; layer 5 is moved along y, and carries layer 6, the
+/// card, 20 by 20. Both values run over the 80 pixels that the card can
+/// move, and the board pairs its value only if `outer_paired`.
+fn board(outer_paired: bool) -> Scene {
+    let translate_y = |y: f32| v1::LayerProperties {
+        transform: Some(v1::Transform {
+            translate_y: y,
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let value =
+        |layer_id, axis: v1::set_gesture_value::Axis, bound, at_end, paired| v1::Operation {
+            kind: Some(Kind::SetGestureValue(v1::SetGestureValue {
+                layer_id,
+                axis: axis.into(),
+                start: 0.0,
+                end: 80.0,
+                relative: true,
+                paired,
+                bindings: vec![v1::GestureBinding {
+                    layer_id: bound,
+                    at_start: Some(if at_end {
+                        translate_y(0.0)
+                    } else {
+                        translate_x(0.0)
+                    }),
+                    at_end: Some(if at_end {
+                        translate_y(80.0)
+                    } else {
+                        translate_x(80.0)
+                    }),
+                }],
+                ..Default::default()
+            })),
+        };
+    let mut scene = Scene::new();
+    scene
+        .apply(
+            &tx(vec![
+                set_layer(6, rect(0.0, 0.0, 20.0, 20.0), None),
+                set_layer(5, rect(0.0, 0.0, 100.0, 100.0), Some(vec![6])),
+                set_layer(4, rect(0.0, 0.0, 100.0, 100.0), Some(vec![5])),
+                set_layer(1, rect(10.0, 10.0, 100.0, 100.0), Some(vec![4])),
+                set_root(1),
+                value(1, v1::set_gesture_value::Axis::X, 4, false, outer_paired),
+                value(4, v1::set_gesture_value::Axis::Y, 5, true, true),
+            ]),
+            0.0,
+        )
+        .unwrap();
+    scene
+}
+
+/// Where the card of [`board`] is drawn at `now`.
+fn card_at(scene: &Scene, now: f64) -> (f32, f32) {
+    draw(scene, now)
+        .into_iter()
+        .find(|(rect, _)| rect.width == 20.0)
+        .map(|(rect, _)| (rect.x, rect.y))
+        .expect("the card is drawn")
+}
+
+#[test]
+fn a_pointer_drags_two_paired_values_in_two_dimensions() {
+    let mut scene = board(true);
+    assert_eq!(card_at(&scene, 0.0), (10.0, 10.0));
+    assert!(!scene.pointer(PointerPhase::Down, 1, Some(6), (15.0, 15.0), 0.0));
+    assert!(scene.pointer(PointerPhase::Move, 1, Some(6), (45.0, 35.0), 10.0));
+    assert_eq!(card_at(&scene, 10.0), (40.0, 30.0));
+    // Each value stops at its own end.
+    scene.pointer(PointerPhase::Move, 1, None, (500.0, 55.0), 20.0);
+    assert_eq!(card_at(&scene, 20.0), (90.0, 50.0));
+    scene.pointer(PointerPhase::Up, 1, None, (500.0, 55.0), 30.0);
+    let ended: Vec<_> = scene
+        .take_gesture_events()
+        .into_iter()
+        .filter(|event| event.phase == GesturePhase::Ended)
+        .map(|event| (event.layer, event.value))
+        .collect();
+    // The inner value first, then the outer.
+    assert_eq!(ended, [(4, 0.5), (1, 1.0)]);
+    // The card stays where it was dropped.
+    assert_eq!(card_at(&scene, 1000.0), (90.0, 50.0));
+}
+
+#[test]
+fn a_paired_value_reports_each_handle_s_changes_once() {
+    let mut scene = board(true);
+    scene.pointer(PointerPhase::Down, 1, Some(6), (15.0, 15.0), 0.0);
+    for step in 1..=5 {
+        let moved = 15.0 + 4.0 * step as f32;
+        scene.pointer(PointerPhase::Move, 1, None, (moved, moved), f64::from(step));
+    }
+    let changed: Vec<_> = scene
+        .take_gesture_events()
+        .into_iter()
+        .filter(|event| event.phase == GesturePhase::Changed)
+        .map(|event| event.layer)
+        .collect();
+    assert_eq!(changed, [4, 1]);
+}
+
+#[test]
+fn a_paired_value_drags_alone_without_a_paired_value_above() {
+    let mut scene = board(false);
+    scene.pointer(PointerPhase::Down, 1, Some(6), (15.0, 15.0), 0.0);
+    scene.pointer(PointerPhase::Move, 1, None, (45.0, 35.0), 10.0);
+    assert_eq!(card_at(&scene, 10.0), (10.0, 30.0));
+}
