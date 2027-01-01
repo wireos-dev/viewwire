@@ -10,6 +10,13 @@ Priorities: `(P1)` next, `(P2)` later, `(P3)` only if time allows.
 - [x] Dragging and scrolling, built on pointer movement (`Drag`,
   `ScrollView`). (P1)
 - [ ] Swipes and long presses. (P2)
+- [x] Dragging in two dimensions on the display, with paired gesture
+  values (`Draggable`, design decision 40). (P1)
+- [ ] A mouse pressed on a text field and moved onto the canvas is taken
+  as a press where it enters the canvas, since a button held during a
+  move is read as pressed there: a drag begun in a field moves what lies
+  beside it, as a draggable view, by the rest of the way. Start presses
+  only from a `pointerdown` on the canvas. (P2)
 - [x] Keyboard input: key down and up with the text a press enters, to
   the layer with the keyboard focus (design decision 25). (P1)
 - [x] Text fields edited by the display's own controls, single line,
