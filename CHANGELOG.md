@@ -21,6 +21,15 @@ a one-line summary.
   in both SDKs.
 - `Widget.contentLayer`: a widget may keep layers of its own between its
   root layer and its children's.
+- A layer may be a link: `link`, an `https:` address, which a tap on the
+  layer or a layer within it opens in a new window of the browser, as
+  HTML's `<a>` does, with no opener and no referrer
+  ([Links](docs/protocol.md#links),
+  [design decision 41](docs/design-decisions.md#41-a-layer-may-be-a-link-which-the-display-opens-in-the-browser)).
+  Only an address with a host and no user name, of printable ASCII, at
+  most 2048 bytes; the press still reaches the app. The web display
+  names the feature `links`. `Props::link` in the Rust SDK, `link` in
+  the TypeScript SDK's props and styles, and `Bench.linkAt` for tests.
 
 ### Changed
 
