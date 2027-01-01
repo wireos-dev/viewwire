@@ -580,6 +580,41 @@ const faded = scrollFades(feed, position, {
 });
 ```
 
+### Draggable
+
+Content that a pointer drags anywhere in an area, such as a card on a
+board. It fills the space its parent gives it, which is the area, and
+shows its children on top of each other with their top left corner at
+`x`, `y`. A press on them and a move drags them, within the area; the
+display moves them with the pointer by itself, with two paired gesture
+values, one along each axis ([Gesture values](protocol.md#gesture-values)),
+so dragging does not wait for the network. When they are dropped
+somewhere else, the view sends one message with where they are now,
+which the app keeps, so that they stay there.
+
+| | |
+|---|---|
+| View | `new Draggable(options)`, with the content as its children, as a rule one |
+| `x`, `y` | Where the content's top left corner is, in the area's coordinates, as the app keeps it; brought within the area, so that all of the content stays in it; required |
+| `onDrop` | A function from the new `x` and `y`, to a hundredth of a logical pixel, to the message to send when the content is dropped somewhere else; not sent for a tap; none |
+| Editor | `DraggableMut`: `setPlace(x, y)`, `animatePlace(x, y, transition)`, `setOnDrop(onDrop)` |
+| Notes | Give it `Sizing.FILL` in the area, a `Stack`, and give the content a size of its own. The area lets presses through, so several draggable views can share one stack, the one drawn last on top; to bring a dropped card to the top, the app puts it last, with `Keyed` so that it keeps its widgets. A press on a button in the content still taps it. With `animate`, content that the app moves elsewhere glides there. The content's own style, a tilt included, is kept: the view moves layers of its own around it |
+
+```ts
+// In the app's state: x and y, where the card was last dropped.
+const card = element<Moved>(
+  new Draggable({ x, y, onDrop: (x, y) => ({ kind: "moved", x, y }) }),
+  {
+    sizing: Sizing.FILL,
+    children: element(new Stack(), {
+      sizing: Sizing.fixed(160, 120),
+      style: { backgroundColor: hex(0xf3a712), cornerRadius: 12 },
+      children: new Label("Drag me"),
+    }),
+  },
+);
+```
+
 ### Keys
 
 Takes the keyboard focus and sends a message for each key that goes down

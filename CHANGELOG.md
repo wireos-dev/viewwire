@@ -9,6 +9,19 @@ a one-line summary.
 
 ## [Unreleased]
 
+### Added
+
+- `Draggable`, a view that a pointer drags anywhere in an area, such as
+  a card on a board: the display moves it with the pointer, without a
+  round trip, and the app hears one message with the new place when it
+  is dropped ([design decision 40](docs/design-decisions.md#40-a-view-is-dragged-in-two-dimensions-by-two-paired-gesture-values)).
+- `SetGestureValue.paired`: a pointer that takes a paired gesture value
+  also drags the nearest paired value above it along the other axis, so
+  that two values move a layer in two dimensions. `GestureValue.paired()`
+  in both SDKs.
+- `Widget.contentLayer`: a widget may keep layers of its own between its
+  root layer and its children's.
+
 ### Changed
 
 - Three fingers on the screen at once go from no debug overlay, to the

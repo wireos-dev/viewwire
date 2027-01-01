@@ -10,6 +10,7 @@ import {
   Column,
   type Commands,
   type Cx,
+  Draggable,
   Grid,
   GridLayout,
   HorizontalAlignment,
@@ -340,6 +341,30 @@ export function fades(
   });
   // #endregion
   return faded;
+}
+
+export type Moved = {
+  readonly kind: "moved";
+  readonly x: number;
+  readonly y: number;
+};
+
+export function draggable(x: number, y: number): View<Moved> {
+  // #region draggable
+  // In the app's state: x and y, where the card was last dropped.
+  const card = element<Moved>(
+    new Draggable({ x, y, onDrop: (x, y) => ({ kind: "moved", x, y }) }),
+    {
+      sizing: Sizing.FILL,
+      children: element(new Stack(), {
+        sizing: Sizing.fixed(160, 120),
+        style: { backgroundColor: hex(0xf3a712), cornerRadius: 12 },
+        children: new Label("Drag me"),
+      }),
+    },
+  );
+  // #endregion
+  return card;
 }
 
 export function keys(typed: string): View<KeyEvent> {

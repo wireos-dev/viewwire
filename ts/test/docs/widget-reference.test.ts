@@ -94,3 +94,23 @@ test("the Keys example sends the app each key", () => {
   expect(heard).toEqual(["down o", "up o", "down k", "up k"]);
   expect(bench.texts()).toEqual(["ok"]);
 });
+
+test("the Draggable example is dragged and dropped", () => {
+  const sent: examples.Moved[] = [];
+  let place: readonly [number, number] = [20, 20];
+  const bench = new Bench(
+    {
+      update(message: examples.Moved) {
+        sent.push(message);
+        place = [message.x, message.y];
+      },
+      view: () => examples.draggable(...place),
+    },
+    400,
+    300,
+  );
+  const [x, y, width, height] = bench.rectOf("Drag me");
+  const middle: [number, number] = [x + width / 2, y + height / 2];
+  bench.drag(middle, [middle[0] + 100, middle[1] + 40]);
+  expect(sent).toEqual([{ kind: "moved", x: 120, y: 60 }]);
+});

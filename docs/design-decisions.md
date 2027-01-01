@@ -2651,3 +2651,78 @@ for a tap would also drag in the app.
   desktop's at the default scale, the Terminal's line for a finger moves
   with the web display's, from 10 logical pixels to what 10 CSS pixels
   are there.
+
+## 40. A view is dragged in two dimensions by two paired gesture values
+
+**Decided:** 2027-01-01 by the owner.
+
+### Context
+
+An AI-generated app of WireOS asked three times for notes that can be
+dragged around a board never made them draggable.
+Dragging existed only for a widget of one's own, with `Drag` and
+pointer handlers, and a gesture value follows the pointer along one
+axis: a pointer took only the innermost handle under it, so no layer
+could follow it in two dimensions on the display. An app that moved a
+layer itself at each pointer event would lag by a round trip, which
+on a network is what a user feels most in direct manipulation
+([direct-manipulation.md](direct-manipulation.md)).
+
+### Decision
+
+- `SetGestureValue` gains `paired`. A pointer that takes a paired value
+  also takes the nearest handle above it whose value is paired too,
+  along the other axis, and that no pointer drags, and drags both. A
+  value that is not paired is taken alone, as before.
+- The display keeps up to two handles for each pointer, the inner
+  first, and reports each value's gesture as before, the inner one's
+  first.
+- The TypeScript SDK gains `Draggable`, a view that fills its area and
+  shows its content at `x`, `y`. Its root layer holds the value along x
+  and stays in place; a layer of its own inside it holds the value
+  along y and is bound to move along x; a second layer of its own,
+  bound to move along y, holds the content. The app hears the drop
+  once, as a message with the new place, rounded to a hundredth of a
+  logical pixel, and keeps it in its state.
+- A widget may name a layer of its own that the tree puts its
+  children's layers in, `Widget.contentLayer`, so that a widget can
+  keep layers between its root and its children.
+
+### Rationale
+
+- The display moves the content, so dragging is as smooth on a slow
+  network as on a fast one, as a slider's knob is
+  ([decision 12](#12-gesture-values-are-dragged-by-the-display-and-followed-by-bindings)).
+- Two values of one axis each, not a new kind of value of two axes:
+  snap points, momentum, rubber bands, transitions, and bindings stay
+  as they are, and a value of two axes would need bindings that
+  interpolate over a plane.
+- Opt-in: a list that scrolls inside a pager must still scroll alone
+  when pressed, as it does now.
+- The outer handle stays in place and the inner moves only along the
+  outer's axis, so neither handle moves along its own axis, where a
+  relative value would follow nothing.
+- Layers of the view's own carry the content, so the content's own
+  style, a tilt or a shadow, is kept.
+- The app hears only the drop: a place in its state that changed at
+  every move would ask it to describe its view again at every frame,
+  for nothing that it draws.
+
+### Alternatives considered
+
+| Alternative | Why not |
+|---|---|
+| The app moves the content at each pointer event | A round trip per move: the content trails the finger by the network's latency |
+| A gesture value with two axes | Every rule of gesture values and of bindings doubled |
+| A handle holds one value per axis | The content still needs two bound layers, one per axis, and every event then needs its axis |
+| A pointer takes every handle under it, one per axis | A list in a pager would scroll both ways at once |
+| Binding the content's own root layer | Replaces the content's own transform, such as a tilt |
+
+### Consequences
+
+- A paired value whose partner is missing drags alone, along its axis.
+- A press anywhere on a draggable view's content drags it, a text field
+  in it included; a tap still reaches the field or a button.
+- The display reports the values' changes while they are dragged, at
+  most once a frame, as for any gesture value; `Draggable` turns only
+  the drop into a message.
