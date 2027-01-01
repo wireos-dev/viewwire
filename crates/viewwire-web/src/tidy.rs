@@ -200,10 +200,10 @@ fn unwrap(element: &Element) {
 /// nodes anew. Each end also keeps whether it was at the start of what
 /// follows, rather than at the end of what precedes, which the count
 /// alone cannot tell where one line ends and the next starts.
-struct Offsets(Option<((u32, bool), (u32, bool))>);
+pub(crate) struct Offsets(Option<((u32, bool), (u32, bool))>);
 
 impl Offsets {
-    fn now(document: &Document, element: &HtmlElement) -> Offsets {
+    pub(crate) fn now(document: &Document, element: &HtmlElement) -> Offsets {
         let point = |node: &Node, offset: u32| {
             let range = document.create_range().ok()?;
             range.set_start(element, 0).ok()?;
@@ -230,7 +230,7 @@ impl Offsets {
         )
     }
 
-    fn restore(&self, document: &Document, element: &HtmlElement) {
+    pub(crate) fn restore(&self, document: &Document, element: &HtmlElement) {
         let Some((anchor, focus)) = self.0 else {
             return;
         };

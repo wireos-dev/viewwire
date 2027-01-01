@@ -667,17 +667,74 @@ pub fn restore(document: &Document, saved: &Saved) {
 /// Takes the lines of the selection out of the lists they are in, as
 /// Apple Notes does before it gives them another block: a list item is
 /// no heading.
+///
+/// The browser's list commands act on the whole selection, and one that
+/// also touches lines of no list makes them all items instead. So each
+/// list is taken out of on its own: the selection is narrowed to its
+/// part in the list of the first item it touches, the command run, and
+/// the selection put back, until it touches no item. An item holds the
+/// lists nested in it, so the innermost list goes first, and a nested item
+/// leaves one list at a time.
 fn leave_lists(document: &Document, element: &HtmlElement) {
-    for _ in 0..=markdown::MAX_DEPTH {
-        let Some(list) = list_at_selection(document, element) else {
+    let touched = |range: &Range| {
+        elements(element, "li")
+            .into_iter()
+            .filter(|item| range.intersects_node(item).unwrap_or(false))
+            .collect::<Vec<_>>()
+    };
+    let Some(range) = selection_in(document, element) else {
+        return;
+    };
+    // Each command takes at least one item out of one list.
+    let most = touched(&range).len() * (markdown::MAX_DEPTH as usize + 1);
+    let kept = tidy::Offsets::now(document, element);
+    for _ in 0..most {
+        let Some(range) = selection_in(document, element) else {
             break;
         };
+        // The innermost: an item that holds none of the others.
+        let items = touched(&range);
+        let Some(list) = items
+            .iter()
+            .find(|item| {
+                !items
+                    .iter()
+                    .any(|other| other != *item && item.contains(Some(other)))
+            })
+            .and_then(|item| item.parent_element())
+        else {
+            break;
+        };
+        let Some(part) = part_in(document, &range, &list) else {
+            break;
+        };
+        if let Ok(Some(selection)) = document.get_selection() {
+            let _ = selection.remove_all_ranges();
+            let _ = selection.add_range(&part);
+        }
         if list.tag_name().eq_ignore_ascii_case("ol") {
             exec(document, Exec::InsertOrderedList, "");
         } else {
             exec(document, Exec::InsertUnorderedList, "");
         }
+        kept.restore(document, element);
     }
+}
+
+/// The part of `range` inside `node`: each end of it, or the start or
+/// the end of `node` where that end is outside it.
+fn part_in(document: &Document, range: &Range, node: &Element) -> Option<Range> {
+    let part = document.create_range().ok()?;
+    part.select_node_contents(node).ok()?;
+    let (start, start_offset) = (range.start_container().ok()?, range.start_offset().ok()?);
+    if node.contains(Some(&start)) {
+        part.set_start(&start, start_offset).ok()?;
+    }
+    let (end, end_offset) = (range.end_container().ok()?, range.end_offset().ok()?);
+    if node.contains(Some(&end)) {
+        part.set_end(&end, end_offset).ok()?;
+    }
+    Some(part)
 }
 
 /// Gives each unordered list without a marker, which only the browser

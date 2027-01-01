@@ -100,6 +100,11 @@ pub fn plan(command: EditCommand, lines: &[BlockKind]) -> Vec<Step> {
                 .iter()
                 .any(|&kind| is_heading(kind) || kind == BlockKind::Code)
             {
+                // The browser's `formatBlock` on lines of which some are
+                // items puts the list inside the block.
+                if lines.iter().any(|kind| kind.is_list()) {
+                    steps.push(Step::LeaveLists);
+                }
                 steps.push(Step::Format("div"));
             }
             steps.push(Step::List(command));
@@ -220,7 +225,11 @@ mod tests {
     fn a_list_on_lines_partly_of_it_makes_them_all_its_items() {
         assert_eq!(
             plan(C::DashedList, &[K::Dashed, K::Heading]),
-            [Step::Format("div"), Step::List(C::DashedList)]
+            [
+                Step::LeaveLists,
+                Step::Format("div"),
+                Step::List(C::DashedList)
+            ]
         );
         assert_eq!(
             plan(C::DashedList, &[K::Dashed, K::Paragraph]),
@@ -236,6 +245,32 @@ mod tests {
             plan(C::Checklist, &[K::Check(true), K::Check(false)]),
             [Step::Unlist(C::Checklist)]
         );
+    }
+
+    #[test]
+    fn every_command_on_lines_of_every_kind_makes_them_one_kind() {
+        // Found by the scenario of four kinds of lines in
+        // test-rich-text.py: the browser's block command on lines of
+        // which some were items put the list in the block.
+        let lines = [K::Title, K::Paragraph, K::Bulleted, K::Code];
+        for to in KINDS {
+            let command = command_of(to);
+            let steps = plan(command, &lines);
+            if steps.contains(&Step::Format("div")) || tag(command).is_some() {
+                assert_eq!(
+                    steps[0],
+                    Step::LeaveLists,
+                    "{command:?} leaves the list first"
+                );
+            }
+            for from in lines {
+                assert_eq!(
+                    run(from, &steps),
+                    to,
+                    "{from:?} among others given {command:?}"
+                );
+            }
+        }
     }
 
     #[test]
