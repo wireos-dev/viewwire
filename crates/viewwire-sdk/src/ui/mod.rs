@@ -97,6 +97,11 @@ pub struct Props {
     /// background gradient does. A display without the feature
     /// `text-gradients` draws the text in its color.
     pub text_gradient: Option<Gradient>,
+    /// An https: address that a tap on the layer or its descendants opens
+    /// in a new window of the display's browser; the empty string
+    /// removes it. Cannot be animated. A display without the feature
+    /// `links` ignores it.
+    pub link: Option<String>,
 }
 
 impl Props {
@@ -231,6 +236,11 @@ impl Props {
         self
     }
 
+    pub fn link(mut self, link: impl Into<String>) -> Self {
+        self.link = Some(link.into());
+        self
+    }
+
     fn into_message(self) -> LayerProperties {
         let message = LayerProperties {
             frame: self.frame,
@@ -255,6 +265,7 @@ impl Props {
             text_field: self.text_field,
             backdrop_blur: self.backdrop_blur,
             text_gradient: self.text_gradient.as_ref().map(Gradient::to_message),
+            link: self.link,
         };
         crate::checks::props(&message);
         message
@@ -667,10 +678,11 @@ fn assert_animatable(props: &Props) {
         props.text_field.is_none(),
         "a text field cannot be animated"
     );
+    assert!(props.link.is_none(), "a link cannot be animated");
 }
 
 /// Which properties a message sets.
-fn present(props: &LayerProperties) -> [bool; 22] {
+fn present(props: &LayerProperties) -> [bool; 23] {
     [
         props.frame.is_some(),
         props.opacity.is_some(),
@@ -694,6 +706,7 @@ fn present(props: &LayerProperties) -> [bool; 22] {
         props.text_field.is_some(),
         props.backdrop_blur.is_some(),
         props.text_gradient.is_some(),
+        props.link.is_some(),
     ]
 }
 

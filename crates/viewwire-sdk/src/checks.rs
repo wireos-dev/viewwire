@@ -65,6 +65,12 @@ pub(crate) fn props(props: &v1::LayerProperties) {
     if !cfg!(debug_assertions) {
         return;
     }
+    if let Some(link) = &props.link {
+        check!(
+            viewwire_protocol::link::valid_link(link),
+            "link {link:?} is not an https: address with a host"
+        );
+    }
     if let Some(frame) = &props.frame {
         numbers("frame", &[frame.x, frame.y, frame.width, frame.height]);
         check!(
@@ -321,6 +327,12 @@ mod tests {
     #[should_panic(expected = "backdrop blur")]
     fn a_backdrop_blur_too_large() {
         SceneProxy::new().create_layer(Props::new().backdrop_blur(101.0));
+    }
+
+    #[test]
+    #[should_panic(expected = "is not an https: address")]
+    fn a_link_of_another_scheme() {
+        SceneProxy::new().create_layer(Props::new().link("javascript:alert(1)"));
     }
 
     #[test]
