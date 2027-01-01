@@ -2721,8 +2721,10 @@ on a network is what a user feels most in direct manipulation
 ### Consequences
 
 - A paired value whose partner is missing drags alone, along its axis.
-- A press anywhere on a draggable view's content drags it, a text field
-  in it included; a tap still reaches the field or a button.
+- A press on a draggable view's content drags it, and a tap still
+  reaches a button in it. A text field in it is the platform's own
+  control, above the layers, and takes the presses on it: the content is
+  dragged by what lies outside its fields.
 - The display reports the values' changes while they are dragged, at
   most once a frame, as for any gesture value; `Draggable` turns only
   the drop into a message.
