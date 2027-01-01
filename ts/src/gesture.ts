@@ -58,6 +58,7 @@ interface State {
   readonly decelerationRate: number;
   readonly wheel: boolean;
   readonly rubberBand: number;
+  readonly paired: boolean;
 }
 
 /** A number from 0 to 1 that the display changes by itself while a pointer
@@ -110,6 +111,7 @@ export class GestureValue {
       decelerationRate: 0,
       wheel: false,
       rubberBand: 0,
+      paired: false,
     });
   }
 
@@ -147,6 +149,15 @@ export class GestureValue {
    * the pointer moves, instead of jumping to the pointer. */
   relative(): GestureValue {
     return this.with({ relative: true });
+  }
+
+  /** Pairs the value with one along the other axis: a pointer that
+   * takes this handle also drags the nearest paired value above it along
+   * the other axis, so that two values move a layer in two dimensions.
+   * The outer handle stays in place, and the inner one moves only along
+   * the outer one's axis. */
+  paired(): GestureValue {
+    return this.with({ paired: true });
   }
 
   /** Makes the value settle on the nearest of `points`, from 0 to 1, when

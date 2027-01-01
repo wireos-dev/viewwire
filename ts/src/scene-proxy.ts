@@ -355,6 +355,7 @@ export class SceneProxy {
         decelerationRate: state.decelerationRate,
         wheel: state.wheel,
         rubberBand: state.rubberBand,
+        paired: state.paired,
       },
     });
   }

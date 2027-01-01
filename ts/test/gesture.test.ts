@@ -7,6 +7,7 @@ import {
 import { EASE_OUT } from "../src/easing.ts";
 import { Deceleration, GestureValue } from "../src/gesture.ts";
 import type { LayerId } from "../src/layer-id.ts";
+import type { Props } from "../src/props.ts";
 import { SceneProxy } from "../src/scene-proxy.ts";
 import { type Rect, hex, rect } from "../src/values.ts";
 import type { GestureEvent } from "../src/app.ts";
@@ -91,6 +92,50 @@ test("momentum and the wheel reach the display", () => {
   expect(display.takeGestureEvents().at(-1)?.value).toBe(0.25);
 });
 
+test("a pointer drags a paired value and the one above it", () => {
+  const heard: [LayerId | undefined, number][] = [];
+  const handles: LayerId[] = [];
+  const bench = new Bench({
+    start(ui: SceneProxy): void {
+      const outer = ui.createLayer({ frame: rect(0, 0, 100, 100) });
+      const inner = ui.createLayer({ frame: rect(0, 0, 100, 100) });
+      const card = ui.createLayer({ frame: rect(0, 0, 20, 20) });
+      ui.setChildren(outer, [inner]);
+      ui.setChildren(inner, [card]);
+      ui.setRoot(outer);
+      const along = (x: number, y: number): Props => ({
+        transform: { translate: [x, y, 0] },
+      });
+      ui.setGestureValue(
+        outer,
+        GestureValue.horizontal(0, 80, 0)
+          .relative()
+          .paired()
+          .bind(inner, along(0, 0), along(80, 0)),
+      );
+      ui.setGestureValue(
+        inner,
+        GestureValue.vertical(0, 80, 0)
+          .relative()
+          .paired()
+          .bind(card, along(0, 0), along(0, 80)),
+      );
+      handles.push(outer, inner);
+    },
+    gesture(_ui: SceneProxy, event: GestureEvent): void {
+      if (event.phase === "ended") {
+        heard.push([event.layer, event.value]);
+      }
+    },
+  });
+  bench.drag([10, 10], [50, 30]);
+  // The inner value is heard first, then the outer.
+  expect(heard).toEqual([
+    [handles[1], 0.25],
+    [handles[0], 0.5],
+  ]);
+});
+
 test("a wheel settles a value with snap points once it stops", () => {
   const heard: [GestureEvent["phase"], number][] = [];
   const bench = new Bench({
@@ -137,6 +182,7 @@ test("a plain gesture value asks for nothing more", () => {
     decelerationRate: 0,
     wheel: false,
     rubberBand: 0,
+    paired: false,
   });
   expect(GestureValue.horizontal(0, 1, -3).state.value).toBe(0);
 });
