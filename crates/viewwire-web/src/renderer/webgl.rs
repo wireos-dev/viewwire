@@ -19,8 +19,9 @@
 use viewwire_display::{BlendMode, DrawCommand};
 use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{
-    HtmlCanvasElement, WebGl2RenderingContext as Gl, WebGlBuffer, WebGlFramebuffer, WebGlProgram,
-    WebGlShader, WebGlTexture, WebGlUniformLocation, WebGlVertexArrayObject,
+    CanvasRenderingContext2d, HtmlCanvasElement, WebGl2RenderingContext as Gl, WebGlBuffer,
+    WebGlFramebuffer, WebGlProgram, WebGlShader, WebGlTexture, WebGlUniformLocation,
+    WebGlVertexArrayObject,
 };
 
 use super::Target;
@@ -29,7 +30,7 @@ use super::frame::{
     VERTEX_FLOATS, VERTICES_PER_QUAD,
 };
 use super::pictures::PictureCache;
-use super::text::TextCache;
+use super::text::{TextCache, canvas_2d};
 
 const VERTEX_SHADER: &str = include_str!("shaders/layers.vert");
 
@@ -71,6 +72,9 @@ pub struct WebGl {
     canvas_size: (i32, i32),
     /// The height of what a pass draws into, for a blurred backdrop.
     target_height: WebGlUniformLocation,
+    /// Two canvases that text mipmaps are drawn into, each level from the
+    /// one before, as the WebGPU renderer draws them.
+    mip_canvases: [(HtmlCanvasElement, CanvasRenderingContext2d); 2],
 }
 
 /// An offscreen image: a texture, the framebuffer that draws into it, and its
@@ -142,6 +146,7 @@ impl WebGl {
             screen_copy: None,
             canvas_size: (canvas.width() as i32, canvas.height() as i32),
             target_height,
+            mip_canvases: [canvas_2d()?, canvas_2d()?],
         })
     }
 
@@ -163,12 +168,13 @@ impl WebGl {
     /// Clears the canvas and draws `commands`, building them into `frame`.
     pub fn render(&mut self, commands: &[DrawCommand], target: &Target, frame: &mut Frame) {
         self.texts.begin_frame();
-        let gl = &self.gl;
+        let (gl, mip_canvases) = (&self.gl, &self.mip_canvases);
         // Pictures are uploaded like text: premultiplied, with mipmaps.
-        self.pictures
-            .begin_frame(target.now, |canvas, size| upload_text(gl, canvas, size));
+        self.pictures.begin_frame(target.now, |canvas, size| {
+            upload_text(gl, mip_canvases, canvas, size)
+        });
         let mut texts = self.texts.source(target.rasterizer, |canvas, size| {
-            upload_text(gl, canvas, size)
+            upload_text(gl, mip_canvases, canvas, size)
         });
         // WebGL draws into an 8-bit canvas: no HDR.
         frame.build(
@@ -450,9 +456,21 @@ fn new_image(gl: &Gl, width: u32, height: u32) -> Result<Image, JsValue> {
     })
 }
 
-/// Uploads the rasterized text or the picture in `canvas` as a mipmapped
-/// texture, or returns `None` if the GPU cannot hold one that large.
-fn upload_text(gl: &Gl, canvas: &HtmlCanvasElement, _size: TextSize) -> Option<WebGlTexture> {
+/// Uploads the rasterized text or the picture in `canvas` as a texture
+/// with a full chain of mipmaps, each drawn by the 2D canvas at half the
+/// size of the one before, or returns `None` if the GPU cannot hold one
+/// that large.
+///
+/// Not `generateMipmap`, whose filter OpenGL ES 3.0 leaves to the
+/// implementation: on an NVIDIA L4 it drops the odd row of a level with an
+/// odd side, so small text drew unlike the WebGPU renderer's, by up to 85
+/// (docs/experiments/gpu-in-headless-chromium.md in the wireos repository).
+fn upload_text(
+    gl: &Gl,
+    mip_canvases: &[(HtmlCanvasElement, CanvasRenderingContext2d); 2],
+    canvas: &HtmlCanvasElement,
+    size: TextSize,
+) -> Option<WebGlTexture> {
     // A texture larger than the limit is not an exception but a GL error,
     // and the incomplete texture would be drawn as opaque black.
     let max = gl
@@ -462,7 +480,7 @@ fn upload_text(gl: &Gl, canvas: &HtmlCanvasElement, _size: TextSize) -> Option<W
         // The least MAX_TEXTURE_SIZE that WebGL 2 promises, from
         // OpenGL ES 3.0's minimums.
         .unwrap_or(2048.0);
-    if f64::from(canvas.width().max(canvas.height())) > max {
+    if f64::from(size.width.max(size.height)) > max {
         return None;
     }
     let texture = gl.create_texture()?;
@@ -481,21 +499,52 @@ fn upload_text(gl: &Gl, canvas: &HtmlCanvasElement, _size: TextSize) -> Option<W
     // this upload: browsers apply the flag to array uploads too, and the
     // gradient table is premultiplied already.
     gl.pixel_storei(Gl::UNPACK_PREMULTIPLY_ALPHA_WEBGL, 1);
-    let uploaded = gl.tex_image_2d_with_u32_and_u32_and_html_canvas_element(
-        Gl::TEXTURE_2D,
-        0,
-        Gl::RGBA as i32,
-        Gl::RGBA,
-        Gl::UNSIGNED_BYTE,
-        canvas,
-    );
+    let uploaded = upload_levels(gl, mip_canvases, canvas, size);
     gl.pixel_storei(Gl::UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0);
     if uploaded.is_err() {
         gl.delete_texture(Some(&texture));
         return None;
     }
-    gl.generate_mipmap(Gl::TEXTURE_2D);
     Some(texture)
+}
+
+/// Uploads `canvas` as level 0 of the bound texture, and every level after
+/// it, down to one pixel, drawn from the level before at half its size;
+/// a texture that lacks a level is incomplete, and drawn black.
+fn upload_levels(
+    gl: &Gl,
+    mip_canvases: &[(HtmlCanvasElement, CanvasRenderingContext2d); 2],
+    canvas: &HtmlCanvasElement,
+    size: TextSize,
+) -> Result<(), JsValue> {
+    let levels = u32::BITS - size.width.max(size.height).leading_zeros();
+    let (mut width, mut height) = (size.width, size.height);
+    let mut source = canvas;
+    for level in 0..levels {
+        if level > 0 {
+            let (next_width, next_height) = ((width / 2).max(1), (height / 2).max(1));
+            let (mip_canvas, context) = &mip_canvases[level as usize % 2];
+            mip_canvas.set_width(next_width);
+            mip_canvas.set_height(next_height);
+            context.draw_image_with_html_canvas_element_and_dw_and_dh(
+                source,
+                0.0,
+                0.0,
+                f64::from(next_width),
+                f64::from(next_height),
+            )?;
+            (width, height, source) = (next_width, next_height, mip_canvas);
+        }
+        gl.tex_image_2d_with_u32_and_u32_and_html_canvas_element(
+            Gl::TEXTURE_2D,
+            level as i32,
+            Gl::RGBA as i32,
+            Gl::RGBA,
+            Gl::UNSIGNED_BYTE,
+            source,
+        )?;
+    }
+    Ok(())
 }
 
 fn set_blend(gl: &Gl, blend: BlendMode) {

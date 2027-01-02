@@ -43,6 +43,10 @@ a one-line summary.
 
 ### Fixed
 
+- The WebGL 2 renderer draws the mipmaps of text and pictures with the
+  2D canvas, as the WebGPU renderer does, not with `generateMipmap`,
+  whose filter is left to the driver: on an NVIDIA GPU, small and
+  tilted text drew unlike WebGPU's, by up to 85.
 - A rich text field's commands keep each line one block, as Apple Notes
   does, and what is drawn what its Markdown says
   ([what the commands do](docs/rich-text-commands.md)). A list on a
